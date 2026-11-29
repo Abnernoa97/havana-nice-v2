@@ -162,11 +162,15 @@ test('Native Chat preserves original bytes and private R2 endpoints with bounded
  assert.match(kotlin,/input.seek\(offset\)/);
  assert.match(kotlin,/ByteArray\(64 \* 1024\)/);
  assert.match(kotlin,/override fun contentLength\(\) = length/);
- assert.match(kotlin,/maxRequests = 2; maxRequestsPerHost = 2/);
+ assert.match(kotlin,/maxRequests = 4; maxRequestsPerHost = 4/);
  assert.match(kotlin,/response.use/);
  assert.match(helper,/5\*1024\*1024/);
- assert.match(helper,/index\+=2/);
- assert.match(helper,/Promise.allSettled\(numbers.map\(transfer\)\)/);
+ assert.match(helper,/const videoRanges=new NativeVideoRangeScheduler\(\)/);
+ assert.match(helper,/videoRanges.run\(\(\)=>runNativeTransferStep/);
+ assert.match(helper,/Promise.all\(Array.from\(\{length:Math.min\(4,total\)\},consume\)\)/);
+ assert.match(batch,/this.limit=Math.max\(1,Math.floor\(this.limit\/2\)\)/);
+ assert.match(batch,/rate<this.baseline\*1.10/);
+ assert.doesNotMatch(helper,/index\+=2|numbers.map\(transfer\)/);
  assert.match(helper,/control<Start>\('Recuperar avance del video',base\)/);
  assert.match(helper,/if\(completed.size!==total\)throw Error/);
  assert.doesNotMatch(helper,/temporary\.|readBytes|writeBytes|FileMode|Paths\.cache/);

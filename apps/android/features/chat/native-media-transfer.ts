@@ -46,7 +46,7 @@ export class NativeVideoRangeScheduler {
   if(!this.active&&!this.queue.length)this.idleAt=this.clock();
  }
  private settled(sample:RangeSample|null){
-  const saturated=this.active>=this.limit&&this.queue.length>0;
+  const saturated=this.active>=this.limit;
   this.active--;
   if(!sample){
    this.limit=Math.max(1,Math.floor(this.limit/2));
