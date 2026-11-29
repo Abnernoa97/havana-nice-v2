@@ -45,7 +45,7 @@ class HavanaVideoCompressionModule : Module() {
   private data class RangeJob(val call: Call, val sent: AtomicLong)
   private val uploads = ConcurrentHashMap<String, RangeJob>()
   private val http = OkHttpClient.Builder()
-    .dispatcher(Dispatcher().apply { maxRequests = 2; maxRequestsPerHost = 2 })
+    .dispatcher(Dispatcher().apply { maxRequests = 4; maxRequestsPerHost = 4 })
     .followRedirects(false).followSslRedirects(false)
     .retryOnConnectionFailure(false)
     .connectTimeout(15, TimeUnit.SECONDS)
@@ -114,7 +114,7 @@ class HavanaVideoCompressionModule : Module() {
         if (source.scheme == "file") require(File(requireNotNull(source.path)).canonicalFile != file)
         target = file
         val encoder = DefaultEncoderFactory.Builder(context)
-          .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate.coerceIn(500_000, 1_100_000)).build())
+          .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(bitrate.coerceIn(500_000, 750_000)).build())
           .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(96_000).build())
           .setEnableFallback(true)
           .build()

@@ -4,7 +4,7 @@
 import {File} from 'expo-file-system';
 import {requireOptionalNativeModule} from 'expo';
 import {nativePut} from './native-chat-binary-upload';
-import {runNativeTransferStep,type NativePreparedMedia} from '../features/chat/native-media-transfer';
+import {runNativeTransferStep,NativeVideoRangeScheduler,type NativePreparedMedia} from '../features/chat/native-media-transfer';
 import {transferNativeVoice,type VoiceStart} from '../features/chat/native-voice-transfer';
 import {publishNativeVideoPoster} from './native-chat-video-poster';
 import type {PendingNativeChatMedia} from '../storage/chatPendingMedia';
@@ -36,6 +36,7 @@ type NativeVideoTransport={
  uploadProgress:(key:string)=>Promise<number>;
  cancelUpload:(key:string)=>Promise<void>;
 };
+const videoRanges=new NativeVideoRangeScheduler();
 let rangeSerial=0;
 async function putVideoRange(file:File,start:number,end:number,url:string,token:string,mimeType:string,signal:AbortSignal,onProgress:(bytes:number)=>void){
  ensure(signal);
@@ -62,10 +63,16 @@ async function putVideoRange(file:File,start:number,end:number,url:string,token:
   onProgress(result.bytes);
   if(result.elapsedMs>0)console.info('[HN video] range bytes='+result.bytes+' ms='+result.elapsedMs+
    ' Mbps='+((result.bytes*8/result.elapsedMs)/1000).toFixed(2));
+  return result;
  }finally{
   finished=true;if(timer!==undefined)clearInterval(timer);
   signal.removeEventListener('abort',cancel);
  }
+}
+function scheduleVideoRange(label:string,file:File,start:number,end:number,url:string,token:string,mimeType:string,
+ onProgress:(bytes:number)=>void,ownerSignal?:AbortSignal){
+ return videoRanges.run(()=>runNativeTransferStep(label,90_000,
+  signal=>putVideoRange(file,start,end,url,token,mimeType,signal,onProgress),ownerSignal),ownerSignal);
 }
 export async function uploadNativeChatFile(session:ChatSession,picked:NativeFile,
  onProgress:(sent:number,total:number)=>void,ownerSignal?:AbortSignal):Promise<{id:string;seq:number}>{
@@ -119,9 +126,12 @@ export async function prepareNativeChatFile(session:ChatSession,picked:NativeFil
      if(state.ready){failure=null;break;}
      await wait([450,1200,2500][attempt-1]??2500);
     }
-    try{await runNativeTransferStep('Subir archivo',picked.kind==='video'?90_000:60_000,signal=>picked.kind==='video'?
-     putVideoRange(file,0,file.size,base+'/content',session.token,picked.mimeType,signal,sent=>onProgress(sent,file.size)):
-     nativePut(file,base+'/content',session.token,picked.mimeType,sent=>onProgress(sent,file.size),signal),ownerSignal);failure=null;break;}
+    try{
+     if(picked.kind==='video')await scheduleVideoRange('Subir video',file,0,file.size,base+'/content',
+      session.token,picked.mimeType,sent=>onProgress(sent,file.size),ownerSignal);
+     else await runNativeTransferStep('Subir archivo',60_000,signal=>nativePut(file,base+'/content',
+      session.token,picked.mimeType,sent=>onProgress(sent,file.size),signal),ownerSignal);
+     failure=null;break;}
     catch(e){ensure(ownerSignal);failure=e;if(e instanceof Error&&e.message.includes('tardó demasiado'))break;}
    }
    if(failure)throw failure;
@@ -142,9 +152,8 @@ export async function prepareNativeChatFile(session:ChatSession,picked:NativeFil
      ensure(ownerSignal);
      if(completed.has(number))return;
      try{
-      await runNativeTransferStep('Video: parte '+number+'/'+total,90_000,
-       signal=>putVideoRange(file,from,to,base+'/parts/'+number,session.token,picked.mimeType,signal,
-        bytes=>{inflight.set(number,bytes);report();}),ownerSignal);
+      await scheduleVideoRange('Video: parte '+number+'/'+total,file,from,to,base+'/parts/'+number,
+       session.token,picked.mimeType,bytes=>{inflight.set(number,bytes);report();},ownerSignal);
       completed.add(number);inflight.delete(number);report();return;
      }catch(error){
       inflight.delete(number);ensure(ownerSignal);
@@ -160,15 +169,18 @@ export async function prepareNativeChatFile(session:ChatSession,picked:NativeFil
      }
     }
    };
-   // At most two in a wave, and the shared native dispatcher limits both
-   // videos together. Wait for both responses before starting another wave.
-   for(let index=0;index<total;index+=2){
-    ensure(ownerSignal);
-    const numbers=[index+1,index+2].filter(number=>number<=total&&!completed.has(number));
-    const results=await Promise.allSettled(numbers.map(transfer));
-    const failed=results.find(result=>result.status==='rejected');
-    if(failed?.status==='rejected')throw failed.reason;
-   }
+   // Continuous consumers; the ONE shared scheduler grants global slots.
+   // No wave barrier: a free slot immediately admits the next queued range.
+   let cursor=1,stopped=false,firstError:unknown;
+   const consume=async()=>{
+    while(!stopped&&cursor<=total){
+     const number=cursor++;
+     try{ensure(ownerSignal);await transfer(number);}
+     catch(error){if(!stopped){stopped=true;firstError=error;}return;}
+    }
+   };
+   await Promise.all(Array.from({length:Math.min(4,total)},consume));
+   if(stopped)throw firstError;
    ensure(ownerSignal);
    if(completed.size!==total)throw Error('Faltan fragmentos del video. Reintenta para continuar.');
    await control('Finalizar video',base+'/complete','POST',{});
