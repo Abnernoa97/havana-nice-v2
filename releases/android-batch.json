@@ -3,5 +3,5 @@
   "releaseMode": "explicit-batch",
   "version": "0.0.42",
   "versionCode": 42,
-  "notes": "Autorización 29/11/2026 P2.2-O: transporte de video Android continuo con scheduler global 1–4 rangos, adaptación por goodput y errores, recuperación de partes; compresión H.264 por presupuesto de duración 750/650/550 kbps, AAC 96 kbps, 720p/540p, conservar compactos. 68 aserciones, 11 simulaciones compresión, 5 multipart y 2 de scheduler/cancelación. Respaldo 0.0.41. Sin cambios en Worker/R2, PWA, fotos, voz, BOOK, Audio o FCM. Velocidad/calidad física por comprobar."
+  "notes": "Autorización 29/11/2026 P2.2-O: transporte de video Android continuo con scheduler global 1–4 rangos, adaptación por goodput y errores, recuperación de partes; compresión H.264 por presupuesto de duración 750/650/550 kbps, AAC 96 kbps, 720p/540p, conservar compactos. 68 aserciones, 11 simulaciones compresión, 5 multipart y 2 de scheduler/cancelación. Respaldo 0.0.41. Sin cambios en Worker/R2, PWA, fotos, voz, BOOK, Audio o FCM. Velocidad/calidad física por comprobar. Recompilación #53: constructor explícito compatible con Node 22, sin alterar algoritmo ni pruebas."
 }

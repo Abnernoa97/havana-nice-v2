@@ -40,6 +40,9 @@ test('New Android video selections are protected locally and optimized before an
  assert.match(uploader,/await commitPreparedVideo\(next\)/);
  assert.match(uploader,/if\(!item.videoInput\)return item/);
  assert.match(uploader,/compressionTail=task.then/);
+ const scheduler=read('apps/android/features/chat/native-media-transfer.ts');
+ assert.doesNotMatch(scheduler,/constructor\(\s*(?:private|public|protected|readonly)\b/);
+ assert.match(scheduler,/constructor\(clock:\(\)=>number=Date.now\)\{this.clock=clock;\}/);
  assert.ok(uploader.indexOf('await commitPreparedVideo(next)')<uploader.indexOf('return prepareNativeChatFile(session,ready'));
  assert.ok(hook.indexOf('writeChain.current=saved;await saved;')<hook.indexOf('selectedRef.current=[...selectedRef.current,...additions]'));
 });

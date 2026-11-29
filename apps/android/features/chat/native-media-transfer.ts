@@ -35,7 +35,8 @@ export class NativeVideoRangeScheduler {
  private probing=false;
  private cooldown=0;
  private idleAt=0;
- constructor(private readonly clock:()=>number=Date.now){}
+ private readonly clock:()=>number;
+ constructor(clock:()=>number=Date.now){this.clock=clock;}
  get concurrency(){return this.limit;}
  private resetWindow(){this.began=this.clock();this.bytes=0;this.samples=0;}
  private drain(){
