@@ -40,13 +40,29 @@ test('Invalidations happen only after successful mutations; not from media reads
   'signalSaved(await selectFamilyCover(',
   'signalSaved(await uploadFamilyPoster(',
   'signalSaved(await uploadFamilyMedia(',
-  "request.method==='POST'&&transfer.complete?signalSaved(result):result",
  ]){
   assert.ok(sourceText.includes(snippet),'Missing notification path: '+snippet);
  }
  assert.match(sourceText,/if\(result\.ok\)/);
+ assert.match(sourceText,/request\.method\s*===\s*'POST'\s*&&\s*transfer\.complete\s*\?\s*signalSaved\(result,\s*transfer\.actorId\)\s*:\s*result/);
+ assert.match(sourceText,/signalSaved\(await uploadFamilyMedia\(request,env,route\.actorId,origin\),\s*route\.actorId\)/);
  assert.match(sourceText,/ctx\?\.waitUntil/);
  assert.doesNotMatch(sourceText,/setInterval|new WebSocket/);
+});
+
+test('Team notices identify the album and are emitted only for newly committed original media',()=>{
+ const sourceText=source('src/modules/family/family.js');
+ assert.match(sourceText,/albumActorId\s*&&\s*result\.status\s*===\s*201\s*\?\s*result\.clone\(\)\s*:\s*null/);
+ assert.match(sourceText,/if\s*\(saved\)\s*\{/);
+ assert.match(sourceText,/if\s*\(data\?\.id\s*&&\s*\['photo','video'\]\.includes\(data\.kind\)\)/);
+ assert.match(sourceText,/notifyTeamFamilyMedia\(env,\s*albumActorId,\s*data\.id,\s*data\.kind\)/);
+ for(const [method,args] of [
+  ['deleteFamilyMedia','env,item.actorId,item.id,origin'],
+  ['selectFamilyCover','env,item.actorId,item.id,origin'],
+  ['uploadFamilyPoster','request,env,item.actorId,item.id,origin'],
+ ]){
+  assert.ok(sourceText.includes('signalSaved(await '+method+'('+args+'))'),'Non-original mutation must not generate a team notice: '+method);
+ }
 });
 
 test('Existing Worker verifies Family subscribers independently and does not broadcast Chat content',()=>{
