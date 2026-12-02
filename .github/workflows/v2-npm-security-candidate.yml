@@ -94,6 +94,8 @@ jobs:
         run: |
           node --test tests/security-lock-policy.test.mjs
           npm run typecheck
+      - name: Reproduce final two-workflow repository layout in isolated checkout
+        run: rm -- .github/workflows/v2-npm-security-candidate.yml
       - name: Build and test PWA candidate
         run: npm run build:pwa
       - name: Verify Worker candidate without deployment
