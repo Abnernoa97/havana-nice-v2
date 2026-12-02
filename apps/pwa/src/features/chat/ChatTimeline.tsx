@@ -247,7 +247,8 @@ function ChatTimeline({
               const renderMessage=(message:ChatMessage)=>{
                const badges=display.reactionBadges.get(message.seq)??[];
                const owned=message.senderId===actorId;
-               return <SwipeMessage className={`bubble ${owned?'mine':'theirs'}${connected&&onlineActorIds.has(message.senderId)?' online':''}${tiled?' hn-chat-gallery-tile':''}`}
+               const visual=message.media?.kind==='photo'||message.media?.kind==='video';
+               return <SwipeMessage className={`bubble ${owned?'mine':'theirs'}${connected&&onlineActorIds.has(message.senderId)?' online':''}${tiled?' hn-chat-gallery-tile':visual?' hn-chat-visual':''}`}
                  key={message.senderId+':'+message.clientMessageId}
                  messageKey={chatWindowKey(message)} readSeq={!message.pending&&!message.deletedAt&&message.seq>0?message.seq:undefined}
                  onSwipeRight={()=>onReply(message)}

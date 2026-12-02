@@ -308,3 +308,20 @@ test('one real R2 uploader for optimized PWA photos and video originals',()=>{
  assert.match(backend,/message_seq/);
  assert.doesNotMatch(uploader,/HAVANA_CLOUD|Supabase|Drive/);
 });
+
+test('Member PWA visual messages are frameless, preserve gestures and fill odd mosaics',()=>{
+ const timeline=read('apps/pwa/src/features/chat/ChatTimeline.tsx');
+ const css=read('apps/pwa/src/styles/chat/chat.css');
+ assert.match(timeline,/const visual=message\.media\?\.kind==='photo'\|\|message\.media\?\.kind==='video'/);
+ assert.match(timeline,/tiled\?' hn-chat-gallery-tile':visual\?' hn-chat-visual':''/);
+ assert.match(timeline,/!owned&&!tiled&&<span className="sender">/);
+ assert.match(timeline,/onSwipeRight=\{\(\)=>onReply\(message\)\}/);
+ assert.match(timeline,/onLongPress=\{anchor=>onMessageLongPress\(message,anchor\)\}/);
+ assert.match(css,/\.chat-messages \.bubble\.hn-chat-visual\{[^}]*padding:0;[^}]*background:transparent/);
+ assert.match(css,/\.chat-messages \.hn-chat-visual>\.hn-chat-media\{width:100%;margin:0\}/);
+ assert.match(css,/\.hn-chat-image-button \.hn-chat-photo\{position:static;inset:auto;width:100%;height:auto;object-fit:contain\}/);
+ assert.match(css,/\.hn-chat-media-mosaic>\.hn-chat-gallery-tile:first-child:nth-last-child\(odd\)\{grid-column:1\/-1;aspect-ratio:2\/1\}/);
+ assert.match(css,/\.chat-messages :is\(\.hn-chat-visual,\.hn-chat-media-cluster\) \.hn-chat-video-caption\{display:none\}/);
+ assert.match(timeline,/!tiled&&owned&&delivery\(message\)/);
+ assert.match(timeline,/mine&&delivery\(group\[group\.length-1\]!,true\)/);
+});
