@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/v2-foundation-check.yml'
+      - 'package.json'
+      - 'package-lock.json'
       - 'tests/**'
       - 'cloudflare/tests/**'
       - 'apps/pwa/tests/**'

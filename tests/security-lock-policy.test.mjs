@@ -24,8 +24,8 @@ test('Cloudflare security patch is pinned in both manifest and lock with no deta
 test('Expo PKI dependency is patched without changing SDK or native bridge',()=>{
  const lock=read('package-lock.json');
  const forge=lock.packages['node_modules/node-forge'];
- assert.equal(forge.version,'1.4.3');
- assert.equal(forge.resolved,'https://registry.npmjs.org/node-forge/-/node-forge-1.4.3.tgz');
+ assert.equal(forge.version,'1.4.4');
+ assert.equal(forge.resolved,'https://registry.npmjs.org/node-forge/-/node-forge-1.4.4.tgz');
  assert.match(forge.integrity,/^sha512-/);
  for(const dependency of ['@expo/cli','@expo/code-signing-certificates']){
   const range=lock.packages['node_modules/'+dependency].dependencies['node-forge'];
