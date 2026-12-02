@@ -54,8 +54,12 @@ test('Single tap emits a finite emoji shower and only one saved reaction',()=>{
  assert.match(pwa,/onReact\(message,emoji\)/);
  assert.doesNotMatch(pwa,/onPointerDown|onLongPress|holdTimer/);
  assert.match(pwa,/\{message&&<div className="message-menu-overlay"/);
- assert.match(native,/onPress=\{event=>onReact\(message,emoji,/);
- assert.doesNotMatch(native,/delayLongPress|onLongPress|onPressIn/);
+ assert.match(native,/onPress=\{event=>\{event\.stopPropagation\(\);onReact\(message,emoji,\{/);
+ assert.equal((native.match(/onReact\(message,emoji,/g)||[]).length,1);
+ assert.doesNotMatch(native,/delayLongPress|onLongPress/);
+ assert.match(native,/onPressIn=\{\(\)=>\{backdropTouchStarted\.current=true;\}\}/);
+ assert.match(native,/onPress=\{\(\)=>\{if\(backdropTouchStarted\.current\)\{\s*backdropTouchStarted\.current=false;onClose\(\);/);
+ assert.equal((native.match(/onPressIn=/g)||[]).length,1);
  assert.match(app,/setReactionBurst\(\{id:\+\+reactionBurstId.current,emoji,\.\.\.origin\}\)/);
  assert.match(app,/<NativeChatReactionShower burst=\{reactionBurst\}/);
  assert.match(shower,/useNativeDriver:true/);
