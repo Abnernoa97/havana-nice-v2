@@ -7,6 +7,11 @@ const directory=read('../src/features/admin/AdminMemberDirectory.tsx');
 const panel=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
 const api=read('../src/services/admin-api.ts');
 const backend=read('../../../cloudflare/src/index.ts');
+const pwaController=read('../src/features/chat/usePwaChatController.ts');
+const pwaAccess=read('../src/features/chat/PwaMemberAccessPanel.tsx');
+const nativeController=read('../../android/features/chat/useNativeChatController.ts');
+const adminAuth=read('../../../cloudflare/src/modules/admin/admin-auth.js');
+const memberAdmin=read('../../../cloudflare/src/modules/admin/member-admin.js');
 
 test('Admin musician roster ignores stale fetches after deletes, additions, or logout',()=>{
  const access=read('../src/features/admin/AdminChatAccess.tsx');
@@ -15,8 +20,8 @@ test('Admin musician roster ignores stale fetches after deletes, additions, or l
  assert.match(access,/if\(request!==rosterRequest\.current\)return/);
  assert.match(access,/const result=await adminRemoveMember\(session\.token,person\.actor_id,person\.display_name\);[\s\S]*?rosterRequest\.current\+\+;[\s\S]*?setMembers\(previous=>previous\.filter/);
  assert.match(access,/const result=await adminCreateMember\(session\.token,name\.trim\(\)\);\s*rosterRequest\.current\+\+;/);
- assert.match(access,/const token=session\.token;\s*rosterRequest\.current\+\+;/);
- assert.doesNotMatch(access,/setInterval\(/);
+ assert.match(access,/async function logout\(\)[\s\S]*?const token=session\.token;\s*rosterRequest\.current\+\+;/);
+ assert.deepEqual(access.match(/(?:window\.)?setInterval\([^;\n]+/g),['window.setInterval(pulse,25000)']);
 });
 test('single installable Administrator PWA, separate from Chat',()=>{
  assert.match(read('../admin.html'),/id="admin-root"/);
@@ -34,19 +39,22 @@ test('PWA admin network-only HTML and safe automatic refresh',()=>{
  assert.match(main,/fetch\('\/admin\.html',\{cache:'no-store'\}\)/);
  assert.match(main,/serviceWorker\.register\('\/sw\.js'/);
 });
-test('five Administrator modules, only Acceso a músicos is active',()=>{
- for(const section of ['Acceso a músicos','Chat','Repertorio','Calendario','Más'])assert.ok(ui.includes(section));
- assert.match(ui,/useState<Tab>\('access'\)/);
- assert.match(ui,/fetchBackendHealth/);
- assert.match(panel,/section!=='access'/);
- assert.match(ui,/Por ahora no hay funciones activas/);
+test('Admin home exposes all eight active modules through one persistent authenticated controller',()=>{
+ for(const [id,label] of [['access','Acceso a músicos'],['chat','Chat'],['repertoire','Repertorio'],['calendar','Calendario'],['family','Familia'],['audio','Audio'],['notices','Notificaciones'],['memory','Resumen de memoria']]){
+  assert.ok(ui.includes("id:'"+id+"',name:'"+label+"'"));
+  if(id!=='access')assert.ok(panel.includes("section==='"+id+"'"));
+ }
+ assert.match(ui,/useState<Tab>\('home'\)/);
+ assert.match(ui,/<div hidden=\{tab==='home'\} className="hn-admin-auth-workspace">/);
+ assert.match(ui,/<AdminChatAccess section=\{tab==='home'\?'access':tab\}\/>/);
+ assert.equal((ui.match(/<AdminChatAccess\b/g)||[]).length,1);
  assert.doesNotMatch(ui,/setTab\('requests'\)|setTab\('devices'\)/);
 });
 test('Admin member directory is presentation-only and preserves every action in one controller',()=>{
  const source=read('../src/features/admin/AdminChatAccess.tsx');
  assert.match(source,/import AdminMemberDirectory from '\.\/AdminMemberDirectory'/);
  assert.match(source,/<AdminMemberDirectory[\s\S]*onToggleMember=\{toggleMember\}[\s\S]*onRemoveMember=\{removeMember\}[\s\S]*onReleaseInstallation=\{releaseInstallation\}[\s\S]*onInspectMemberData=\{inspectMemberData\}/);
- for(const label of ['Músicos autorizados','Historial de accesos','Liberar dispositivo','Ver datos asociados','Eliminar definitivamente a']){
+ for(const label of ['Músicos autorizados','Actividad registrada','Liberar dispositivo','Ver datos asociados','Eliminar definitivamente a']){
   assert.ok(directory.includes(label),'Lost roster presentation: '+label);
  }
  assert.doesNotMatch(directory,/new WebSocket|openAdminRealtime\(|adminRemoveMember\(|adminReleaseInstallation\(|adminMemberHistory\(|fetch\(/);
@@ -92,7 +100,7 @@ test('Admin recovers a stalled private WebSocket without a duplicate session or 
  assert.match(source,/clearWatchdog\(\);socket=null/);
  assert.match(source,/active=false;clearTimeout\(expiryTimer\);clearWatchdog\(\)/);
  assert.match(source,/adminVerify\(session.token\)/);
- assert.doesNotMatch(source,/setInterval\(/);
+ assert.deepEqual(source.match(/(?:window\.)?setInterval\([^;\n]+/g),['window.setInterval(pulse,25000)']);
 });
 test('real-time admin list invalidates on membership changes',()=>{
  assert.match(api,/new WebSocket\(url,\['havana-v2-admin','admin\.'\+token\]\)/);
@@ -101,16 +109,16 @@ test('real-time admin list invalidates on membership changes',()=>{
  assert.match(panel,/document\.addEventListener\('visibilitychange',resume\)/);
 });
 test('musician PWA uses server allowlist instead of device experiments',()=>{
- const pwa=read('../src/app/App.tsx'),android=read('../../android/app/NativeApp.tsx');
+ const pwa=pwaController,android=nativeController;
  assert.match(pwa,/startNamedChatSession\(name\.trim\(\)\)/);
- assert.match(pwa,/Introduce el nombre que el Administrador creó y autorizó/);
+ assert.match(pwaAccess,/Introduce el nombre que el Administrador creó y autorizó/);
  assert.match(android,/startNamedChatSession\(name\.trim\(\)\)/);
  assert.match(backend,/FROM chat_members WHERE username=\? AND active=1/);
  assert.match(backend,/normalizeMusicianName\(payload\?\.displayName\)/);
  assert.match(backend,/replace\(\/\\s\+\/g, ' '\)/);
 });
 test('original musician offline storage and Chat remain intact',()=>{
- const pwa=read('../src/app/App.tsx'),android=read('../../android/app/NativeApp.tsx');
+ const pwa=pwaController,android=nativeController;
  assert.match(pwa,/loadLocalChat\(\)/);
  assert.match(read('../src/services/local.ts'),/offline-outbox-v1/);
  assert.match(read('../../android/storage/chatStorage.ts'),/havana-v2-chat-local-v1/);
@@ -119,16 +127,12 @@ test('original musician offline storage and Chat remain intact',()=>{
  assert.doesNotMatch(android,/Enrollment|device_approval_required|checkEnrollment/);
 });
 
-test('Administrator can explicitly close other sessions but cannot clear the current one',()=>{
- const ui=read('../src/features/admin/AdminChatAccess.tsx');
- const api=read('../src/services/admin-api.ts');
- assert.match(ui,/adminOtherSessions\(token\)/);
- assert.match(ui,/refreshOtherSessions\(session\.token\)/);
- assert.match(ui,/adminRevokeOtherSessions\(session\.token\)/);
- assert.match(ui,/window\.confirm\(/);
- assert.match(ui,/Cerrar otras sesiones/);
+test('Admin session-management API remains authenticated and excludes the current token; obsolete display stays removed',()=>{
  assert.match(api,/\/api\/chat\/admin\/auth\/sessions/);
  assert.match(api,/\/api\/chat\/admin\/auth\/revoke-others/);
+ assert.match(adminAuth,/if\(url\.pathname==='\/api\/chat\/admin\/auth\/revoke-others'&&request\.method==='POST'\)\{[\s\S]*?if\(!await verifyAdminSession\(request,env\)\)return reply\(\{error:'No autorizado'\},401\)/);
+ assert.match(adminAuth,/token_hash<>\?[\s\S]*?\.bind\(Date\.now\(\),Date\.now\(\),currentHash\)/);
+ assert.doesNotMatch(panel,/Cerrar otras sesiones|refreshOtherSessions|adminRevokeOtherSessions\(/);
  assert.doesNotMatch(api,/adminDeviceRequests\(|adminDeviceAction\(/);
 });
 test('Administrator frontend defers new versions while its session or unsaved form is active',()=>{
@@ -171,7 +175,7 @@ test('Access to musicians uses only server-confirmed list changes and fresh hist
 
 test('only Administrator-created active names reach the session-minting endpoint',()=>{
  const index=read('../../../cloudflare/src/index.ts');
- const app=read('../src/app/App.tsx');
+ const app=pwaController;
  assert.match(app,/startNamedChatSession\(name\.trim\(\)\)/);
  const login=index.indexOf("if (url.pathname === '/api/chat/session' && request.method === 'POST')");
  const lookup=index.indexOf("SELECT username,actor_id,display_name FROM chat_members WHERE username=? AND active=1",login);
@@ -182,15 +186,22 @@ test('only Administrator-created active names reach the session-minting endpoint
  assert.match(index,/if \(!username\) return respond\(\{ error: 'Escribe tu nombre para entrar' \}, 400, origin\)/);
 });
 
-test('Admin session count stays accurate on manual refresh, foreground, and WebSocket reconnection',()=>{
- const panel=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
- assert.match(panel,/const refreshOtherSessions=useCallback\(async\(token:string\)=>/);
- assert.match(panel,/void refreshMembers\(session\.token\);void refreshOtherSessions\(session\.token\);/);
- assert.match(panel,/adminVerify\(session\.token\)\.then\(\(\)=>\{void refreshMembers\(session\.token\);void refreshOtherSessions\(session\.token\);void refreshDuplicateAlerts\(session\.token\);\}\)/);
- assert.match(panel,/onClick=\{\(\)=>\{void refreshMembers\(session\.token\);void refreshOtherSessions\(session\.token\);void refreshDuplicateAlerts\(session\.token\);\}\}/);
- assert.match(panel,/if\(isAdminUnauthorized\(reason\)\)/);
- assert.match(panel,/else setOtherSessions\(null\)/);
- assert.match(panel,/window\.confirm\('¿Cerrar las otras '/);
+test('Admin heartbeat refreshes only the visible online session and cleans up on exit',()=>{
+ assert.match(panel,/if\(!live\|\|running\|\|document\.hidden\|\|!navigator\.onLine\)return/);
+ assert.match(panel,/void adminHeartbeat\(token\)/);
+ assert.match(panel,/if\(live&&isAdminUnauthorized\(reason\)\)\s*setSession\(current=>current\?\.token===token\?null:current\)/);
+ assert.match(panel,/if\(!event\.persisted\)adminCloseOnExit\(token\)/);
+ assert.match(panel,/window\.setInterval\(pulse,25000\)/);
+ for(const event of ['visibilitychange','online','pagehide']){
+  const target=event==='visibilitychange'?'document':'window';
+  const handler=event==='pagehide'?'leave':'pulse';
+  assert.ok(panel.includes(target+".addEventListener('"+event+"',"+handler+")"));
+  assert.ok(panel.includes(target+".removeEventListener('"+event+"',"+handler+")"));
+ }
+ assert.match(panel,/live=false;window\.clearInterval\(timer\)/);
+ assert.match(panel,/if\(event\.type==='admin.ready'\)[^\n]*void refreshMembers\(session\.token\)/);
+ assert.match(panel,/adminVerify\(session\.token\)\.then\(\(\)=>\{void refreshMembers\(session\.token\);void refreshDuplicateAlerts\(session\.token\);\}\)/);
+ assert.match(adminAuth,/Number\(row\.last_seen_at\)>Date\.now\(\)-LIVE_WINDOW/);
 });
 
 test('Administrator reconnects safely after offline and background without duplicate sockets',()=>{
@@ -207,12 +218,10 @@ test('Administrator reconnects safely after offline and background without dupli
  assert.match(panel,/window\.addEventListener\('offline',resume\)/);
 });
 
-test('Admin never labels Chrome reduced historical K as a real phone model',()=>{
- const app=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
- assert.match(app,/event\.device_model==='K'&&event\.operating_system==='Android 10'/);
- assert.match(app,/Android \(versión no disponible\)/);
- assert.match(app,/event\.device_model&&event\.device_model!=='K'/);
- assert.match(app,/Modelo no disponible/);
+test('Admin history normalizes reduced Chrome device identifiers on the server and hides K in the directory',()=>{
+ assert.match(memberAdmin,/CASE WHEN device_model='K' AND operating_system='Android 10' THEN 'Android \(versión no disponible\)' ELSE operating_system END AS operating_system/);
+ assert.match(memberAdmin,/CASE WHEN device_model='K' THEN NULL ELSE device_model END AS device_model/);
+ assert.match(directory,/event\.device_model&&event\.device_model!=='K'/);
 });
 
 test('musician removal requires authenticated D1 preview and confirmation',()=>{
@@ -244,7 +253,8 @@ test('member data inspection can be verified without pressing irreversible trash
  assert.match(body,/await adminDeletionPreview\(session\.token,person\.actor_id\)/);
  assert.doesNotMatch(body,/adminRemoveMember\(|window\.confirm\(/,'Inspector must never mutate or confirm a delete');
  assert.match(app,/Ver datos asociados/);
- assert.match(app,/Consulta de solo lectura\. No elimina ni modifica información/);
+ assert.match(directory,/onClick=\{\(\)=>void onInspectMemberData\(person\)\}/);
+ assert.match(directory,/aria-label=\{'Consultar datos asociados a '\+person\.display_name\}/);
  assert.match(app,/function MemberImpactSummary/);
  assert.match(app,/counts\.sessions/);
  assert.match(app,/counts\.historyEvents/);
@@ -326,7 +336,8 @@ test('Administrator Chat uses the existing authenticated session, not a musician
  const api=read('../src/services/admin-api.ts');
  const worker=read('../../../cloudflare/src/index.ts');
  assert.match(access,/section==='chat'[\s\S]*<AdminChatGeneral/);
- assert.match(frame,/tab!=='access'&&tab!=='chat'/);
+ assert.match(frame,/<AdminChatAccess section=\{tab==='home'\?'access':tab\}\/>/);
+ assert.match(access,/<AdminChatGeneral token=\{session\.token\}/);
  assert.match(viewer,/adminChatMessages\(token/);
  assert.match(viewer,/adminDeleteChatMessage\(token,message.seq\)/);
  assert.match(viewer,/admin.chat.message/);
