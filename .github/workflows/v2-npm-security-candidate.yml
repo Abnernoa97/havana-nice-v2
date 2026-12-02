@@ -42,7 +42,34 @@ jobs:
           if(!source.includes("forge.version,'1.4.3'"))throw Error('Unexpected pinned forge test');
           fs.writeFileSync(file,source.replaceAll('1.4.3','1.4.4'));
           NODE
+          npm update cross-spawn ws glob minimatch terser node-forge --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const f='package-lock.json';
+          const lock=JSON.parse(fs.readFileSync(f,'utf8'));
+          const pins={'cross-spawn':'7.1.2','glob':'14.0.6','minimatch':'11.0.8','terser':'5.51.3','node-forge':'1.4.4'};
+          let removed=0;
+          for(const [k,p] of Object.entries(lock.packages)){
+            const n=k.split('/').at(-1);
+            const target=n==='ws'?(p.version?.startsWith('7.')?'7.5.14':'8.23.1'):pins[n];
+            if(k.includes('node_modules/')&&target&&p.version!==target){
+              delete lock.packages[k];removed++;
+            }
+          }
+          if(removed)fs.writeFileSync(f,JSON.stringify(lock,null,2)+'\n');
+          console.log('Stale lock entries removed for targeted resolution:',removed);
+          NODE
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const expected={'cross-spawn':['7.1.2'],'ws':['7.5.14','8.23.1'],'glob':['14.0.6'],'minimatch':['11.0.8'],'terser':['5.51.3'],'node-forge':['1.4.4']};
+          for(const [name,versions] of Object.entries(expected)){
+            const entries=Object.entries(lock.packages).filter(([k])=>k.endsWith('/node_modules/'+name)||k==='node_modules/'+name);
+            if(!entries.length||entries.some(([,p])=>!versions.includes(p.version)))throw Error('Unsafe or missing resolution '+name+': '+JSON.stringify(entries.map(([k,p])=>[k,p.version])));
+            console.log('RESOLVED '+name+' '+entries.map(([,p])=>p.version).join(','));
+          }
+          NODE
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const old=JSON.parse(fs.readFileSync('/tmp/havana-lock-before.json','utf8'));
