@@ -81,7 +81,9 @@ test('Native recovers Android picker after Activity destruction and isolates ori
  assert.match(hook,/loadNativePendingMedia\(actorId\)/);
  assert.match(store,/new File\(Paths\.document,PREFIX\+id\+extension\)/);
  assert.match(store,/await new File\(item\.uri\)\.copy\(destination\)/);
- assert.match(store,/if\(!isNativePendingStaged\(item\)\)return/);
+ assert.match(store,/function removeStagedFile\(item:PendingNativeChatMedia\)\{\s*if\(isNativePendingStaged\(item\)\)try\{const file=new File\(item\.uri\);if\(file\.exists\)file\.delete\(\)/);
+ assert.match(store,/return item\.uri\.startsWith\(root\+PREFIX\)/);
+ assert.match(store,/item\.posterUri===root\+PREFIX\+item\.id\+'-poster\.jpg'/);
  assert.match(store,/const TTL=24\*60\*60\*1000/);
  assert.match(store,/data\.actorId!==actorId/);
  assert.match(native,/confirmUploadedMedia\(item\.id\)/);
@@ -139,7 +141,9 @@ test('Busy upload cannot remove originals; failed sends keep their queue',()=>{
  assert.match(webPreview,/disabled=\{mediaUploading\}/);
  assert.match(nativePreview,/disabled=\{mediaUploading\}/);
  assert.match(app,/catch\(e\)\{\s*setMediaError\(/);
- assert.match(expo,/catch\(e\)\{\s*setMediaError\(/);
+ assert.match(expo,/catch\(e\)\{\s*if\(current\(\)\)setMediaError\(/);
+ assert.match(expo,/if\(!current\(\)\)return;\s*confirmMediaMessage\(media,result\.seq\);\s*confirmUploadedMedia\(item\.id\)/);
+ assert.doesNotMatch(expo,/mediaUploadBusy\.current=false;[^\n]*setSelectedMedia\(\[\]\)/);
  assert.doesNotMatch(app,/mediaUploadBusy\.current=false;setMediaUploading\(false\);setSelectedMedia\(\[\]\)/);
 });
 
@@ -186,7 +190,8 @@ test('iPhone videos obtain full playback grants only from the opened gallery',()
  assert.match(media,/hn-photo-placeholder/);
  assert.match(media,/hn-chat-video-cover/);
  assert.match(gallery,/preload="metadata"/);
- assert.match(gallery,/controls=\{false\}/);
+ assert.match(gallery,/<video key=\{url\} src=\{url\} preload="metadata" playsInline controls\b/);
+ assert.match(gallery,/onError=\{\(\)=>setError\('Este video no puede reproducirse en Safari con su formato actual\.'\)\}/);
  assert.match(gallery,/requestChatMediaUrl\(media\.assetId,token,abort\.signal\)/);
  assert.doesNotMatch(preview,/videoGrant|videoRequest|setVisible/);
  assert.match(css,/\.hn-chat-image-button\{position:relative;display:block;aspect-ratio:1\/1/);

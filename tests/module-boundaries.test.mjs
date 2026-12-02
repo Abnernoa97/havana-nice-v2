@@ -73,7 +73,16 @@ test('A03: Calendar UIs use shared read contract; Admin alone has writes',()=>{
     const ui=read(path);
     assert.match(ui,/getCalendarEvents/);
     assert.doesNotMatch(ui,/adminCreateCalendarEvent|adminUpdateCalendarEvent|adminDeleteCalendarEvent/);
-    assert.match(ui,/catch\(e\)/,'a failed calendar fetch must remain local');
+    if(path.startsWith('apps/android/')){
+      assert.match(ui,/void list\.load\(signal=>getCalendarEvents\(token,HAVANA_V2_DEV_API_BASE_URL,false,signal\)\)/);
+      assert.match(ui,/const \{loading,error,version:revision\}=snapshot/);
+      assert.match(ui,/\{!!error&&<Text style=\{styles\.error\}>\{error\}<\/Text>\}/);
+      const lists=read('apps/android/features/shared/native-module-list.ts');
+      assert.match(lists,/catch\(e\)\{\s*if\(this\.pending!==task\|\|controller\.signal\.aborted\)return;\s*this\.publish\(\{data:null,loading:false,error:e instanceof Error\?e\.message:this\.fallbackError/);
+    }else{
+      assert.match(ui,/catch\(e\)\{\s*if\(!controller\.signal\.aborted\)\s*setError\(/);
+      assert.match(ui,/\{error&&<p role="alert"/);
+    }
   }
   const admin=read('apps/pwa/src/features/calendar/AdminCalendar.tsx');
   assert.match(admin,/adminCreateCalendarEvent/);

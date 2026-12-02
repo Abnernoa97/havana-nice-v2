@@ -89,7 +89,12 @@ test('native multimedia upload is a single isolated hook, with no duplicate conn
  assert.doesNotMatch(controller,/uploadNativeChatFile|uploadChatMediaBatch|getChatMediaAvailability/);
  assert.match(upload,/getChatMediaAvailability\(session\)/);
  assert.match(upload,/uploadNativeChatFile\(session,/);
- assert.match(upload,/uploadChatMediaBatch\(\[\.\.\.selectedMedia\]/);
+ assert.match(upload,/await transferNativeVisualBatch\(\[\.\.\.selectedMedia\],\{/);
+ const transfer=read('apps/android/features/chat/native-media-transfer.ts');
+ assert.match(transfer,/const count=items\[i\+1\]&&items\[i\]\?\.kind===items\[i\+1\]\?\.kind\?2:1/);
+ assert.match(transfer,/const result=await prepared\.value\.publish\(\);ensure\(\);\s*await ops\.confirmed\(item,result\)/);
+ assert.match(transfer,/finally\{await Promise\.all\(pending\);\}/);
+ assert.match(upload,/compressionTail=task\.then\(\(\)=>\{\},\(\)=>\{\}\)/);
  assert.match(upload,/confirmUploadedMedia\(item\.id\)/);
  assert.match(upload,/activeSession\.current\?\.token===session\.token/);
  assert.match(upload,/mediaUploadBusy\.current=true;setMediaUploading\(true\)/);

@@ -54,5 +54,7 @@ test('restoration waits until the platform is foreground before opening a socket
  const pwa=readPwaSource(import.meta.url);
  const native=readNativeSource(import.meta.url);
  assert.match(pwa,/if\(document\.visibilityState==='visible'&&navigator\.onLine\)\s*connectLatest\.current\(approved\)/);
- assert.match(native,/if\(appLifecycle\.current==='active'\)connectLatest\.current\(approved\)/);
+ assert.match(native,/if\(appLifecycle\.current==='active'&&!socket\.current\)connectLatest\.current\(approved\)/);
+ assert.match(native,/startupConnect\.current!==approved\|\|activeSession\.current\?\.token!==approved\.token/);
+ assert.match(native,/return\(\)=>cancelAnimationFrame\(frame\)/);
 });
