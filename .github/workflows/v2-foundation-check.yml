@@ -1,10 +1,17 @@
 name: HAVANA NICE V2 foundation check
 
-# Cost control: frequent development commits must not start a full end-to-end
-# suite every time. Cloudflare Pages remains independently deployed on push.
-# Run the unchanged full suite manually before a release or twice weekly.
+# Cost control: ordinary feature commits do not start the full suite.
+# Audit/test maintenance commits validate themselves; scheduled and manual
+# checks remain available. This workflow never publishes an APK.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v2-foundation-check.yml'
+      - 'tests/**'
+      - 'cloudflare/tests/**'
+      - 'apps/pwa/tests/**'
   schedule:
     - cron: '0 15 * * 1,4'
 
@@ -58,9 +65,11 @@ jobs:
         run: npm run audit:guard
 
       - name: Install exact dependencies
+        id: audit_dependencies
         run: npm ci
 
       - name: Classify npm advisories without changing dependencies
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set +e
@@ -74,12 +83,16 @@ jobs:
           node scripts/report-npm-audit.mjs /tmp/havana-v2-npm-audit.json
 
       - name: Verify pinned Wrangler security patch and preserved Android SDK
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/security-lock-policy.test.mjs
 
       - name: Typecheck all workspaces
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run typecheck
 
       - name: Prepare the real V2 Worker bundle without deployment
+        id: audit_worker_preview
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -96,6 +109,7 @@ jobs:
           echo "SUCCESS: V2 Worker bundled and guarded from source, no production changes"
 
       - name: Preserve canonical Worker preview for live-version equivalence review
+        if: ${{ !cancelled() && steps.audit_worker_preview.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: havana-v2-worker-preview
@@ -104,163 +118,218 @@ jobs:
           if-no-files-found: error
 
       - name: Verify one SHA-256 preserves old sessions and private-media grants
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/worker-hash-parity.test.mjs
 
       - name: Verify standalone V2 media status before new storage
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run test:media -w @havana/cloudflare
 
       - name: Test Calendar memories privacy, WebP, completed-date rules and R2 cleanup
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/calendar-memories.test.mjs
 
       - name: Test isolated V2 Calendar without changing live D1
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/calendar.test.mjs
 
       - name: Test isolated realtime Calendar routing, authorization and recipient privacy
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/calendar-realtime.test.mjs
 
       - name: Test private master and event Repertoire on isolated SQLite
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/repertoire.test.mjs
 
       - name: Verify private BOOK publishing and genuine R2 page grants on isolated SQLite
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/book.test.mjs
 
       - name: Test state viewer, public conversation, 24h audio and laugh migration
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/story-conversation.test.mjs tests/story-conversation-ux.test.mjs tests/story-viewer-regression.test.mjs cloudflare/tests/story-laugh-migration.test.mjs
 
       - name: Test PWA viewport, stable photo and native-like story controls
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/pwa-viewport-and-stories.test.mjs
 
       - name: Test native Android Stories same 24h, reactions, voice and image contracts
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/android-stories-parity.test.mjs tests/member-stories-parity.test.mjs
 
       - name: Test private notifications by recipient and cross-platform inbox parity
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/member-notifications.test.mjs tests/member-notifications-parity.test.mjs
 
       - name: Test authenticated and expiring profile photographs in private R2
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/member-profile.test.mjs tests/member-profile-parity.test.mjs
 
       - name: Test authorized Familia HAVANA NICE albums on isolated SQLite
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/family.test.mjs
 
       - name: Test private Familia R2 uploads and expiring object grants on isolated SQLite
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/family-media.test.mjs
 
       - name: Verify Familia live notifications use the existing secured ChatRoom
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/family-realtime.test.mjs
 
       - name: Verify instantaneous Familia refresh wiring across PWA, native and Admin
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/family-realtime-parity.test.mjs
 
       - name: Test R2 multipart videos with isolated D1 without moving Chat
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/family-multipart.test.mjs
 
       - name: Test R2 Familia global quota, schema migration, and private reservation safety
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/family-quota.test.mjs
 
       - name: Test private Audio catalog, cover art, stream and OS player integration
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/audio-api.test.mjs tests/audio-player-parity.test.mjs
 
       - name: Test private R2 Chat originals, 5MiB multipart, grants and canonical deletion
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/chat-media-r2.test.mjs
 
       - name: Regression-test calendar free-form date display across all clients
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/calendar-free-text-ui.test.mjs
 
       - name: Validate independent administrator authentication
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run test:admin-auth -w @havana/cloudflare
 
       - name: Verify passwordless trusted browser never bypasses Admin authorization
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/admin-trusted-device.test.mjs cloudflare/tests/admin-storage-summary.test.mjs
 
       - name: Validate private Admin Chat moderation
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run test:admin-chat -w @havana/cloudflare
 
       - name: Validate one-installation access and administrator removal
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run test:security -w @havana/cloudflare
 
       - name: Verify safe R2 cleanup for deleted musicians and preserve storage quota
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test cloudflare/tests/member-media-cleanup.test.mjs
 
       - name: Prevent private API caching in iPhone PWA
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run test:sw -w @havana/pwa
 
       - name: Check isolated Administrator PWA security
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run test:admin -w @havana/pwa
 
       - name: Verify one Chat message actions policy across iPhone and Android
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-menu-policy.test.mjs tests/chat-reaction-burst.test.mjs tests/chat-fullscreen-back.test.mjs tests/chat-render-isolation.test.mjs tests/chat-message-window.test.mjs
 
       - name: Keep Chat media and composer unmounted outside Chat without duplicating the engine
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/chat-idle-isolation.test.mjs tests/pwa-access-presentation.test.mjs
 
       - name: Verify one offline-first session recovery and native socket transport
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-session-recovery.test.mjs tests/chat-resume-gate.test.mjs
 
       - name: Verify one Chat reconnect and session expiry policy across PWA and Android
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-connection-policy.test.mjs tests/chat-connection-timers.test.mjs tests/chat-presence-policy.test.mjs
 
       - name: Verify single shared Chat event receipt and reaction reconciliation
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-events-policy.test.mjs tests/chat-incoming-policy.test.mjs
 
       - name: Verify one Chat history pagination and request gate across both clients
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-history-policy.test.mjs
 
       - name: Verify one offline snapshot policy with original PWA and Android storage keys
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-offline-policy.test.mjs
 
       - name: Verify one original-media batch policy for Android and iPhone with safe retries
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/chat-media-batch.test.mjs
 
       - name: Verify canonical offline Chat outbox and ACK policy on both platforms
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-outbox-policy.test.mjs
 
       - name: Verify linear-time Chat display indexes across iPhone PWA and Android
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-display-index.test.mjs
 
       - name: Guard virtualized native Chat list and preserve offline/media interactions
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/native-chat-virtualization.test.mjs
 
       - name: Verify BOOK 3D navigation links contain no sessions or private credentials
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/book-reader-routing.test.mjs
 
       - name: Verify Android shell embeds the existing PWA PageFlip with a single authorized session
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/native-book-bridge.test.mjs
 
       - name: Verify Familia Android virtualized gallery and non-nested HOME viewport
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/native-family-virtualization.test.mjs
 
       - name: Verify visual media UI remains compatible
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/chat-media-ui.test.mjs
       - name: Verify durable Chat camera and upload recovery on mobile
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-media-resilience.test.mjs
       - name: Check full-resolution originals and retina preview sizing
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-photo-preview-policy.test.mjs tests/chat-photo-thumbnail-cache.test.mjs tests/chat-photo-upload-optimizer.test.mjs
 
       - name: Protect one authorized HOME and native Chat navigation
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/member-home-navigation.test.mjs tests/home-visual-identity.test.mjs
 
       - name: Guard Android/PWA functional parity without shipping a new APK
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/android-pwa-parity.test.mjs
 
       - name: Enforce modular isolation and single shared access
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/module-boundaries.test.mjs
 
       - name: Prevent automatic APK builds during PWA-first development
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --test tests/android-batch-policy.test.mjs
 
       - name: Build iPhone PWA
+        id: audit_pwa_build
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run build:pwa
 
       - name: Verify PWA lazy module boundaries in actual Vite production chunks
+        if: ${{ !cancelled() && steps.audit_pwa_build.outcome == 'success' }}
         run: node --test tests/pwa-lazy-loading.test.mjs
 
       - name: Verify BOOK 3D in real headless Chrome on phone and desktop viewports
+        if: ${{ !cancelled() && steps.audit_pwa_build.outcome == 'success' }}
         run: node scripts/book-browser-qa.mjs
 
       - name: Probe live Cloudflare Pages BOOK HTML and bundled script
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node scripts/book-live-serving-qa.mjs
 
       - name: Archive one clean V2 PWA preview for browser QA
+        if: ${{ !cancelled() && steps.audit_pwa_build.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: havana-v2-pwa-preview
@@ -269,9 +338,11 @@ jobs:
           if-no-files-found: error
 
       - name: Export Android bundle
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: npm run export -w @havana/android
 
       - name: Verify new general Chat remains private without an Admin session
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -284,6 +355,7 @@ jobs:
           grep -q 'No autorizado' /tmp/hnv2-admin-chat-delete-denied.json
 
       - name: Verify browser CORS preflight for moderator DELETE
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -307,6 +379,7 @@ jobs:
           # No authenticated DELETE is performed; original messages stay intact.
 
       - name: Verify live Cloudflare API
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -318,6 +391,7 @@ jobs:
           grep -q '"schemaVersion":"foundation-v1"' /tmp/havana-health.json
 
       - name: Verify independent Admin access without discarded device-approval flow
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -352,6 +426,7 @@ jobs:
           test "$STATUS" = "401"
 
       - name: Verify discarded device approval routes are removed, not disabled
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -362,6 +437,7 @@ jobs:
           done
 
       - name: Verify unknown and malformed musician names never receive a session
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -381,6 +457,7 @@ jobs:
           # Never attempt a valid name in CI; doing so would create a real session.
 
       - name: Verify new Administrator WebSocket rejects unauthorized clients
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -404,6 +481,7 @@ jobs:
           grep -q "No autorizado" /tmp/v2-admin-ws-denied.json
 
       - name: Verify live Durable Object
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -414,6 +492,7 @@ jobs:
           grep -q '"durableObject":"ChatRoom"' /tmp/havana-realtime-health.json
 
       - name: Verify CHAT 1 rejects unauthenticated requests
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -431,6 +510,7 @@ jobs:
           test "$STATUS" = "401"
 
       - name: Verify legacy sessions deny invalid credentials without manufacturing musician entries
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -440,6 +520,7 @@ jobs:
           test "$STATUS" = "401"
 
       - name: Verify unused media endpoint denies anonymous users
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -449,6 +530,7 @@ jobs:
           grep -q 'No autorizado' /tmp/v2-media-private.json
 
       - name: Verify native Android WebSocket origin is permitted
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -463,6 +545,7 @@ jobs:
           test "$HTTP" = 403
 
       - name: Verify live iPhone PWA
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -476,6 +559,7 @@ jobs:
           grep -q 'HAVANA NICE V2' /tmp/havana-manifest.json
 
       - name: Verify live V2 Calendar and Chat boundaries after deployment
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -491,6 +575,7 @@ jobs:
           done
 
       - name: Verify new Calendar websocket is isolated and refuses unauthenticated connections
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -509,6 +594,7 @@ jobs:
           grep -q 'No autorizado' /tmp/hnv2-calendar-unauth.json
 
       - name: Verify live Repertoire, Calendar and Chat all require authorization
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -521,6 +607,7 @@ jobs:
           done
 
       - name: Verify live private Repertoire lists and existing Calendar Chat protection
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -535,6 +622,7 @@ jobs:
           done
 
       - name: Verify live BOOK privacy without creating or changing user media
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -557,6 +645,7 @@ jobs:
           echo "BOOK API authenticated and private on the live canonical Worker"
 
       - name: Verify live Familia HAVANA NICE and existing Chat Calendar Repertoire privacy
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -617,6 +706,7 @@ jobs:
           done
 
       - name: Verify dedicated V2 Pages domain and authorized backend CORS
+        if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
