@@ -1,71 +1,49 @@
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {sha256Hex} from '../src/shared/crypto-helpers.js';
 import assert from 'node:assert/strict';
 import {adminLoginConfigured,handleAdminSessionApi,verifyAdminSession} from '../src/modules/admin/admin-auth.js';
 
 const adminPassword='secure-admin-test-'+ 'Z'.repeat(48);
 const endpoint='https://havana-nice-v2-dev.soloaplicaciones97.workers.dev';
-class FakeD1 {
- constructor(){this.sessions=new Map();this.attempts=new Map();}
+// Execute the actual Admin SQL and schema in an isolated database, not a
+// second implementation of authorization rules.
+class TestD1 {
+ constructor(){
+  this.db=new DatabaseSync(':memory:');
+  for(const name of ['0010_chat_admin_sessions.sql','0043_admin_live_sessions.sql'])
+   this.db.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
+ }
  prepare(sql){
-  return {bind:(...args)=>({first:async()=>this.first(sql,args),run:async()=>this.run(sql,args),sql,args})};
+  return {bind:(...args)=>({
+   first:async()=>this.db.prepare(sql).get(...args)||null,
+   run:async()=>({meta:{changes:this.db.prepare(sql).run(...args).changes}}),
+   sql,args
+  })};
  }
  async batch(statements){
-  const changes=[];
-  for(const {sql,args} of statements){
-   let count=0;
-   if(sql.startsWith('DELETE FROM chat_admin_sessions WHERE expires_at<=')){
-    for(const [key,row] of this.sessions){
-     if(row.expires_at<=args[0]||row.revoked_at!==null){this.sessions.delete(key);count++;}
-    }
-   }else if(sql.startsWith('DELETE FROM chat_admin_login_limits WHERE window_start<')){
-    for(const [key,row] of this.attempts){
-     if(row.window_start<args[0]){this.attempts.delete(key);count++;}
-    }
-   }else throw Error('Unexpected cleanup SQL '+sql);
-   changes.push({meta:{changes:count}});
-  }
-  return changes;
+  this.db.exec('BEGIN');
+  try{
+   const results=statements.map(({sql,args})=>({meta:{changes:this.db.prepare(sql).run(...args).changes}}));
+   this.db.exec('COMMIT');
+   return results;
+  }catch(error){this.db.exec('ROLLBACK');throw error;}
  }
- async first(sql,p){
-  if(sql.startsWith('SELECT failures,window_start')) return this.attempts.get(p[0])||null;
-  if(sql.startsWith('SELECT expires_at,revoked_at'))return this.sessions.get(p[0])||null;
-  if(sql.startsWith('SELECT COUNT(*) AS others FROM chat_admin_sessions')){
-    return {others:[...this.sessions.entries()].filter(([key,row])=>key!==p[1]&&row.revoked_at===null&&row.expires_at>p[0]).length};
-  }
-  throw Error('Unexpected read '+sql);
+ sessionCount(){return this.db.prepare('SELECT COUNT(*) AS n FROM chat_admin_sessions').get().n;}
+ sessionHashes(){return this.db.prepare('SELECT token_hash FROM chat_admin_sessions').all().map(row=>row.token_hash);}
+ hasSession(hash){return !!this.db.prepare('SELECT 1 FROM chat_admin_sessions WHERE token_hash=?').get(hash);}
+ seedSession(hash,expires,revoked,lastSeen=Date.now()){
+  this.db.prepare('INSERT INTO chat_admin_sessions(token_hash,created_at,expires_at,revoked_at,last_seen_at) VALUES(?,?,?,?,?)')
+   .run(hash,Date.now(),expires,revoked,lastSeen);
  }
- async run(sql,p){
-  if(sql.startsWith('INSERT INTO chat_admin_login_limits')){
-    const old=this.attempts.get(p[0]);
-    const fresh=!old||old.window_start<p[2];
-    this.attempts.set(p[0],{window_start:fresh?p[1]:old.window_start,failures:fresh?1:old.failures+1});
-    return {meta:{changes:1}};
-  }
-  if(sql.startsWith('DELETE FROM chat_admin_login_limits')){
-    this.attempts.delete(p[0]);return {meta:{changes:1}};
-  }
-  if(sql.startsWith('INSERT INTO chat_admin_sessions')){
-    this.sessions.set(p[0],{expires_at:p[2],revoked_at:null});
-    return {meta:{changes:1}};
-  }
-  if(sql.startsWith('UPDATE chat_admin_sessions')){
-    if(sql.includes('token_hash<>?')){
-      let changes=0;
-      for(const [key,row] of this.sessions){
-        if(key!==p[2]&&row.revoked_at===null&&row.expires_at>p[1]){
-          row.revoked_at=p[0];changes++;
-        }
-      }
-      return {meta:{changes}};
-    }
-    const row=this.sessions.get(p[1]);if(row)row.revoked_at=p[0];
-    return {meta:{changes:row?1:0}};
-  }
-  throw Error('Unexpected write '+sql);
+ seedAttempt(hash,windowStart,failures){
+  this.db.prepare('INSERT INTO chat_admin_login_limits(client_hash,window_start,failures) VALUES(?,?,?)')
+   .run(hash,windowStart,failures);
  }
+ hasAttempt(hash){return !!this.db.prepare('SELECT 1 FROM chat_admin_login_limits WHERE client_hash=?').get(hash);}
 }
-const env=()=>({V2_ADMIN_LOGIN_MODE:'enabled',V2_ADMIN_LOGIN_SECRET:adminPassword,DB:new FakeD1()});
+const env=()=>({V2_ADMIN_LOGIN_MODE:'enabled',V2_ADMIN_LOGIN_SECRET:adminPassword,DB:new TestD1()});
 const request=(method,path,body,token,ip='198.51.100.3')=>{
  const headers={'content-type':'application/json','cf-connecting-ip':ip};
  if(token)headers.authorization='Bearer '+token;
@@ -83,7 +61,7 @@ test('no administrator auth without explicit server enable flag',async()=>{
  assert.deepEqual(await fetchAdmin(e),{status:200,data:{enabled:false}});
  const attempt=await fetchAdmin(e,'POST','/api/chat/admin/auth/session',{password:adminPassword});
  assert.equal(attempt.status,503);
- assert.equal(e.DB.sessions.size,0);
+ assert.equal(e.DB.sessionCount(),0);
 });
 test('human-chosen Administrator password accepts eight characters without disabling login',async()=>{
  const e=env();e.V2_ADMIN_LOGIN_SECRET='Short8!x';
@@ -107,7 +85,7 @@ test('a musician name or token is not an administrator credential',async()=>{
  assert.equal(await verifyAdminSession(request('GET','/x',undefined,'member:noa'),e),false);
  const bad=await fetchAdmin(e,'POST','/api/chat/admin/auth/session',{password:'Noa'});
  assert.equal(bad.status,401);
- assert.equal(e.DB.sessions.size,0);
+ assert.equal(e.DB.sessionCount(),0);
 });
 test('authentication creates an expiring D1-backed admin token, revocable by logout',async()=>{
  const e=env();
@@ -117,8 +95,8 @@ test('authentication creates an expiring D1-backed admin token, revocable by log
  assert.equal(signed.data.role,'chat-admin');
  assert.ok(signed.data.token.length>=40);
  assert.notEqual(signed.data.token,adminPassword);
- assert.equal(e.DB.sessions.size,1);
- assert.ok(![...e.DB.sessions.keys()].includes(signed.data.token),'Only hashed tokens live in DB');
+ assert.equal(e.DB.sessionCount(),1);
+ assert.ok(!e.DB.sessionHashes().includes(signed.data.token),'Only hashed tokens live in DB');
  const token=signed.data.token;
  assert.equal(await verifyAdminSession(request('GET','/x',undefined,token),e),true);
  assert.equal((await fetchAdmin(e,'GET','/api/chat/admin/auth/session',undefined,token)).status,200);
@@ -128,19 +106,21 @@ test('authentication creates an expiring D1-backed admin token, revocable by log
 });
 test('successful Admin login prunes only expired/revoked Admin credentials and stale attempts',async()=>{
  const e=env(),now=Date.now();
- e.DB.sessions.set('expired-session',{expires_at:now-1000,revoked_at:null});
- e.DB.sessions.set('revoked-session',{expires_at:now+100000,revoked_at:now-100});
- e.DB.sessions.set('valid-other-session',{expires_at:now+100000,revoked_at:null});
- e.DB.attempts.set('old-limit',{window_start:now-48*60*60*1000,failures:2});
- e.DB.attempts.set('recent-limit',{window_start:now-60*1000,failures:1});
+ e.DB.seedSession('expired-session',now-1000,null,now);
+ e.DB.seedSession('revoked-session',now+100000,now-100,now);
+ e.DB.seedSession('valid-other-session',now+100000,null,now);
+ e.DB.seedSession('dormant-session',now+100000,null,now-180000);
+ e.DB.seedAttempt('old-limit',now-48*60*60*1000,2);
+ e.DB.seedAttempt('recent-limit',now-60*1000,1);
  const logged=await fetchAdmin(e,'POST','/api/chat/admin/auth/session',{password:adminPassword});
  assert.equal(logged.status,200);
- assert.equal(e.DB.sessions.has('expired-session'),false);
- assert.equal(e.DB.sessions.has('revoked-session'),false);
- assert.equal(e.DB.sessions.has('valid-other-session'),true);
- assert.equal(e.DB.sessions.size,2,'retain previous live Admin and newly issued session');
- assert.equal(e.DB.attempts.has('old-limit'),false);
- assert.equal(e.DB.attempts.has('recent-limit'),true);
+ assert.equal(e.DB.hasSession('expired-session'),false);
+ assert.equal(e.DB.hasSession('revoked-session'),false);
+ assert.equal(e.DB.hasSession('dormant-session'),false);
+ assert.equal(e.DB.hasSession('valid-other-session'),true);
+ assert.equal(e.DB.sessionCount(),2,'retain previous live Admin and newly issued session');
+ assert.equal(e.DB.hasAttempt('old-limit'),false);
+ assert.equal(e.DB.hasAttempt('recent-limit'),true);
 });
 
 test('a temporary D1 housekeeping failure cannot block a valid Administrator login',async()=>{
@@ -149,9 +129,31 @@ test('a temporary D1 housekeeping failure cannot block a valid Administrator log
  const signed=await fetchAdmin(e,'POST','/api/chat/admin/auth/session',{password:adminPassword});
  assert.equal(signed.status,200);
  assert.equal(signed.data.role,'chat-admin');
- assert.equal(e.DB.sessions.size,1);
+ assert.equal(e.DB.sessionCount(),1);
  assert.equal(await verifyAdminSession(request('GET','/x',undefined,signed.data.token),e),true);
  e.DB.batch=original;
+});
+
+test('Admin heartbeat refreshes only a live session and idle or expired credentials stay unauthorized',async()=>{
+ const e=env();
+ const signed=await fetchAdmin(e,'POST','/api/chat/admin/auth/session',{password:adminPassword});
+ assert.equal(signed.status,200);
+ const token=signed.data.token,hash=await sha256Hex(token);
+ const update=e.DB.db.prepare('UPDATE chat_admin_sessions SET last_seen_at=? WHERE token_hash=?');
+ const before=Date.now()-60000;
+ update.run(before,hash);
+ assert.equal((await fetchAdmin(e,'POST','/api/chat/admin/auth/heartbeat',undefined,token)).status,200);
+ const row=e.DB.db.prepare('SELECT last_seen_at FROM chat_admin_sessions WHERE token_hash=?').get(hash);
+ assert.ok(row.last_seen_at>before);
+ update.run(Date.now()-180000,hash);
+ assert.equal(await verifyAdminSession(request('GET','/x',undefined,token),e),false);
+ assert.equal((await fetchAdmin(e,'POST','/api/chat/admin/auth/heartbeat',undefined,token)).status,401);
+ const second=await fetchAdmin(e,'POST','/api/chat/admin/auth/session',{password:adminPassword});
+ assert.equal(second.status,200);
+ e.DB.db.prepare('UPDATE chat_admin_sessions SET expires_at=? WHERE token_hash=?')
+  .run(Date.now()-1000,await sha256Hex(second.data.token));
+ assert.equal(await verifyAdminSession(request('GET','/x',undefined,second.data.token),e),false);
+ assert.equal((await fetchAdmin(e,'POST','/api/chat/admin/auth/heartbeat',undefined,second.data.token)).status,401);
 });
 
 test('five incorrect logins limit a single device but do not block another IP',async()=>{
@@ -206,7 +208,7 @@ test('Administrator can review and close ONLY other active sessions',async()=>{
    assert.equal(signIn.status,200);
    tokens.push(signIn.data.token);
  }
- assert.equal(e.DB.sessions.size,3);
+ assert.equal(e.DB.sessionCount(),3);
  const anonymous=await fetchAdmin(e,'GET','/api/chat/admin/auth/sessions');
  assert.equal(anonymous.status,401);
  const current=tokens[1];
