@@ -311,7 +311,9 @@ jobs:
 
       - name: Prevent automatic APK builds during PWA-first development
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
-        run: node --test tests/android-batch-policy.test.mjs
+        run: |
+          node --test tests/android-batch-policy.test.mjs
+          node --experimental-strip-types --test tests/native-android-update.test.mjs
 
       - name: Build iPhone PWA
         id: audit_pwa_build

@@ -14,6 +14,7 @@ import {useNativePush} from '../notices/useNativePush';
 import NativeAudio from '../audio/NativeAudio';
 import {useNativeCalendarSignals} from '../calendar/useNativeCalendarSignals';
 import NativeCalendarToast from '../calendar/NativeCalendarToast';
+import NativeUpdateBanner from '../updates/NativeUpdateBanner';
 import {styles} from '../../styles/chat-styles';
 import type {useNativeChatController} from './useNativeChatController';
 import type {ChatEmoji,ChatMessage} from '@havana/shared';
@@ -204,6 +205,7 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
       {session&&<NativeAudio token={session.token} key={session.token} visible={activeScreen==='audio'}
         onClose={()=>navigateTo('repertoire')}/>}
       {session&&activeScreen==='chat'&&<NativeChatReactionShower burst={reactionBurst}/>}
+      <NativeUpdateBanner hidden={restoringAccess||keyboardOpen} busy={mediaUploading||mediaPicking||voiceSending}/>
     </SafeAreaView>
   );
 }

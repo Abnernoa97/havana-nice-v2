@@ -10,7 +10,7 @@
 - **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `fce4d8b` confirmada por API; despliegue 02/12 exitoso. Chat visual sin marcos, mosaicos completos. QA Safari físico pendiente.
 - **Worker:** `havana-nice-v2-dev`, versión activa `ea9e96b2-b36c-4e45-988f-11f9d8d99ead` al 100 % desde 23/11; pruebas API en vivo aprobadas. Comparación exacta del bundle pendiente antes de decidir nueva publicación.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
-- **Cierre prioritario:** A) QA físico Android 0.0.42: voz, video grande, reintentos y arranque; B) iPhone instalado: acceso, fotos/video/estados, memoria y Web Push bloqueado; C) integración cruzada Admin/módulos, privacidad y recuperación offline; D) resolver alertas bajas compatibles, verificar producción y aprobar lote APK final solo si procede. BOOK 3D y datos intactos. Los bloques siguientes conservan su historial; no confundir pruebas de código con aceptación física.
+- **Cierre:** A) Android: QA voz/video/reintentos/arranque y aviso inferior de actualización al abrir (solo APK verificada; instalación inicial manual, Android confirma). B) iPhone: Safari, medios y Web Push. C) integración, privacidad y offline. D) seguridad y entrega. BOOK y datos intactos. QA físico pendiente.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 
