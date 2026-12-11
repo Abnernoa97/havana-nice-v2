@@ -1,7 +1,7 @@
 {
   "approved": true,
   "releaseMode": "explicit-batch",
-  "version": "0.0.43",
-  "versionCode": 43,
-  "notes": "Solicitud 11/12/2026: aviso inferior Android al abrir y volver a primer plano; compara código instalado con APK oficial verificada y abre descarga al pulsar Actualizar. Sin nuevas dependencias, sin cambios en iPhone, Worker o datos. Auditoría #419: 90/90. Instalación inicial manual y QA físico pendientes. Respaldo 0.0.42."
+  "version": "0.0.44",
+  "versionCode": 44,
+  "notes": "Lote solicitado 11/12/2026: incluye actualizador verificado de 0.0.43, Chat visual sin marco y compacto, altura de fotos acotada conservando proporción y original, reconexión automática sin aviso durante 15 s, permiso Android de notificaciones solicitado al primer acceso autorizado con respeto a negativa, ajustes del sistema en Actividad. Sin cambios en iPhone, Worker, datos o reacciones. Respaldo firmado 0.0.43; QA físico pendiente."
 }

@@ -6,7 +6,7 @@
 
 - **Nomenclatura permanente:** iPhone = PWA instalable (única opción iOS del proyecto); Android = aplicación nativa APK; Admin = panel web independiente. En solicitudes del propietario, «iPhone» significa exclusivamente PWA, no iOS nativo. Mantener paridad funcional sin forzar motores idénticos.
 - **Git:** única rama main, cero PR abiertos. Fuente funcional auditada `fce4d8b`, #417 del 11/12: 90/90 etapas, cero fallos/omisiones. #416 falló por arranque de Chrome en QA BOOK; #417 pasó sin cambiar código.
-- **Android:** APK firmada 0.0.42 (42), [#54](https://github.com/Abnernoa97/havana-nice-v2/actions/runs/46300879601), 29/11; respaldo 0.0.41. 0.0.43: aviso de actualización, #419 aprobada 90/90. Lote siguiente: multimedia compacta sin marcos, reconexión silenciosa breve y solicitud inicial de permiso push; QA físico pendiente.
+- **Android:** APK firmada 0.0.43 (43), [#55](https://github.com/Abnernoa97/havana-nice-v2/actions/runs/48898305417), 11/12; respaldo 0.0.42. Candidato 0.0.44 reúne actualizador, multimedia compacta, reconexión silenciosa 15 s y permiso inicial de avisos. Firma y QA físico pendientes; instalar solo lote consolidado.
 - **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `fce4d8b` confirmada por API; despliegue 02/12 exitoso. Chat visual sin marcos, mosaicos completos. QA Safari físico pendiente.
 - **Worker:** `havana-nice-v2-dev`, versión activa `ea9e96b2-b36c-4e45-988f-11f9d8d99ead` al 100 % desde 23/11; pruebas API en vivo aprobadas. Comparación exacta del bundle pendiente antes de decidir nueva publicación.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
