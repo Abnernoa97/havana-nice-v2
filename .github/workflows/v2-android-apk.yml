@@ -224,7 +224,7 @@ jobs:
           VERSION="$(node -p "require('./apps/android/app.json').expo.version")"
           CODE="$(node -p "require('./apps/android/app.json').expo.android.versionCode")"
           LABEL="HAVANA NICE V2 $VERSION (code $CODE)"
-          ASSET_ID="$(gh release view v2-android-current --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name == "HAVANA-NICE-V2-LATEST.apk") | .databaseId')"
+          ASSET_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v2-android-current" --jq '.assets[] | select(.name == "HAVANA-NICE-V2-LATEST.apk") | .id')"
           [[ "$ASSET_ID" =~ ^[0-9]+$ ]]
           DIGEST="sha256:$(sha256sum HAVANA-NICE-V2-LATEST.apk | cut -d ' ' -f 1)"
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" --jq '.digest')" = "$DIGEST"
