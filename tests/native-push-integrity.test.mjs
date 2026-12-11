@@ -12,7 +12,8 @@ test('Android FCM is part of the SINGLE native shell, not a new login or Chat so
  assert.match(shell,/onNavigate=\{navigateTo\} push=\{push\}/);
  assert.match(home,/active==='notices'\?<NativeNotices/);
  assert.match(notices,/push\.enable\(\)/);
- assert.match(notices,/push\.disable\(\)/);
+ assert.doesNotMatch(notices,/Desactivar avisos|push\.disable\(\)/);
+ assert.match(notices,/push\.openSettings\(\)/);
  assert.match(hook,/Notifications\.getDevicePushTokenAsync\(\)/);
  assert.match(hook,/liveSession\.current!==currentToken/);
  assert.match(hook,/revokeFcm\(prior\.session,prior\.device\)/);
@@ -68,4 +69,19 @@ test('FCM token callbacks never request a new token and repeated events do not r
  assert.match(hook,/known.device===credential&&Date.now\(\)-lastBoundAt.current<REGISTRATION_REFRESH_MS/);
  assert.match(hook,/Date.now\(\)-attempt.at<REGISTRATION_RETRY_MS/);
  assert.match(hook,/optedOut.current=true;[\s\S]*?await syncTail.current.catch/);
+});
+
+test('First authorized Android access asks once for OS push permission and preserves explicit denial',()=>{
+ const hook=read('apps/android/features/notices/useNativePush.ts');
+ const init=hook.slice(hook.indexOf('let active=true;'),hook.indexOf('const renewed='));
+ assert.match(init,/if\(optedOut\.current\)\{setState\('ready'\);return;\}/);
+ assert.match(init,/await ensureChannel\(\)/);
+ assert.match(init,/!permissions\.granted&&permissions\.canAskAgain!==false/);
+ assert.match(init,/await Storage\.getItem\(PUSH_PROMPTED_KEY\)/);
+ assert.match(init,/await Storage\.setItem\(PUSH_PROMPTED_KEY,'1'\)/);
+ assert.match(init,/permissions=await Notifications\.requestPermissionsAsync\(\)/);
+ assert.match(init,/if\(!active\|\|liveSession\.current!==token\)return;/);
+ assert.match(init,/if\(!permissions\.granted\)\{/);
+ assert.match(init,/await sync\(token\)/);
+ assert.match(hook,/status!=='active'\|\|optedOut\.current\|\|permissionPromptPending\.current/);
 });

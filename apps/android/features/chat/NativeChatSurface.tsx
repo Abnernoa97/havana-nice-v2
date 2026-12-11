@@ -26,6 +26,15 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
    const committed=new Set(messages.filter(m=>m.senderId===session?.actorId&&!m.pending&&m.seq>0).map(m=>m.clientMessageId));
    return selectedMedia.filter(item=>!committed.has(item.id));
   },[mediaUploading,selectedMedia,messages,session?.actorId]);
+  // Transient automatic socket recovery must not flash a full-width banner.
+  const chatOffline=!!session&&activeScreen==='chat'&&connection!=='en vivo';
+  const [showConnectionHint,setShowConnectionHint]=React.useState(false);
+  React.useEffect(()=>{
+   setShowConnectionHint(false);
+   if(!chatOffline)return;
+   const timer=setTimeout(()=>setShowConnectionHint(true),15000);
+   return()=>clearTimeout(timer);
+  },[chatOffline]);
   const calendarSignals=useNativeCalendarSignals(session?.token);
   const push=useNativePush(session?.token??null,navigateTo);
   const reactWithEffect=(message:ChatMessage,emoji:ChatEmoji,origin:{x:number;y:number})=>{
@@ -90,11 +99,10 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
               onReact={reactWithEffect}
             />
             {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
-            {connection !== 'en vivo' ? (
-              <Pressable onPress={() => { retryAttempts.current = 0; connect(session); }} style={styles.reconnect}>
-                <Text style={styles.reconnectText}>Reintentar conexión</Text>
-              </Pressable>
-            ) : null}
+            {chatOffline&&showConnectionHint?<Pressable accessibilityRole="button" accessibilityLabel="Reintentar conexión"
+              onPress={() => { retryAttempts.current = 0; connect(session); }} style={styles.reconnect}>
+                <Text style={styles.reconnectText}>Sin conexión · Reintentar</Text>
+              </Pressable>:null}
             {editing ? <View style={styles.replyPreview}>
               <Text style={styles.replyPreviewText}>Editando mensaje</Text>
               <Pressable disabled={savingEdit} onPress={finishEditing}>
@@ -145,7 +153,7 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
                      });
                    }}
                    scrollEnabled={draftFieldHeight>=132} textAlignVertical="top"
-                   placeholder={connection==='en vivo'?'Mensaje':'Sin conexión…'}
+                   placeholder={chatOffline&&showConnectionHint?'Sin conexión…':'Mensaje'}
                    placeholderTextColor="#85898a"/>
                  <Pressable accessibilityRole="button" accessibilityLabel="Adjuntar fotografía o video"
                    accessibilityState={{expanded:composerPanel==='attachments'}} style={styles.composerIcon}

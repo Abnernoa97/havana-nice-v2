@@ -107,13 +107,14 @@ function NativeChatTimeline({
   const mine=message.senderId===session.actorId;
   const badges=display.reactionBadges.get(message.seq)??[];
   const online=connected&&onlineActorIds.has(message.senderId);
+  const visual=message.media?.kind==='photo'||message.media?.kind==='video';
   return <SwipeableBubble
-   style={compact?styles.galleryBubble:[styles.bubble,mine?styles.mine:styles.theirs,online&&styles.onlineBubble]}
+   style={compact?styles.galleryBubble:visual?[styles.visualBubble,mine?styles.galleryMine:styles.galleryTheirs]:[styles.bubble,mine?styles.mine:styles.theirs,online&&styles.onlineBubble]}
    onReply={() => onReply(message)}
    onLongPress={(anchor) => onMessageLongPress(message,anchor)}
    onPress={() => {if(mine && message.pending && message.deliveryStatus==='error')onRetry(message.clientMessageId);}}>
-   {!mine&&!compact&&<Text style={[styles.sender,online&&styles.onlineText]}>{message.senderName}</Text>}
-   {message.replyToSeq?<Text style={[styles.replyLabel,mine&&styles.mineMeta,online&&styles.onlineMeta]}>
+   {!mine&&!compact&&<Text style={visual?[styles.gallerySender,online&&styles.visualOnlineSender]:[styles.sender,online&&styles.onlineText]}>{message.senderName}</Text>}
+   {message.replyToSeq?<Text style={[styles.replyLabel,!visual&&mine&&styles.mineMeta,!visual&&online&&styles.onlineMeta]}>
     ↪ {display.replySnippets.get(message.replyToSeq)||'Mensaje anterior'}
    </Text>:null}
    {!message.media?<Text style={[styles.bubbleText,mine&&styles.mineText,online&&styles.onlineText]}>
@@ -138,7 +139,7 @@ function NativeChatTimeline({
     style={styles.reactionTrigger} onPress={event=>onMessageLongPress(message,{
      x:event.nativeEvent.pageX-20,y:event.nativeEvent.pageY-20,width:40,height:40
     })}><Text style={styles.reactionTriggerText}>♡ +</Text></Pressable>}
-   {mine&&!compact&&delivery(message)}
+   {mine&&!compact&&delivery(message,visual)}
   </SwipeableBubble>;
  };
 

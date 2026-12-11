@@ -8,6 +8,7 @@ import {HAVANA_V2_DEV_API_BASE_URL as API,type MemberScreen} from '@havana/share
 
 export const HAVANA_PUSH_CHANNEL='havana-team-activity';
 const PUSH_DISABLED_KEY='havana-v2:android-push-disabled';
+const PUSH_PROMPTED_KEY='havana-v2:android-push-permission-requested-v1';
 const REGISTRATION_REFRESH_MS=24*60*60*1000;
 const REGISTRATION_RETRY_MS=30_000;
 type PushState='checking'|'ready'|'enabled'|'blocked'|'pending'|'unavailable'|'error';
@@ -69,6 +70,7 @@ export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)
  const liveSession=useRef<string|null>(token);
  liveSession.current=token;
  const optedOut=useRef(false);
+ const permissionPromptPending=useRef(false);
  const lastBoundAt=useRef(0);
  const lastAttempt=useRef<{session:string;device:string;at:number}|null>(null);
  const syncTail=useRef<Promise<void>>(Promise.resolve());
@@ -135,8 +137,25 @@ export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)
     if(!config.androidReady){setState('pending');return;}
     optedOut.current=await Storage.getItem(PUSH_DISABLED_KEY)==='1';
     if(optedOut.current){setState('ready');return;}
-    const permissions=await Notifications.getPermissionsAsync();
+    await ensureChannel();
     if(!active)return;
+    let permissions=await Notifications.getPermissionsAsync();
+    if(!active)return;
+    // First authorized access, including upgraded phones that never enabled push.
+    // Android owns the decision. A denial or old explicit opt-out is respected.
+    if(!permissions.granted&&permissions.canAskAgain!==false&&!permissionPromptPending.current){
+     const prompted=await Storage.getItem(PUSH_PROMPTED_KEY);
+     if(!active||liveSession.current!==token)return;
+     if(prompted!=='1'&&!permissionPromptPending.current){
+      permissionPromptPending.current=true;
+      try{
+       await Storage.setItem(PUSH_PROMPTED_KEY,'1');
+       if(!active||liveSession.current!==token){await Storage.removeItem(PUSH_PROMPTED_KEY);return;}
+       permissions=await Notifications.requestPermissionsAsync();
+      }finally{permissionPromptPending.current=false;}
+     }
+    }
+    if(!active||liveSession.current!==token)return;
     if(!permissions.granted){
      setState(permissions.canAskAgain===false?'blocked':'ready');return;
     }
@@ -163,7 +182,7 @@ export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)
    }
   }).catch(()=>{});
   const foreground=AppState.addEventListener('change',status=>{
-   if(!active||status!=='active'||optedOut.current)return;
+   if(!active||status!=='active'||optedOut.current||permissionPromptPending.current)return;
    void Notifications.getPermissionsAsync().then(permission=>{
     if(!active)return;
     if(permission.granted)void sync(token).catch(()=>{});
@@ -176,15 +195,21 @@ export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)
   };
  },[token,sync]);
  const enable=useCallback(async()=>{
-  if(!token||Platform.OS!=='android')return;
+  if(!token||Platform.OS!=='android'||permissionPromptPending.current)return;
+  permissionPromptPending.current=true;
   setState('checking');setError('');
   try{
    const response=await requestPush(token,'GET','/api/push/config');
    const config=await response.json() as Config;
    if(!config.androidReady){setState('pending');return;}
    await ensureChannel();
+   if(liveSession.current!==token)return;
    const permissions=await Notifications.getPermissionsAsync();
+   if(liveSession.current!==token)return;
+   if(!permissions.granted)await Storage.setItem(PUSH_PROMPTED_KEY,'1');
+   if(liveSession.current!==token)return;
    const result=permissions.granted?permissions:await Notifications.requestPermissionsAsync();
+   if(liveSession.current!==token)return;
    if(!result.granted){
     setState(result.canAskAgain===false?'blocked':'ready');return;
    }
@@ -192,8 +217,8 @@ export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)
    optedOut.current=false;
    await sync(token,undefined,true);
   }catch{
-   setState('error');setError('No se pudieron activar los avisos del teléfono.');
-  }
+   if(liveSession.current===token){setState('error');setError('No se pudieron activar los avisos del teléfono.');}
+  }finally{permissionPromptPending.current=false;}
  },[token,sync]);
  const disable=useCallback(async()=>{
   const prior=registered.current;

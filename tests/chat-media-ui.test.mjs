@@ -325,3 +325,24 @@ test('Member PWA visual messages are frameless, preserve gestures and fill odd m
  assert.match(timeline,/!tiled&&owned&&delivery\(message\)/);
  assert.match(timeline,/mine&&delivery\(group\[group\.length-1\]!,true\)/);
 });
+
+test('Android visual messages are frameless and smaller without changing original media or reconnect transport',()=>{
+ const timeline=read('apps/android/features/chat/NativeChatTimeline.tsx');
+ const styles=read('apps/android/styles/chat-styles.ts');
+ const media=read('apps/android/features/chat/NativeChatMediaView.tsx');
+ const photo=read('apps/android/features/chat/NativeChatPhoto.tsx');
+ const surface=read('apps/android/features/chat/NativeChatSurface.tsx');
+ assert.match(timeline,/const visual=message\.media\?\.kind==='photo'\|\|message\.media\?\.kind==='video'/);
+ assert.match(timeline,/visual\?\[styles\.visualBubble,mine\?styles\.galleryMine:styles\.galleryTheirs\]/);
+ assert.match(styles,/visualBubble:\{[^}]*padding:0,[^}]*backgroundColor:'transparent'/);
+ assert.match(styles,/galleryCluster:\{width:'64%',maxWidth:250/);
+ assert.match(media,/Math\.min\(250,Math\.floor\(\(screenWidth-36\)\*\.64\)\)/);
+ assert.match(photo,/Math\.round\(screenHeight\*\.42\)/);
+ assert.match(photo,/resizeMode=\{compact\?'cover':'contain'\}/);
+ assert.match(photo,/cacheWholePhoto\(media,signed\)/);
+ assert.match(surface,/const chatOffline=!!session&&activeScreen==='chat'&&connection!=='en vivo'/);
+ assert.match(surface,/setTimeout\(\(\)=>setShowConnectionHint\(true\),15000\)/);
+ assert.match(surface,/return\(\)=>clearTimeout\(timer\)/);
+ assert.match(surface,/chatOffline&&showConnectionHint\?<Pressable/);
+ assert.match(surface,/retryAttempts\.current = 0; connect\(session\)/);
+});

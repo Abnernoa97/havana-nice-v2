@@ -17,7 +17,7 @@ export default function NativeNotices({activity,push}:{activity:NativeNoticeActi
   <View style={s.pushCard} accessibilityLabel="Notificaciones del teléfono">
    <Text style={s.pushTitle}>Avisos con la pantalla bloqueada</Text>
    <Text style={s.pushInfo}>{push.state==='enabled'?
-    'Activados en este Android. Recibirás avisos de Chat, Estados, Familia y Calendario.':
+    'Activados en este Android. Recibirás avisos de Chat, Estados, Familia, Calendario, Repertorio y BOOK.':
     push.state==='blocked'?'Android tiene bloqueadas las notificaciones de HAVANA NICE.':
     push.state==='pending'?'Firebase todavía no está listo para enviar los avisos.':
     push.state==='checking'?'Comprobando el registro de este teléfono…':
@@ -29,8 +29,8 @@ export default function NativeNotices({activity,push}:{activity:NativeNoticeActi
      <Text style={s.pushButtonText}>Probar aviso</Text>
     </Pressable>
     <Pressable accessibilityRole="button"
-     style={s.pushButton} onPress={()=>void push.disable()}>
-     <Text style={s.pushButtonText}>Desactivar avisos</Text>
+     style={s.pushButton} onPress={()=>void push.openSettings()}>
+     <Text style={s.pushButtonText}>Ajustes de Android</Text>
     </Pressable>
    </View>:push.state==='blocked'?<Pressable accessibilityRole="button"
     style={s.pushButton} onPress={()=>void push.openSettings()}>

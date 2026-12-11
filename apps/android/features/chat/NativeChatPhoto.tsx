@@ -15,7 +15,8 @@ export default function NativeChatPhoto({
  const [ratio,setRatio]=useState(1);
  const [enlarged,setEnlarged]=useState(false);
  const [error,setError]=useState('');
- const height=Math.max(60,Math.round(width/ratio));
+ const height=Math.max(1,Math.min(Math.round(screenHeight*.42),Math.round(width/ratio)));
+ const displayWidth=Math.max(1,Math.min(width,Math.round(height*ratio)));
 
  useEffect(()=>{
    let active=true;
@@ -60,7 +61,7 @@ export default function NativeChatPhoto({
        onPress={()=>onOpen?onOpen(media.assetId):setEnlarged(true)}
        style={compact?{width:'100%',height:'100%'}:undefined}>
        <Image source={{uri:photo}} fadeDuration={0} resizeMode={compact?'cover':'contain'}
-         style={compact?{width:'100%',height:'100%',borderRadius:5}:{width,height,borderRadius:12}}/>
+         style={compact?{width:'100%',height:'100%',borderRadius:5}:{width:displayWidth,height,borderRadius:12}}/>
      </Pressable>:
      error?(compact?<Pressable accessibilityRole="button" accessibilityLabel="Abrir fotografía original"
        onPress={()=>onOpen?.(media.assetId)}
