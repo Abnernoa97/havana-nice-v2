@@ -290,7 +290,7 @@ jobs:
 
       - name: Verify visual media UI remains compatible
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
-        run: node --test tests/chat-media-ui.test.mjs
+        run: node --test tests/chat-media-ui.test.mjs tests/chat-media-cluster.test.mjs
       - name: Verify durable Chat camera and upload recovery on mobile
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: node --experimental-strip-types --test tests/chat-media-resilience.test.mjs

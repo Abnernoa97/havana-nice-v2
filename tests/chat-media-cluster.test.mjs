@@ -35,7 +35,9 @@ test('Member galleries have no outer frame or per-tile padding and preserve orig
  assert.doesNotMatch(native,/galleryCluster:\{[^}]*backgroundColor|galleryMine:\{[^}]*backgroundColor/);
  assert.match(native,/galleryBubble:\{[^}]*padding:0/);
  assert.match(native,/galleryGrid:\{[^}]*rowGap:3/);
- assert.match(native,/galleryCluster:\{width:'68%',maxWidth:280/);
+ assert.match(native,/galleryCluster:\{width:'64%',maxWidth:250/);
+ assert.match(native,/visualBubble:\{[^}]*padding:0,[^}]*backgroundColor:'transparent'/);
+ assert.match(media,/Math\.min\(250,Math\.floor\(\(screenWidth-36\)\*\.64\)\)/);
  assert.match(native,/galleryWideCell:\{width:'100%'\}/);
  assert.match(native,/galleryBubble:\{[^}]*backgroundColor:'transparent'/);
  assert.match(timeline,/style=\{compact\?styles\.galleryBubble:/);
