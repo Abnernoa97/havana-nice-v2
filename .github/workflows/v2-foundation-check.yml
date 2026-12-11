@@ -11,6 +11,7 @@ on:
       - '.github/workflows/v2-foundation-check.yml'
       - 'package.json'
       - 'package-lock.json'
+      - 'scripts/check-structure.mjs'
       - 'tests/**'
       - 'cloudflare/tests/**'
       - 'apps/pwa/tests/**'
