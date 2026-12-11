@@ -1,15 +1,16 @@
 # HAVANA NICE V2 — PLAN MAESTRO ÚNICO
 
-**Estado vigente: 25 de noviembre de 2026.** Una sola fuente de verdad para pendientes y decisiones. Historial de versiones, pruebas y cambios anteriores en Git. La [auditoría del 23/11](./AUDITORIA-DEPURACION-2026-11-23.md) documenta hallazgos y límites; [CONTINUIDAD-EXACTA.md](./CONTINUIDAD-EXACTA.md) describe arquitectura y despliegues.
+**Estado vigente: 11 de diciembre de 2026.** Único tablero de pendientes. Historial en Git; [auditoría 23/11](./AUDITORIA-DEPURACION-2026-11-23.md) y [CONTINUIDAD-EXACTA.md](./CONTINUIDAD-EXACTA.md) como antecedentes, no como versiones vigentes.
 
 ## 1. Estado comprobado
 
-- **Repositorio:** `Abnernoa97/havana-nice-v2`, solo rama `main`, cero PR abiertos. Android nativo, PWA iPhone/Admin, paquete compartido y backend separados por dominio.
-- **Android publicado:** APK firmada **0.0.36** (`versionCode 36`), [run #45571230821](https://github.com/Abnernoa97/havana-nice-v2/actions/runs/45571230821), SHA256 `f60004e0d9ede455e62996c2cc3a32991fc4016cc25a10191f0b3dc21d340535`. QA físico negativo de voz y selección/envío multimedia; correcciones G–I en candidato 0.0.37. APK 0.0.35 aprobada físicamente, conservada como respaldo actual.
-- **PWA:** `https://havana-nice-v2.pages.dev`, Pages publica automáticamente desde `main`. Referencia recuperada previa a P0: `450ff6e`; estado del nuevo candidato pendiente de verificación Pages/QA físico. Histórico del primer bloque de galería `1297588` validado: controles estructurales, TypeScript Android/PWA y **194/194 pruebas** correctas al último despliegue verificado antes de la siguiente fase (la cobertura puede ampliarse).
-- **Worker en vivo:** `havana-nice-v2-dev`, versión `ea9e96b2-b36c-4e45-988f-11f9d8d99ead` al 100 %, **10 bindings** (D1, R2, ChatRoom, CalendarRoom, configuración y secretos Admin/FCM/VAPID); no se actualiza por publicar Pages.
-- **Notificaciones:** FCM Android 0.0.30 probado en segundo plano según [PUSH-CENTER-V2.md](./PUSH-CENTER-V2.md). Web Push en iPhone requiere verificación física con PWA instalada y permisos.
-- **BOOK 3D:** lector híbrido aprobado conservado, mismo motor y sesión compartida. No introducir otro motor ni modificar BOOK como efecto secundario de la limpieza.
+- **Nomenclatura permanente:** iPhone = PWA instalable (única opción iOS del proyecto); Android = aplicación nativa APK; Admin = panel web independiente. En solicitudes del propietario, «iPhone» significa exclusivamente PWA, no iOS nativo. Mantener paridad funcional sin forzar motores idénticos.
+- **Git:** única rama main, cero PR abiertos. Fuente funcional auditada `fce4d8b`, #417 del 11/12: 90/90 etapas, cero fallos/omisiones. #416 falló por arranque de Chrome en QA BOOK; #417 pasó sin cambiar código.
+- **Android:** APK firmada 0.0.42 (42), [#54](https://github.com/Abnernoa97/havana-nice-v2/actions/runs/46300879601), 29/11; respaldo 0.0.41. Desde entonces no cambió fuente nativa; sí dependencias NPM y pruebas. Exportación actual aprobada, no equivale a nueva APK ni QA físico.
+- **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `fce4d8b` confirmada por API; despliegue 02/12 exitoso. Chat visual sin marcos, mosaicos completos. QA Safari físico pendiente.
+- **Worker:** `havana-nice-v2-dev`, versión activa `ea9e96b2-b36c-4e45-988f-11f9d8d99ead` al 100 % desde 23/11; pruebas API en vivo aprobadas. Comparación exacta del bundle pendiente antes de decidir nueva publicación.
+- **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
+- **Cierre prioritario:** A) QA físico Android 0.0.42: voz, video grande, reintentos y arranque; B) iPhone instalado: acceso, fotos/video/estados, memoria y Web Push bloqueado; C) integración cruzada Admin/módulos, privacidad y recuperación offline; D) resolver alertas bajas compatibles, verificar producción y aprobar lote APK final solo si procede. BOOK 3D y datos intactos. Los bloques siguientes conservan su historial; no confundir pruebas de código con aceptación física.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 
