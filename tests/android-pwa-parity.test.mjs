@@ -124,7 +124,8 @@ test('Android Familia reads the same albums, authorized grant URLs and real BOOK
  const book=read('apps/android/features/book/NativeBook.tsx');
  const pwaRoute=read('apps/pwa/src/app/PwaReaderRoute.tsx');
  const reader=read('apps/pwa/src/features/book/BookReader.tsx');
- assert.match(native,/<NativeBook token=\{token\} refreshKey=\{bookTick\} embedded\/>/);
+ assert.match(native,/<NativeBook token=\{token\} refreshKey=\{bookTick\} embedded familyInline\/>/);
+ assert.match(book,/nestedScrollEnabled=\{!familyInline\}/);
  assert.match(book,/bookContextDeliveryScript\(nativeContext\)/);
  assert.doesNotMatch(book,/injectedJavaScriptObject=/);
  assert.match(book,/<WebView<object>/);
