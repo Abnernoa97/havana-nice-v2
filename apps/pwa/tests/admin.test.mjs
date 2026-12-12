@@ -7,7 +7,8 @@ const directory=read('../src/features/admin/AdminMemberDirectory.tsx');
 const accessController=read('../src/features/admin/AdminChatAccess.tsx');
 const heartbeat=read('../src/features/admin/useAdminHeartbeat.ts');
 const realtimeOwner=read('../src/features/admin/useAdminRealtime.ts');
-const readAdminAccess=()=>[accessController,heartbeat,realtimeOwner].join('\n');
+const memberOperations=read('../src/features/admin/useAdminMemberOperations.ts');
+const readAdminAccess=()=>[accessController,heartbeat,realtimeOwner,memberOperations].join('\n');
 const panel=readAdminAccess()+'\n'+directory;
 const api=read('../src/services/admin-api.ts');
 const backend=read('../../../cloudflare/src/index.ts');
@@ -374,4 +375,19 @@ test('O3.1 session lifetime and real-time ownership are separate, with one mount
  assert.match(heartbeat,/if\(!event.persisted\)adminCloseOnExit\(token\)/);
  assert.match(heartbeat,/\[session\?\.token\]/);
  assert.doesNotMatch(heartbeat,/openAdminRealtime|adminLogin\(|adminRemoveMember\(/);
+});
+
+test('O3.2 directory, member operations, and session owner are isolated without extra authentication',()=>{
+ assert.equal((accessController.match(/useAdminMemberOperations\(\{session,name,busy,setName,setBusy,setSession,setError,setNotice\}\)/g)||[]).length,1);
+ assert.doesNotMatch(accessController,/adminMembers\(|adminCreateMember\(|adminRemoveMember\(|adminMemberHistory\(|adminDeletionPreview\(|adminReviewDuplicateLogin\(/);
+ assert.doesNotMatch(memberOperations,/adminLogin\(|adminLogout\(|openAdminRealtime\(|new WebSocket\(|useEffect\(|localStorage\.|sessionStorage\./);
+ assert.equal((memberOperations.match(/const rosterRequest=useRef\(0\)/g)||[]).length,1);
+ assert.match(accessController,/async function logout\(\)[\s\S]*?rosterRequest.current\+\+;[\s\S]*?resetMemberData\(\)/);
+ assert.match(memberOperations,/function resetMemberData\(\)\{\s*setMembers\(\[\]\);setLoaded\(false\);/);
+ const remove=memberOperations.slice(memberOperations.indexOf('async function removeMember'),memberOperations.indexOf('async function retryMediaCleanup'));
+ const preview=remove.indexOf('await adminDeletionPreview'),confirm=remove.indexOf('window.confirm'),perform=remove.indexOf('await adminRemoveMember');
+ assert.ok(preview>=0&&confirm>preview&&perform>confirm);
+ assert.match(remove,/if\(!preview.canDelete\)/);
+ assert.match(remove,/if\(!approved\)return;/);
+ assert.match(memberOperations,/if\(!session\|\|releaseBusy\|\|person.installation_bound!==1\)return/);
 });
