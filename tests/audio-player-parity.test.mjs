@@ -337,7 +337,7 @@ test('Native audio retains complete listened tracks without rebuilding the activ
  assert.match(native,/controller\.abort\(\)/);
  assert.match(native,/retainedAudio\(track,owner\)\|\|remote/);
  assert.match(native,/\},\[tracks,player,owner\]\)/);
- assert.doesNotMatch(cache,/player\.|setTracks|WebSocket|upload/);
+ assert.doesNotMatch(cache,/\bplayer\s*\.[a-zA-Z]+\s*\(|setTracks\s*\(|new WebSocket|upload\s*\(/);
 });
 test('Native audio uses verified local bytes only for the matching member and track',async()=>{
  const files=new Map();let calls=0,partial=false;
@@ -367,4 +367,21 @@ test('Native audio uses verified local bytes only for the matching member and tr
  const stopped=new AbortController();stopped.abort();
  assert.equal(await exports.retainListenedAudio(track,'member:three',stopped.signal),false);
  assert.equal(calls,2);
+});
+
+test('iPhone uses complete encrypted tracks only when already prepared; playback retains its real gesture',()=>{
+ const cache=read('apps/pwa/src/services/retained-media-cache.ts'),hook=read('apps/pwa/src/features/audio/useRetainedAudio.ts'),ui=read('apps/pwa/src/features/audio/MemberAudio.tsx');
+ assert.match(cache,/response\.status!==200/);
+ assert.match(cache,/bytes\.byteLength!==p\.size/);
+ assert.match(cache,/crypto\.subtle\.encrypt/);assert.match(cache,/crypto\.subtle\.decrypt/);
+ assert.match(cache,/if\(writing\|\|/);
+ assert.match(cache,/meta\.delete\(row\.id\);data\.delete\(row\.id\)/);
+ assert.match(hook,/if\(playing&&id\)listened\.current\.add\(id\)/);
+ assert.match(hook,/!active\|\|playing\|\|buffering/);
+ assert.match(hook,/URL\.createObjectURL\(blob\)/);
+ assert.match(ui,/retained\.stop\(\)/);
+ assert.match(ui,/retained\.source\(track\)\|\|art\(track\.audioUrl\)/);
+ assert.match(ui,/setSelected\(position\);\s*void audio\.play\(\)/);
+ assert.match(ui,/retained\.reject\(old\)/);
+ assert.match(read('apps/pwa/src/features/chat/PwaChatSurface.tsx'),/clearRetainedMedia\(prior\)/);
 });

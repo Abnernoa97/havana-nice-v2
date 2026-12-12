@@ -10,7 +10,7 @@
 - **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `fce4d8b` confirmada por API; despliegue 02/12 exitoso. Chat visual sin marcos, mosaicos completos. Nueva autorización inicial de Web Push en el acceso autorizado; gesto explícito requerido por iOS. QA Safari físico pendiente.
 - **Worker:** `havana-nice-v2-dev`, versión activa `ea9e96b2-b36c-4e45-988f-11f9d8d99ead` al 100 % desde 23/11; pruebas API en vivo aprobadas. Comparación exacta del bundle pendiente antes de decidir nueva publicación.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
-- **Cierre:** A–D 90/90 (#425/426/429/432). E1/E2a #434 error tipo BOOK corregido. E2b Android Audio: caché 256 MiB de canciones escuchadas, descarga cancelable al salir/reproducir; usa copia con catálogo autorizado. Pendientes iPhone Audio, BOOK disco, videos iPhone, F, Worker, actualizador interno, avisos Admin/perfil y QA físico.
+- **Cierre:** A–D 90/90 (#425/426/429/432). E1/E2a/E2b #435 falló guard de comentario, corregido. E2c iPhone: Audio cifrado 128 MiB, una canción en memoria, descarga opcional cancelable. Pendientes BOOK disco, catálogo offline, videos iPhone, F, Worker, actualizador interno, avisos Admin/perfil y QA físico.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 

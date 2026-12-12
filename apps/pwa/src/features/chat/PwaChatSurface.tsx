@@ -12,6 +12,7 @@ import ComposerIcon from './ChatComposerIcon';
 import {useMemberCalendarSignals} from '../calendar/useMemberCalendarSignals';
 import {setStoryPhotoOwner} from '../stories/story-photo-pool';
 import {clearPrivateImagesForToken} from '../../services/private-image-cache';
+import {clearRetainedMedia} from '../../services/retained-media-cache';
 
 // Presentation only. Neither authentication nor WebSocket/storage live here.
 const VisualApp=lazy(()=>import('../../app/VisualApp'));
@@ -37,7 +38,7 @@ export default function PwaChatSurface({ui}:{ui:PwaChatUI}){
   const priorPrivateSession=useRef(session?.token);
   useEffect(()=>{
    const prior=priorPrivateSession.current;
-   if(prior&&prior!==session?.token)void clearPrivateImagesForToken(prior);
+   if(prior&&prior!==session?.token){void clearPrivateImagesForToken(prior);void clearRetainedMedia(prior);}
    priorPrivateSession.current=session?.token;
   },[session?.token]);
   // A single authorized photo owner outlives HOME route changes, not logout.

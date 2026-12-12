@@ -2,6 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,type AudioTrack} from '@havana/shared';
 import PrivateThumbnail from '../shared/PrivateThumbnail';
 import './audio-player.css';
+import {useRetainedAudio} from './useRetainedAudio';
 
 const clock=(time:number)=>!Number.isFinite(time)?'0:00':
  `${Math.floor(Math.max(0,time)/60)}:${String(Math.floor(Math.max(0,time)%60)).padStart(2,'0')}`;
@@ -23,6 +24,8 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
  const playOnChange=useRef(false);
  const requestedPlay=useRef(false);
  const current=tracks[selected]||null;
+ const retained=useRetainedAudio(token,current,active,playing,buffering);
+ const assignedTrack=useRef<string|null>(null);
  useEffect(()=>{
   if(!playing||!current)return;
   if(current.id===lastRecorded.current.id&&Date.now()-lastRecorded.current.at<30000)return;
@@ -55,7 +58,9 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
  // reuse are handled without tearing down audio playback or its MediaSession.
  useEffect(()=>{
   const audio=ref.current;if(!audio||!current)return;
-  const url=art(current.audioUrl)||'';
+  const url=retained.source(current)||art(current.audioUrl)||'';
+  if(assignedTrack.current===current.id&&audio.src.startsWith('blob:')&&retained.source(current)===audio.src)return;
+  assignedTrack.current=current.id;
   // A tap can set src and invoke play() synchronously. Do not tear that
   // playback down in the React effect that follows the state update.
   if(audio.src===url)return;
@@ -81,6 +86,7 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
    setError('Este audio no pudo reproducirse. Pulsa Actualizar para reintentar.');return;
   }
   const failedUrl=ref.current?.src;
+  if(failedUrl?.startsWith('blob:'))retained.reject(old);
 
   recoveryTried.current.add(old.id);
   const wasPlaying=requestedPlay.current||!!ref.current&&!ref.current.paused;
@@ -103,8 +109,10 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
  const playTrack=(position:number)=>{
   const audio=ref.current,track=tracks[position];
   if(!audio||!track)return;
-  const url=art(track.audioUrl);
+  retained.stop();
+  const url=assignedTrack.current===track.id&&audio.currentTime>0&&audio.src&&!audio.src.startsWith('blob:')?audio.src:retained.source(track)||art(track.audioUrl);
   if(!url)return;
+  assignedTrack.current=track.id;
   setError('');
   requestedPlay.current=true;
   setBuffering(true);
