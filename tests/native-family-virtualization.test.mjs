@@ -17,9 +17,9 @@ test('Familia Android mounts a virtualized 3-column photo grid instead of all me
  assert.match(f,/item\.image\?<Image source=\{\{uri:item\.image,cache:'default'\}\}/);
  assert.match(f,/onPress=\{\(\)=>setFocused\(index\)\}/);
 });
-test('HOME must not nest Familia FlatList inside its all-modules ScrollView',()=>{
+test('HOME must not nest Familia or Notices FlatList inside its all-modules ScrollView',()=>{
  const home=read('apps/android/app/NativeMemberHome.tsx');
- assert.match(home,/active==='family'\s*\?<View style=\{\[styles\.root,styles\.content,styles\.familyViewport\]\}>\{content\}<\/View>/);
+ assert.match(home,/active==='family'\|\|active==='notices'\s*\?<View style=\{\[styles\.root,styles\.content,styles\.familyViewport\]\}>\{content\}<\/View>/);
  assert.match(home,/<ScrollView style=\{styles\.root\} contentContainerStyle=\{styles\.content\}\s+keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator=\{false\}>\{content\}<\/ScrollView>/);
  assert.match(home,/familyViewport:\{flex:1,minHeight:0,paddingBottom:0\}/);
  assert.match(home,/active==='family'\?<NativeFamily token=\{token\} onBackHome=/);
@@ -61,4 +61,13 @@ test('Album hero uses a feathered shade and a measured three-column grid separat
  const hero=f.slice(f.indexOf('<View style={styles.hero}>'),f.indexOf('ListEmptyComponent='));
  assert.match(hero,/<NativeAlbumShade\/>/);
  assert.doesNotMatch(f,/heroCaption:\{[^}]*backgroundColor/);
+});
+
+test('Notices retain a virtualized list and an independent non-nested viewport',()=>{
+ const notices=read('apps/android/features/notices/NativeNotices.tsx');
+ assert.match(notices,/<FlatList/);
+ assert.match(notices,/onViewableItemsChanged=\{onViewableItemsChanged\}/);
+ assert.match(notices,/viewableItems:ReadonlyArray<\{key:string\}>/);
+ assert.match(notices,/visible=\{visible\.has\(item\.id\)\}/);
+ assert.doesNotMatch(notices,/import[^\n]*ViewToken/);
 });

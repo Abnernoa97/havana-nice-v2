@@ -1,5 +1,5 @@
 import React,{useRef,useState} from 'react';
-import {Linking,Pressable,FlatList,StyleSheet,Text,View,type ViewToken} from 'react-native';
+import {Linking,Pressable,FlatList,StyleSheet,Text,View} from 'react-native';
 import NativeNoticeAttachment from './NativeNoticeAttachment';
 import type {NativePushControl} from './useNativePush';
 import type {NativeNoticeActivity} from './useNativeUnreadNotices';
@@ -10,7 +10,7 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
  const {inbox,loading,error,marking,refresh,mark}=activity;
  const section=memberNoticeSection(inbox,scope),admin=scope==='admin';
  const [visible,setVisible]=useState<Set<string>>(()=>new Set());
- const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:ViewToken[]})=>setVisible(old=>{const keys=viewableItems.map(v=>String(v.key));return keys.every(key=>old.has(key))?old:new Set([...old,...keys]);})).current;
+ const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:ReadonlyArray<{key:string}>})=>setVisible(old=>{const keys=viewableItems.map(v=>String(v.key));return keys.every(key=>old.has(key))?old:new Set([...old,...keys]);})).current;
  const viewabilityConfig=useRef({itemVisiblePercentThreshold:10}).current;
  return <View style={s.root}>
   {!admin&&<View style={s.head}><Text style={s.title}>Tu actividad</Text></View>}
