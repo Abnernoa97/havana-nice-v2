@@ -112,15 +112,15 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
    if(!original.exists)throw Error('No se pudo abrir la fotografía.');
    // Any image the Android picker/decoder supports is accepted, then normalized
    // to the existing secure 512px JPEG avatar contract (never alter the original).
-   let result:ImageManipulator.ImageResult;
+   let normalized:ImageManipulator.ImageResult;
    try{
     const side=Math.min(asset.width,asset.height);
     const actions:ImageManipulator.Action[]=side>0&&asset.width!==asset.height?
      [{crop:{originX:Math.floor((asset.width-side)/2),originY:Math.floor((asset.height-side)/2),width:side,height:side}},{resize:{width:512,height:512}}]:
      [{resize:{width:512,height:512}}];
-    result=await ImageManipulator.manipulateAsync(asset.uri,actions,{compress:.84,format:ImageManipulator.SaveFormat.JPEG});
+    normalized=await ImageManipulator.manipulateAsync(asset.uri,actions,{compress:.84,format:ImageManipulator.SaveFormat.JPEG});
    }catch{throw Error('No se pudo preparar esta imagen. Elige otra fotografía.');}
-   const file=new File(result.uri);prepared=file;
+   const file=new File(normalized.uri);prepared=file;
    if(!file.exists||!file.size||file.size>1_500_000||file.type!=='image/jpeg')
     throw Error('No se pudo preparar la fotografía para tu perfil.');
    const task=file.createUploadTask(API+'/api/profile/me/photo',{

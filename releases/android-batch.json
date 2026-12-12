@@ -1,7 +1,7 @@
 {
   "approved": true,
   "releaseMode": "explicit-batch",
-  "version": "0.0.44",
-  "versionCode": 44,
-  "notes": "Lote solicitado 11/12/2026: incluye actualizador verificado de 0.0.43, Chat visual sin marco y compacto, altura de fotos acotada conservando proporción y original, reconexión automática sin aviso durante 15 s, permiso Android de notificaciones solicitado al primer acceso autorizado con respeto a negativa, ajustes del sistema en Actividad. Sin cambios en iPhone, Worker, datos o reacciones. Respaldo firmado 0.0.43; QA físico pendiente. Recompilación #56: actualizar la prueba de geometría al diseño aprobado 64%/250dp e incorporar la misma prueba a la auditoría general; sin cambios funcionales."
+  "version": "0.0.45",
+  "versionCode": 45,
+  "notes": "Lote solicitado: conserva 0.0.44 y admite formatos de foto de perfil que Android decodifique; normalización automática JPEG 512 px, sin alterar originales ni contrato privado. Sin dependencias nuevas. Respaldo firmado 0.0.44. QA físico pendiente."
 }

@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {HAVANA_V2_DEV_API_BASE_URL as API} from '@havana/shared';
 
 // A single browser PushSubscription belongs to this installed PWA. It is
@@ -157,7 +157,7 @@ export function usePwaPush(token:string|undefined){
    setTestStatus('Prueba programada. Bloquea el teléfono para comprobarla.');
   }catch{setTestStatus('No se pudo programar la prueba. Intenta más tarde.');}
  },[token,state]);
- return {state,error,enable,test,testStatus};
+ return useMemo(()=>({state,error,enable,test,testStatus}),[state,error,enable,test,testStatus]);
 }
 
 export type PwaPushControl=ReturnType<typeof usePwaPush>;
