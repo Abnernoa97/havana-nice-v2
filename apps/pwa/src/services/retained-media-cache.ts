@@ -1,7 +1,8 @@
 // Disposable private media cache. No persisted bearer tokens or signed URLs.
 // The UI never waits for a write and uses its established remote source on a miss.
 import {HAVANA_V2_DEV_API_BASE_URL as API} from '@havana/shared';
-export type RetainedMedia={kind:'audio'|'book';key:string;url:string;size:number;mime:string};
+export type RetainedMediaIdentity={kind:'audio'|'book';key:string;size:number;mime:string};
+export type RetainedMedia=RetainedMediaIdentity&{url:string};
 type Meta={id:string;scope:string;kind:RetainedMedia['kind'];bytes:number;at:number;until:number};
 type Payload={iv:Uint8Array<ArrayBuffer>;bytes:ArrayBuffer;mime:string};
 const DB='hn-v2-retained-media-v1',META='index',DATA='payload';
@@ -10,11 +11,14 @@ const mime={audio:new Set(['audio/mpeg','audio/mp4','audio/aac','audio/x-m4a','a
 let writing=false;
 const epochs=new Map<string,number>();
 const epoch=(token:string)=>epochs.get(token)||0;
+function validIdentity(p:RetainedMediaIdentity):boolean{
+ const limit=limits[p.kind];
+ return !!limit&&/^[a-z0-9:-]{1,160}$/i.test(p.key)&&Number.isSafeInteger(p.size)&&p.size>0&&p.size<=limit.max&&mime[p.kind].has(p.mime);
+}
 export function validRetainedMedia(p:RetainedMedia):boolean{
  try{
-  const url=new URL(p.url),base=new URL(API),limit=limits[p.kind];
-  return !!limit&&/^[a-z0-9:-]{1,160}$/i.test(p.key)&&Number.isSafeInteger(p.size)&&p.size>0&&p.size<=limit.max&&mime[p.kind].has(p.mime)&&
-   url.origin===base.origin&&url.protocol==='https:'&&!url.search&&!url.hash&&
+  const url=new URL(p.url),base=new URL(API);
+  return validIdentity(p)&&url.origin===base.origin&&url.protocol==='https:'&&!url.search&&!url.hash&&
    (p.kind==='audio'?/^\/api\/audio\/media\/[a-f0-9]{32}$/:/^\/api\/book\/media\/[a-f0-9]{32}$/).test(url.pathname);
  }catch{return false;}
 }
@@ -37,10 +41,16 @@ function done(tx:IDBTransaction):Promise<void>{
 function req<T>(r:IDBRequest<T>):Promise<T>{
  return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 }
-const idFor=(scope:string,p:RetainedMedia)=>scope+':'+p.kind+':'+p.key+':'+p.size;
+const idFor=(scope:string,p:RetainedMediaIdentity)=>scope+':'+p.kind+':'+p.key+':'+p.size;
 const available=()=>typeof indexedDB!=='undefined'&&!!globalThis.crypto?.subtle;
 export async function readRetainedMedia(token:string,p:RetainedMedia,signal?:AbortSignal):Promise<Blob|null>{
- if(!token||!validRetainedMedia(p)||!available()||signal?.aborted)return null;
+ if(!validRetainedMedia(p))return null;
+ return readRetainedMediaByIdentity(token,p,signal);
+}
+// Local-only recovery: a previously authorized and verified file does not need
+// an expiring network grant. The identity can never initiate a download.
+export async function readRetainedMediaByIdentity(token:string,p:RetainedMediaIdentity,signal?:AbortSignal):Promise<Blob|null>{
+ if(!token||!validIdentity(p)||!available()||signal?.aborted)return null;
  const generation=epoch(token);
  try{
   const {scope,key}=await material(token),id=idFor(scope,p),db=await open();

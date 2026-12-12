@@ -1,5 +1,5 @@
 // Disposable member-only catalogs. No network, polling, media or Chat ownership.
-export type CatalogKey='calendar'|'repertoire'|`event:${string}`;
+export type CatalogKey='calendar'|'repertoire'|'audio'|'book'|`event:${string}`;
 type Entry={key:CatalogKey;at:number;rows:unknown[]};
 export type CatalogDisk={read:(token:string)=>Promise<unknown>;write:(token:string,value:Entry[]|null)=>Promise<void>};
 export type CatalogResult<T>={data:T;offline:boolean};
@@ -7,16 +7,45 @@ export type CatalogLoader<T>=(loader:()=>Promise<T>,paint:(data:T)=>void,current
 const MAX_AGE=48*60*60*1000, MAX_CHARS=1_000_000, MAX_ENTRIES=26;
 export const CATALOG_OFFLINE_LABEL='Sin conexión · información guardada';
 function validKey(key:unknown):key is CatalogKey{
- return typeof key==='string'&&(key==='calendar'||key==='repertoire'||(key.startsWith('event:')&&key.length<=200));
+ return typeof key==='string'&&(key==='calendar'||key==='repertoire'||key==='audio'||key==='book'||(key.startsWith('event:')&&key.length<=200));
 }
 function validRows(value:unknown):value is unknown[]{
  return Array.isArray(value)&&value.length<=10250&&value.every(row=>!!row&&typeof row==='object'&&typeof row.id==='string'&&typeof row.title==='string'&&
  ('date' in row?typeof row.date==='string':typeof row.artist==='string'&&typeof row.referenceUrl==='string'));
 }
+// The media catalogs contain only display metadata and stable content identities.
+// Never write temporary capability URLs, bearer tokens or Admin originals.
+function catalogRows(key:CatalogKey,value:unknown):unknown[]|null{
+ if(key!=='audio'&&key!=='book')return validRows(value)?value:null;
+ if(!Array.isArray(value)||value.length>10250)return null;
+ const rows:unknown[]=[];
+ for(const item of value){
+  if(!item||typeof item!=='object'||typeof item.id!=='string'||!item.id||!Number.isSafeInteger(item.position))return null;
+  if(key==='audio'){
+   if(typeof item.title!=='string'||typeof item.artist!=='string'||typeof item.album!=='string'||typeof item.hasCover!=='boolean'||!Number.isSafeInteger(item.sizeBytes)||item.sizeBytes<=0)return null;
+   rows.push({id:item.id,title:item.title,artist:item.artist,album:item.album,position:item.position,hasCover:item.hasCover,sizeBytes:item.sizeBytes,
+    audioUrl:'',coverUrl:null,coverVersion:typeof item.coverVersion==='string'&&/^[a-f0-9]{64}$/.test(item.coverVersion)?item.coverVersion:null,
+    ...(typeof item.mimeType==='string'&&/^audio\/[a-z0-9.+-]+$/i.test(item.mimeType)?{mimeType:item.mimeType}:{})});
+  }else{
+   if(item.published!==true||(item.fit!=='cover'&&item.fit!=='contain'))return null;
+   rows.push({id:item.id,url:'',fit:item.fit,position:item.position,published:true,
+    ...(typeof item.mediaVersion==='string'&&/^[a-f0-9]{64}$/.test(item.mediaVersion)?{mediaVersion:item.mediaVersion}:{}),
+    ...(Number.isSafeInteger(item.readerSizeBytes)&&item.readerSizeBytes>0?{readerSizeBytes:item.readerSizeBytes}:{}),
+    ...(typeof item.readerMimeType==='string'&&/^image\/[a-z0-9.+-]+$/i.test(item.readerMimeType)?{readerMimeType:item.readerMimeType}:{})});
+  }
+ }
+ return rows;
+}
 function entries(value:unknown,now:number):Entry[]{
  try{
   if(!Array.isArray(value)||value.length>MAX_ENTRIES||JSON.stringify(value).length>MAX_CHARS)return [];
-  return value.filter((row):row is Entry=>!!row&&validKey(row.key)&&Number.isFinite(row.at)&&row.at<=now&&now-row.at<=MAX_AGE&&validRows(row.rows));
+  const result:Entry[]=[];
+  for(const row of value){
+   if(!row||!validKey(row.key)||!Number.isFinite(row.at)||row.at>now||now-row.at>MAX_AGE)continue;
+   const rows=catalogRows(row.key,row.rows);
+   if(rows)result.push({key:row.key,at:row.at,rows});
+  }
+  return result;
  }catch{return [];}
 }
 export class MemberCatalogCache{
@@ -56,8 +85,9 @@ export class MemberCatalogCache{
    try{
     const data=await fetchRows();finished=true;
     if(!owned())throw Error('Consulta cancelada');
-    if(valid()&&validRows(data)){
-     const fresh:Entry={key,at:this.now(),rows:data};
+    const rows=valid()?catalogRows(key,data):null;
+    if(rows){
+     const fresh:Entry={key,at:this.now(),rows};
      void this.serial(async()=>{
       if(!owned())return;
       const old=entries(await this.disk.read(token),this.now()).filter(x=>x.key!==key);

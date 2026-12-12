@@ -62,3 +62,19 @@ test('Newer same-key response wins; a parse TypeError does not reuse old data',a
  assert.equal(result.data[0].title,'new');
  await assert.rejects(cache.loader('a','calendar')(async()=>{throw new TypeError('Malformed JSON object');},()=>{},()=>true),/Malformed/);
 });
+
+ test('Media catalogs reuse the member disk without persisting expiring capabilities or Admin originals',async()=>{
+ const backing=disk(),cache=new MemberCatalogCache(backing),version='a'.repeat(64);
+ const track={id:'track',title:'Song',artist:'Artist',album:'Album',position:1,sizeBytes:256,hasCover:true,audioUrl:'https://private/audio/grant',coverUrl:'https://private/cover/grant',coverVersion:version,mimeType:'audio/mpeg',token:'secret'};
+ const page={id:'page',url:'https://private/book/grant',originalUrl:'https://private/original/grant',fit:'cover',position:0,published:true,mediaVersion:version,readerSizeBytes:512,readerMimeType:'image/webp'};
+ assert.deepEqual((await cache.loader('a','audio')(async()=>[track],()=>{},()=>true)).data,[track]);
+ await cache.loader('a','book')(async()=>[page],()=>{},()=>true);await tick();
+ const stored=JSON.stringify(await backing.read('a'));
+ assert.doesNotMatch(stored,/https:\/\/private|secret|originalUrl/);
+ const cold=new MemberCatalogCache(backing),offline=async()=>{throw new TypeError('offline');};
+ const audio=await cold.loader('a','audio')(offline,()=>{},()=>true);
+ assert.equal(audio.offline,true);assert.equal(audio.data[0].audioUrl,'');assert.equal(audio.data[0].coverUrl,null);assert.equal(audio.data[0].mimeType,'audio/mpeg');
+ const book=await cold.loader('a','book')(offline,()=>{},()=>true);
+ assert.equal(book.data[0].url,'');assert.equal(book.data[0].mediaVersion,version);
+ await assert.rejects(cold.loader('b','book')(offline,()=>assert.fail('cross-session'),()=>true));
+ });

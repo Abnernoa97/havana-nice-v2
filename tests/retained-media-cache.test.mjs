@@ -64,3 +64,20 @@ test('Reject untrusted URLs, oversize files, incomplete downloads and cancellati
  partial();assert.equal(await api.retainPrivateMedia('member-one',media,signal),false);
  assert.equal(index.size,0);assert.equal(payload.size,0);
 });
+
+ test('Offline identity reads verified bytes without retaining a grant or issuing a request',async()=>{
+ const {api,requests}=setup(),signal=new AbortController().signal;
+ const {url,...identity}=media;
+ assert.equal(await api.retainPrivateMedia('member-one',media,signal),true);
+ assert.ok(await api.readRetainedMediaByIdentity('member-one',identity));
+ assert.equal(await api.readRetainedMediaByIdentity('member-two',identity),null);
+ assert.equal(await api.readRetainedMediaByIdentity('member-one',{...identity,size:257}),null);
+ assert.equal(await api.readRetainedMediaByIdentity('member-one',{...identity,mime:'text/html'}),null);
+ assert.equal(await api.readRetainedMedia('member-one',{...media,url:'https://outside.example/file'}),null);
+ const stop=new AbortController();stop.abort();
+ assert.equal(await api.readRetainedMediaByIdentity('member-one',identity,stop.signal),null);
+ assert.equal(await api.retainPrivateMedia('member-one',identity,signal),false);
+ assert.equal(requests(),1);
+ await api.clearRetainedMedia('member-one');
+ assert.equal(await api.readRetainedMediaByIdentity('member-one',identity),null);
+ });
