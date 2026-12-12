@@ -343,6 +343,16 @@ test('Private announcement attachment upload, single-object broadcast, recipient
  assert.ok(raw.prepare('SELECT abandoned_at FROM member_push_outbox WHERE target_id=?').get(saved.id).abandoned_at);
  assert.equal((await admin(path+'/'+saved.id+'/media','GET')).status,404);
  assert.equal(files.size,1,'Explicit inbox removal preserves original R2 bytes');
+ const at=Date.now(),ids=Array.from({length:43},()=>crypto.randomUUID()).sort().reverse();
+ for(const id of ids)for(const actor of [FER,NOA])raw.prepare("INSERT INTO admin_member_announcements(id,broadcast_id,recipient_id,kind,target_id,preview,created_at) VALUES(?,?,?,'admin.announcement','','Prueba',?)").run(crypto.randomUUID(),id,actor,at);
+ const firstPage=await(await admin(path,'GET')).json();
+ assert.equal(firstPage.items.length,40);assert.equal(firstPage.items[0].recipients,2);
+ assert.deepEqual(firstPage.items.map(x=>x.broadcast_id),ids.slice(0,40));
+ const secondPage=await(await admin(path+'?cursor='+encodeURIComponent(firstPage.nextCursor),'GET')).json();
+ assert.deepEqual(secondPage.items.map(x=>x.broadcast_id),ids.slice(40));
+ assert.equal(secondPage.nextCursor,null);
+ assert.equal((await admin(path+'?cursor=bad','GET')).status,400);
+ assert.equal((await admin(path+'?cursor='+encodeURIComponent(firstPage.nextCursor),'GET',undefined,{},'bad')).status,401);
  const staged=await admin(path+'/media','PUT',data,{'content-type':'video/mp4','content-length':'8'});assert.equal(staged.status,201);
  const draft=await staged.json();raw.prepare('UPDATE admin_announcement_media SET expires_at=0 WHERE id=?').run(draft.id);
  await cleanupAnnouncementMedia(env);assert.equal(files.size,1);

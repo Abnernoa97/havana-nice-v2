@@ -207,8 +207,8 @@ export function adminStorageSummary(token:string){
 }
 
 export type AdminAnnouncement={broadcast_id:string;message:string;url:string;createdAt:number;recipients:number;attachment?:{kind:'photo'|'video';mimeType:string;sizeBytes:number}|null};
-export function adminAnnouncements(token:string){
- return api<{items:AdminAnnouncement[]}>('/api/chat/admin/announcements',authenticated(token));
+export function adminAnnouncements(token:string,cursor?:string){
+ return api<{items:AdminAnnouncement[];nextCursor?:string|null}>('/api/chat/admin/announcements'+(cursor?'?cursor='+encodeURIComponent(cursor):''),authenticated(token));
 }
 export function adminSendAnnouncement(token:string,data:{message:string;url:string;recipientIds:string[];attachmentId?:string}){
  return api<{ok:boolean;recipients:number;broadcastId:string}>('/api/chat/admin/announcements',

@@ -63,12 +63,18 @@ export async function handleAdminAnnouncements(request,env,url,origin,respond){
  if(url.pathname!==BASE)return respond({error:'Ruta no encontrada'},404,origin);
  if(request.method==='GET'){
   try{
-   const result=await env.DB.prepare(
+   const cursor=url.searchParams.get('cursor')||'';
+   const before=cursor.match(/^(\d{1,16}):([a-f0-9-]{36})$/i);
+   if(cursor&&(!before||!UUID.test(before[2])||!Number.isSafeInteger(Number(before[1]))))
+    return respond({error:'Página de notificaciones inválida.'},400,origin);
+   const query=env.DB.prepare(
     "SELECT broadcast_id,preview AS message,target_id AS url,created_at AS createdAt,COUNT(*) AS recipients "+
-    "FROM admin_member_announcements GROUP BY broadcast_id ORDER BY createdAt DESC LIMIT 40"
-   ).all();
-   const rows=result.results||[],media=await announcementMediaMetadata(env,rows);
-   return respond({items:rows.map(row=>({...row,attachment:media.get(row.broadcast_id)||null}))},200,origin);
+    "FROM admin_member_announcements "+(before?"WHERE created_at<? OR (created_at=? AND broadcast_id<?) ":"")+
+    "GROUP BY broadcast_id ORDER BY createdAt DESC,broadcast_id DESC LIMIT 41");
+   const result=await (before?query.bind(Number(before[1]),Number(before[1]),before[2]):query).all();
+   const all=result.results||[],rows=all.slice(0,40),media=await announcementMediaMetadata(env,rows);
+   const last=rows[rows.length-1];
+   return respond({items:rows.map(row=>({...row,attachment:media.get(row.broadcast_id)||null})),nextCursor:all.length>40&&last?last.createdAt+':'+last.broadcast_id:null},200,origin);
   }catch{return respond({error:'Historial de notificaciones aún no disponible.'},503,origin);}
  }
  if(request.method!=='POST')return respond({error:'Método no permitido'},405,origin);

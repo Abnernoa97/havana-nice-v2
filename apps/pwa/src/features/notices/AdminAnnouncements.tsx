@@ -40,16 +40,28 @@ export default function AdminAnnouncements({token,members,onExpired}:{token:stri
  const input=useRef<HTMLInputElement|null>(null),staged=useRef<{file:File;id:string}|null>(null);
  const [history,setHistory]=useState<AdminAnnouncement[]>([]),[mode,setMode]=useState<Mode|null>(null);
  const [details,setDetails]=useState<{name:string;readAt:number|null}[]>([]);
- const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[loadingOlder,setLoadingOlder]=useState(false);
+ const [nextCursor,setNextCursor]=useState<string|null>(null);
+ const olderFlight=useRef(false);
  const [error,setError]=useState(''),[success,setSuccess]=useState('');
  const dialog=useRef<HTMLDialogElement|null>(null),launch=useRef<HTMLElement|null>(null),request=useRef(0);
  const refresh=useCallback(async()=>{
   const seq=++request.current;
-  try{const result=await adminAnnouncements(token);if(seq===request.current)setHistory(result.items);}
+  olderFlight.current=false;setLoadingOlder(false);
+  try{const result=await adminAnnouncements(token);if(seq===request.current){setHistory(result.items);setNextCursor(result.nextCursor||null);}}
   catch(e){if(seq===request.current){if(isAdminUnauthorized(e))onExpired();else setError('No se pudo cargar el historial de avisos.');}}
   finally{if(seq===request.current)setLoading(false);}
  },[token,onExpired]);
  useEffect(()=>{void refresh();return()=>{request.current++;};},[refresh]);
+ const loadOlder=async()=>{
+  if(!nextCursor||olderFlight.current||busy)return;
+  const seq=request.current,cursor=nextCursor;olderFlight.current=true;setLoadingOlder(true);setError('');
+  try{const result=await adminAnnouncements(token,cursor);if(seq===request.current){
+   setHistory(old=>{const known=new Set(old.map(x=>x.broadcast_id));return [...old,...result.items.filter(x=>!known.has(x.broadcast_id))];});
+   setNextCursor(result.nextCursor||null);
+  }}catch(e){if(seq===request.current){if(isAdminUnauthorized(e))onExpired();else setError('No se pudieron cargar las notificaciones anteriores.');}}
+  finally{if(seq===request.current){olderFlight.current=false;setLoadingOlder(false);}}
+ };
  const close=()=>{if(busy)return;dialog.current?.close();setMode(null);setError('');launch.current?.focus();};
  const open=(next:Mode)=>{
   if(busy)return;
@@ -112,6 +124,7 @@ export default function AdminAnnouncements({token,members,onExpired}:{token:stri
       <button type="button" className="hn-admin-notice-danger" aria-label="Eliminar notificación" title="Eliminar notificación" onClick={()=>open({kind:'delete',item})}><NoticeIcon kind="delete"/></button>
      </div>
     </article>)}</div>}
+   {nextCursor&&<button type="button" className="hn-admin-notice-send" disabled={loadingOlder||busy} onClick={()=>void loadOlder()}>{loadingOlder?'Cargando…':'Ver notificaciones anteriores'}</button>}
   </section>
   <dialog className="hn-admin-notice-dialog" ref={dialog} aria-labelledby="hn-notice-dialog-title" onCancel={e=>{e.preventDefault();close();}}>
    {mode&&<><header><h2 id="hn-notice-dialog-title">{mode.kind==='create'?'Crear notificación':mode.kind==='view'?'Notificación enviada':mode.kind==='edit'?'Editar notificación':'Eliminar notificación'}</h2>
