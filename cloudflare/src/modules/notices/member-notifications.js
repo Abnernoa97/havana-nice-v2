@@ -82,25 +82,38 @@ export async function handleMemberNotices(request,env,url,origin,verifySession){
      }
     }
    }
-   let adminUnread=0;
+   const activityRows=rows;
+   let adminUnread=0,adminRows=[];
    try{
     const admin=(await env.DB.prepare(
      "SELECT id,NULL AS actor_id,'HAVANA NICE' AS display_name,kind,target_id,'' AS emoji,preview,created_at,read_at "+
      'FROM admin_member_announcements WHERE recipient_id=? ORDER BY created_at DESC LIMIT 60'
     ).bind(actor.actorId).all()).results||[];
     const count=await env.DB.prepare('SELECT COUNT(*) AS total FROM admin_member_announcements WHERE recipient_id=? AND read_at IS NULL').bind(actor.actorId).first();
-    adminUnread=Number(count?.total||0);
+    adminUnread=Number(count?.total||0);adminRows=admin;
     rows=[...rows,...admin].sort((a,b)=>b.created_at-a.created_at).slice(0,60);
    }catch{/* Older deployments remain compatible. */}
    const unread=await env.DB.prepare(
     'SELECT COUNT(*) AS total FROM member_notifications '+
     'WHERE recipient_id=? AND read_at IS NULL'
    ).bind(actor.actorId).first();
-   return asJson({items:rows.map(row=>({
+   const item=row=>({
     id:row.id,actorId:row.actor_id||'',name:row.display_name,
     kind:row.kind,targetId:row.target_id,emoji:row.emoji,preview:row.preview,
     createdAt:row.created_at,readAt:row.read_at
-   })),unread:Number(unread?.total||0)+calendarUnread+systemUnread+bookUnread+adminUnread},200,origin);
+   });
+   const activityUnread=Number(unread?.total||0)+calendarUnread+systemUnread+bookUnread;
+   return asJson({items:rows.map(item),unread:activityUnread+adminUnread,sections:{admin:{items:adminRows.map(item),unread:adminUnread},activity:{items:activityRows.map(item),unread:activityUnread}}},200,origin);
+  }
+  if((url.pathname==='/api/notices/read/admin'||url.pathname==='/api/notices/read/activity')&&request.method==='POST'){
+   const tables=url.pathname.endsWith('/admin')?['admin_member_announcements']:
+    ['member_notifications','calendar_member_notifications','member_system_notifications','book_member_notifications'];
+   const now=Date.now();
+   for(const table of tables){
+    try{await env.DB.prepare('UPDATE '+table+' SET read_at=? WHERE recipient_id=? AND read_at IS NULL').bind(now,actor.actorId).run();}
+    catch(error){if(!/no such table/i.test(String(error)))throw error;}
+   }
+   return asJson({ok:true},200,origin);
   }
   if(url.pathname==='/api/notices/read'&&request.method==='POST'){
    let data;

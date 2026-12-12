@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,Image,Modal,Platform,Pressable,ScrollView,StatusBar,StyleSheet,Text,View} from 'react-native';
-import {MEMBER_MODULES,type MemberScreen} from '@havana/shared';
+import {MEMBER_MODULES,memberNoticeSection,type MemberScreen} from '@havana/shared';
 import {NativeHeaderLight} from '../features/shared/NativeEmeraldMotion';
 import NativeCalendar from '../features/calendar/NativeCalendar';
 import NativeRepertoire from '../features/repertoire/NativeRepertoire';
@@ -29,9 +29,12 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
  },[familyLists]);
  useEffect(()=>()=>familyLists.invalidate(),[familyLists]);
  const profile=useNativeMemberProfile(token,actorId,true,onFamilySignal);
- const activity=useNativeUnreadNotices(token,profile.liveVersion+calendarRevision,active==='notices');
- const unreadNotices=activity.unread;
  const [profileOpen,setProfileOpen]=useState(false);
+ const [profileActivity,setProfileActivity]=useState(false);
+ const activity=useNativeUnreadNotices(token,profile.liveVersion+calendarRevision,active==='notices'||profileOpen&&profileActivity);
+ const unreadNotices=Math.min(99,memberNoticeSection(activity.inbox,'admin').unread);
+ const unreadActivity=Math.min(99,memberNoticeSection(activity.inbox,'activity').unread);
+ const closeProfile=()=>{setProfileActivity(false);setProfileOpen(false);};
  const isHome=active==='home';
  const selected=MEMBER_MODULES.find(item=>item.id===active);
  const mustAdd=profile.phase==='missing',checking=profile.phase==='checking';
@@ -50,6 +53,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
     disabled={profile.phase==='legacy'||profile.phase==='offline'||checking} style={styles.myProfile}>
     <View style={styles.headerAvatar}>{avatar(profile.own?.photoUrl,displayName,34)}</View>
     <Text style={styles.profileName} numberOfLines={1}>{displayName}</Text>
+    {unreadActivity>0&&<View style={styles.unreadBadge}><Text style={styles.unreadCount}>{unreadActivity}</Text></View>}
    </Pressable>
   </View>
  </>;
@@ -72,7 +76,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
     active==='repertoire'?<NativeRepertoire token={token} calendarRevision={calendarRevision} list={lists.repertoire}/>:
     active==='musicians'?<NativeMusicians token={token}/>:
     active==='family'?<NativeFamily token={token} onBackHome={()=>onNavigate('home')} owner={actorId} lists={familyLists} bookTick={familyRevision}/>:
-    active==='notices'?<NativeNotices activity={activity} push={push}/>:
+    active==='notices'?<NativeNotices activity={activity} push={push} scope="admin"/>:
     active==='audio'?null:<View style={styles.pending}>
      <Text style={styles.pendingTitle}>Módulo en preparación</Text>
      <Text style={styles.pendingDescription}>Esta sección estará disponible próximamente.</Text>
@@ -109,11 +113,14 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
    })}
   </View>
   <Modal visible={mustAdd||profileOpen} transparent animationType="fade"
-   onRequestClose={()=>{if(!mustAdd)setProfileOpen(false);}}>
+   onRequestClose={()=>{if(!mustAdd){if(profileActivity)setProfileActivity(false);else closeProfile();}}}>
    <View style={styles.overlay}>
-    <View style={styles.profileCard}>
-     {checking?<ActivityIndicator size="large" color="#153d31"/>:<>
-      {!mustAdd&&<Pressable onPress={()=>setProfileOpen(false)} accessibilityLabel="Cerrar perfil"
+    <View style={[styles.profileCard,profileActivity&&!mustAdd&&styles.activityCard]}>
+     {profileActivity&&!mustAdd?<>
+      <Pressable accessibilityRole="button" onPress={()=>setProfileActivity(false)} style={styles.back}><Text style={styles.backLabel}>‹ Mi perfil</Text></Pressable>
+      <NativeNotices activity={activity} push={push} scope="activity"/>
+     </>:checking?<ActivityIndicator size="large" color="#153d31"/>:<>
+      {!mustAdd&&<Pressable onPress={closeProfile} accessibilityLabel="Cerrar perfil"
        style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>}
       <View style={styles.bigAvatar}>{avatar(profile.own?.photoUrl,displayName,104)}</View>
       <Text style={styles.profileTitle}>{mustAdd?'Tu foto de perfil':'Mi perfil'}</Text>
@@ -125,7 +132,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
         mustAdd?'Agregar mi foto':'Cambiar fotografía'}</Text>
       </Pressable>
       {!!profile.error&&<Text style={styles.profileError}>{profile.error}</Text>}
-      {!mustAdd&&<Text style={styles.settings}>Ajustes del perfil · Próximamente</Text>}
+      {!mustAdd&&<Pressable accessibilityRole="button" style={styles.choosePhoto} onPress={()=>setProfileActivity(true)}><Text style={styles.choosePhotoLabel}>Mi actividad{unreadActivity?' · '+unreadActivity:''}</Text></Pressable>}
      </>}
     </View>
    </View>
@@ -171,6 +178,7 @@ const styles=StyleSheet.create({
  overlay:{flex:1,backgroundColor:'rgba(5,20,13,.75)',justifyContent:'center',alignItems:'center',padding:20},
  profileCard:{width:'100%',maxWidth:380,borderRadius:22,padding:25,paddingVertical:34,
   alignItems:'center',backgroundColor:'#fff'},
+ activityCard:{height:'85%',maxWidth:500,alignItems:'stretch',padding:18},
  bigAvatar:{width:110,height:110,borderRadius:55,overflow:'hidden',
   borderWidth:3,borderColor:'#C9B07D',backgroundColor:'#f0f0ef',
   alignItems:'center',justifyContent:'center'},

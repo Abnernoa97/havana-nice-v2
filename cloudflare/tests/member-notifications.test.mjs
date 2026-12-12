@@ -262,3 +262,22 @@ test('General BOOK 3D new pages notify only once in an upload burst and are indi
  raw.prepare('UPDATE chat_members SET active=0 WHERE actor_id=?').run(FER);
  assert.equal(await notifyBookPublished(env,'another-page'),0,'No new notice in current burst');
 });
+
+test('Admin announcements keep their own window and read state',async()=>{
+ const {env,raw,api}=setup();
+ raw.exec(readFileSync(new URL('../migrations/0041_admin_member_announcements.sql',import.meta.url),'utf8'));
+ const admin='123e4567-e89b-42d3-a456-426614174111';
+ raw.prepare("INSERT INTO admin_member_announcements (id,broadcast_id,recipient_id,kind,target_id,preview,created_at) VALUES(?,?,?,'admin.announcement','','Comunicado',?)").run(admin,admin,FER,Date.now()-100000);
+ for(let j=0;j<61;j++)await notifyTeamChatMessage(env,NOA,100+j,'Mensaje '+j);
+ let box=await(await api('fer')).json();
+ assert.equal(box.sections.admin.items[0].id,admin);assert.equal(box.sections.admin.unread,1);
+ assert.equal(box.sections.activity.items.length,60);assert.equal(box.sections.activity.unread,61);
+ assert.equal(box.unread,62);
+ assert.equal((await api('noa','/api/notices/read/admin',{})).status,200);
+ assert.equal((await(await api('fer')).json()).sections.admin.unread,1);
+ assert.equal((await api('fer','/api/notices/read/admin',{})).status,200);
+ box=await(await api('fer')).json();assert.equal(box.sections.admin.unread,0);assert.equal(box.sections.activity.unread,61);
+ await api('fer','/api/notices/read/activity',{});
+ box=await(await api('fer')).json();assert.equal(box.unread,0);
+ assert.equal((await api('','/api/notices/read/admin',{})).status,401);
+});

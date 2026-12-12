@@ -2,28 +2,29 @@ import React from 'react';
 import {Linking,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import type {NativePushControl} from './useNativePush';
 import type {NativeNoticeActivity} from './useNativeUnreadNotices';
-import {memberNoticeMessage} from '@havana/shared';
+import {memberNoticeMessage,memberNoticeSection,type MemberNoticeScope} from '@havana/shared';
 
 // Presentation only: the same authorized inbox drives the bottom badge.
-export default function NativeNotices({activity}:{activity:NativeNoticeActivity;push:NativePushControl}){
+export default function NativeNotices({activity,scope}:{activity:NativeNoticeActivity;scope:MemberNoticeScope;push:NativePushControl}){
  const {inbox,loading,error,marking,refresh,mark}=activity;
+ const section=memberNoticeSection(inbox,scope),admin=scope==='admin';
  return <View style={s.root}>
   <View style={s.head}>
-   <View><Text style={s.title}>Tu actividad</Text>
-    <Text style={s.subtitle}>{inbox.unread} nuevas</Text></View>
+   <View><Text style={s.title}>{admin?'Comunicados de Administración':'Tu actividad'}</Text>
+    <Text style={s.subtitle}>{section.unread} nuevas</Text></View>
    <Pressable accessibilityRole="button" onPress={()=>void refresh(true)}
     style={s.refresh}><Text style={s.link}>Actualizar</Text></Pressable>
   </View>
-  {inbox.unread>0&&<Pressable accessibilityRole="button"
-   style={s.readAll} disabled={marking} onPress={()=>void mark()}>
+  {inbox.sections&&section.unread>0&&<Pressable accessibilityRole="button"
+   style={s.readAll} disabled={marking} onPress={()=>void mark(undefined,scope)}>
    <Text style={s.readAllLabel}>Marcar todas como leídas</Text>
   </Pressable>}
   {!!error&&<Text style={s.error}>{error}</Text>}
   {loading?<Text style={s.empty}>Cargando actividad…</Text>:
-   !inbox.items.length?<Text style={s.empty}>
-    Aquí aparecerán las reacciones, comentarios y avisos que recibas.
+   !section.items.length?<Text style={s.empty}>
+    {admin?'Aquí aparecerán los comunicados de Administración.':'Aquí aparecerán las novedades, reacciones y comentarios.'}
    </Text>:<ScrollView style={s.list} nestedScrollEnabled>
-    {inbox.items.map(item=><View key={item.id} style={[s.card,!item.readAt&&s.unread]}>
+    {section.items.map(item=><View key={item.id} style={[s.card,!item.readAt&&s.unread]}>
      <Text style={s.dot}>{item.readAt?'':'•'}</Text>
      <View style={s.copy}>
       <Text style={s.name}>{memberNoticeMessage(item)}</Text>

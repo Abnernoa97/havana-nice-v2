@@ -10,7 +10,7 @@ const EMPTY:MemberNoticeInbox={items:[],unread:0};
 export function useNativeUnreadNotices(token:string,revision:number,visible:boolean){
  const store=useMemo(()=>createNativeNoticeInbox(
   signal=>getMemberNotices(token,API,signal),
-  id=>markMemberNoticesRead(token,id),
+  (id,scope)=>markMemberNoticesRead(token,id,API,scope),
   error=>error instanceof MemberNoticeApiError&&(error.status===401||error.status===403)
  ),[token]);
  const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot);

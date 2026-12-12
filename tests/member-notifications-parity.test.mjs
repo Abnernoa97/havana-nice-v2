@@ -47,15 +47,15 @@ test('Both notification tabs use one authenticated contract and the existing Fam
  const contract=read('packages/shared/src/member-notifications.ts');
  const worker=read('cloudflare/src/index.ts');
  const handler=read('cloudflare/src/modules/notices/member-notifications.js');
- assert.match(read('apps/android/app/NativeMemberHome.tsx'),/<NativeNotices activity=\{activity\} push=\{push\}/);
- assert.match(read('apps/pwa/src/app/VisualApp.tsx'),/<MemberNotices token=\{token\} calendarRevision=\{calendarRevision\} push=\{push\}/);
+ assert.match(read('apps/android/app/NativeMemberHome.tsx'),/<NativeNotices activity=\{activity\} push=\{push\} scope="admin"\/>/);
+ assert.match(read('apps/pwa/src/app/VisualApp.tsx'),/<MemberNotices activity=\{activity\} scope="admin"\/>/);
  const inboxHook=read('apps/android/features/notices/useNativeUnreadNotices.ts');
  assert.match(inboxHook,/getMemberNotices\(token,API,signal\)/);
- assert.match(inboxHook,/markMemberNoticesRead\(token,id\)/);
+ assert.match(inboxHook,/markMemberNoticesRead\(token,id,API,scope\)/);
  assert.doesNotMatch(native+inboxHook,/openFamilyRealtime|new WebSocket/);
  assert.match(read('apps/android/features/profile/useNativeMemberProfile.ts'),/openFamilyRealtime\(token,false/);
- assert.match(pwa,/getMemberNotices\(token\)/);
- assert.match(pwa,/useFamilyLive\(token,false/);
+ assert.match(read('apps/pwa/src/features/notices/usePwaUnreadNotices.ts'),/getMemberNotices\(token,API,signal\)/);
+ assert.match(read('apps/pwa/src/features/profile/usePwaMemberProfiles.ts'),/useFamilyLive\(token,false/);
  assert.match(contract,/\/api\/notices\/read/);
  assert.match(worker,/handleMemberNotices\(request,env,url,origin,verifySession\)/);
  assert.match(handler,/WHERE n.recipient_id=\?/);
@@ -64,10 +64,10 @@ test('Both notification tabs use one authenticated contract and the existing Fam
 });
 
 const noticeStoreExports={};
-runInNewContext(ts.transpileModule(read('apps/android/features/notices/native-notice-inbox.ts'),{
+runInNewContext(ts.transpileModule(read('packages/shared/src/member-notice-inbox.ts'),{
  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
 }).outputText,{exports:noticeStoreExports,AbortController,Date,Error});
-const {createNativeNoticeInbox}=noticeStoreExports;
+const {createMemberNoticeInbox:createNativeNoticeInbox}=noticeStoreExports;
 const noticeData=unread=>({items:[],unread});
 test('One inbox supplies warm reopens and concurrent badge/bandeja refreshes',async()=>{
  let now=100,calls=0,resolve;
@@ -128,8 +128,8 @@ test('Native foreground inbox owns one polling loop, no push changes or screen f
  const hook=read('apps/android/features/notices/useNativeUnreadNotices.ts');
  const view=read('apps/android/features/notices/NativeNotices.tsx');
  const home=read('apps/android/app/NativeMemberHome.tsx');
- assert.match(home,/const unreadNotices=activity\.unread/);
- assert.match(home,/<NativeNotices activity=\{activity\} push=\{push\}/);
+ assert.match(home,/memberNoticeSection\(activity\.inbox,'admin'\)/);
+ assert.match(home,/<NativeNotices activity=\{activity\} push=\{push\} scope="admin"\/>/);
  assert.match(hook,/useMemo\(\(\)=>createNativeNoticeInbox/);
  assert.match(hook,/const update=\(state:string\|null\|undefined\)=>/);
  assert.match(hook,/store\.setActive\(state==='active'\)/);
@@ -138,4 +138,15 @@ test('Native foreground inbox owns one polling loop, no push changes or screen f
  assert.equal((hook.match(/setInterval\(/g)||[]).length,1);
  assert.doesNotMatch(view,/getMemberNotices|markMemberNoticesRead|openFamilyRealtime|setInterval|useEffect/);
  assert.match(view,/disabled=\{marking\} onPress=\{\(\)=>void mark\(item\.id\)\}/);
+});
+
+test('Independent badges and scoped mark-all use one inbox per platform',()=>{
+ for(const path of ['apps/android/app/NativeMemberHome.tsx','apps/pwa/src/app/VisualApp.tsx']){
+  const ui=read(path);assert.match(ui,/scope="admin"/);assert.match(ui,/scope="activity"/);
+  assert.match(ui,/memberNoticeSection\(activity\.inbox,'admin'\)/);assert.match(ui,/memberNoticeSection\(activity\.inbox,'activity'\)/);
+ }
+ for(const path of ['apps/android/features/notices/NativeNotices.tsx','apps/pwa/src/features/notices/MemberNotices.tsx']){
+  const ui=read(path);assert.match(ui,/inbox\.sections&&/);assert.match(ui,/mark\(undefined,scope\)/);assert.doesNotMatch(ui,/mark\(\)/);
+ }
+ assert.ok(read('packages/shared/src/member-notifications.ts').includes("(!id&&scope?'/'+scope:'')"));
 });

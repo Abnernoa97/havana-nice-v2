@@ -133,7 +133,7 @@ export default {
     if(url.pathname==='/api/member/activity')
       return handleMemberActivity(request,env,url,origin,respond,verifySession);
     // Authenticated, recipient-scoped notifications. Reuse the musician session.
-    if(url.pathname==='/api/notices'||url.pathname==='/api/notices/read')
+    if(url.pathname==='/api/notices'||url.pathname==='/api/notices/read'||url.pathname==='/api/notices/read/admin'||url.pathname==='/api/notices/read/activity')
       return handleMemberNotices(request,env,url,origin,verifySession);
     // ONE private device registry for native FCM and iPhone PWA Web Push.
     if(url.pathname.startsWith('/api/push/'))

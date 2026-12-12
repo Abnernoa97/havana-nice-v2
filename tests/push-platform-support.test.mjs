@@ -25,7 +25,7 @@ test('PWA distinguishes unsupported Android contexts from iOS Home Screen requir
  
  assert.doesNotMatch(ui,/>Actualizar PWA</);
  assert.doesNotMatch(ui,/updateInstalledPwa/);
- assert.match(ui,/Actualizar actividad/);
+ assert.match(ui,/Actualizar/);
  const entry=read('apps/pwa/src/app/main.tsx');
  const worker=read('apps/pwa/public/sw.js');
  assert.match(entry,/updateViaCache:'none'/);
@@ -48,6 +48,6 @@ test('iPhone consent is presented on authorized entry, with one shared push owne
  assert.match(hook,/Notification\.permission==='granted'\?Promise\.resolve\('granted'\):Notification\.requestPermission\(\)/);
  assert.match(hook,/await bind\(token,restored\)/);
  assert.match(hook,/if\(currentToken\.current!==token\)return/);
- assert.match(visual,/<MemberNotices token=\{token\} calendarRevision=\{calendarRevision\} push=\{push\}/);
+ assert.match(visual,/<MemberNotices activity=\{activity\} scope="admin"\/>/);
  assert.doesNotMatch(ui,/usePwaPush\(|push\.disable\(|>Desactivar</);
 });

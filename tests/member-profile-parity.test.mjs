@@ -40,7 +40,7 @@ test('Notifications remain bottom, Audio opens from Repertorio, and the top hold
  assert.match(native,/\['home','chat','calendar','repertoire','family','notices'\]/);
  assert.doesNotMatch(native,/noticesShortcut/);
  assert.match(native,/onPress=\{\(\)=>onNavigate\('audio'\)\}/);
- assert.match(read('apps/pwa/src/features/profile/MemberProfilePanel.tsx'),/Ajustes del perfil/);
+ assert.match(read('apps/pwa/src/features/profile/MemberProfilePanel.tsx'),/Mi actividad/);
  assert.match(native,/Ajustes del perfil/);
  const avatar=read('apps/pwa/src/features/profile/PrivateProfileAvatar.tsx');
  assert.match(avatar,/onError=/);

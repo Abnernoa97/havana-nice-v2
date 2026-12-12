@@ -5,7 +5,7 @@ import PrivateProfileAvatar from '../features/profile/PrivateProfileAvatar';
 import '../features/profile/profile.css';
 import {usePwaUnreadNotices} from '../features/notices/usePwaUnreadNotices';
 import type {PwaPushControl} from '../features/notices/usePwaPush';
-import {MEMBER_MODULES,type MemberScreen} from '@havana/shared';
+import {MEMBER_MODULES,memberNoticeSection,type MemberScreen} from '@havana/shared';
 // Each module is a separate on-demand production chunk. The HOME shell and
 // existing authorized session stay mounted; no routes, APIs or data flow change.
 const CalendarAccordion=lazy(()=>import('../features/calendar/CalendarAccordion'));
@@ -39,6 +39,8 @@ const notes:Record<Exclude<MemberScreen,'chat'|'home'>,string>={
 // /visual.html remains presentation-only; it cannot open Chat or issue a session.
 function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,calendarRevision=0,catalogInvalidation=0,push}:Props){
   const [profileOpen,setProfileOpen]=useState(false);
+  const [profileActivity,setProfileActivity]=useState(false);
+  const closeProfile=()=>{setProfileActivity(false);setProfileOpen(false);};
   const [audioOpened,setAudioOpened]=useState(active==='audio'||active==='home');
   const [storyEpoch,setStoryEpoch]=useState(0);
   // Temporary local A/B diagnostic. Normal behavior is unchanged until the
@@ -49,12 +51,14 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
    window.addEventListener('hn-local-diagnostic-audio',change);
    return()=>window.removeEventListener('hn-local-diagnostic-audio',change);
   },[]);
- const unreadNotices=usePwaUnreadNotices(preview?undefined:token,storyEpoch+calendarRevision);
   const profile=usePwaMemberProfiles(token,actorId);
   const own=profile.own;
   const [previewScreen,setPreviewScreen]=useState<MemberScreen>('home');
   const edgeStart=useRef<{x:number;y:number}|null>(null);
   const screen=active??previewScreen;
+  const activity=usePwaUnreadNotices(preview?undefined:token,storyEpoch+calendarRevision,screen==='notices'||profileOpen&&profileActivity);
+  const unreadNotices=Math.min(99,memberNoticeSection(activity.inbox,'admin').unread);
+  const unreadActivity=Math.min(99,memberNoticeSection(activity.inbox,'activity').unread);
   // iOS standalone HOME must never drag the document itself: only the Lounge
   // scrolls. Release the lock on navigation so Chat, BOOK and dialogs retain
   // their own viewport policies.
@@ -94,6 +98,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
         aria-label={'Abrir perfil de '+(displayName||'integrante')}>
         <span className="visual-account-avatar"><PrivateProfileAvatar photoUrl={own?.photoUrl} photoVersion={own?.photoVersion} name={preview?'H':displayName||'H'} token={token} actorId={actorId} onImageFailure={()=>profile.retryPhoto(own?.actorId||'')}/></span>
         <span className="visual-account-label">{preview?'Vista previa':displayName||'Mi perfil'}</span>
+        {unreadActivity>0&&<b className="hn-notices-count" aria-label={unreadActivity+' novedades de actividad'}>{unreadActivity}</b>}
       </button>
     </header>
     <div className="visual-layout">
@@ -135,7 +140,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
             screen==='repertoire'&&token?<MemberRepertoire token={token} calendarRevision={calendarRevision} catalogInvalidation={catalogInvalidation}/>:
             screen==='musicians'&&token?<MemberMusicians token={token}/>:
             screen==='family'&&token?<MemberFamily token={token}/>:
-            screen==='notices'&&token&&push?<MemberNotices token={token} calendarRevision={calendarRevision} push={push}/>:
+            screen==='notices'&&token?<MemberNotices activity={activity} scope="admin"/>:
             screen==='audio'?null:
             <div className="visual-empty">
              <span className="visual-empty-icon" aria-hidden="true">◇</span>
@@ -162,14 +167,16 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
         </button>;
       })}
     </nav>
-    {!preview&&token&&(screen==='home'||profileOpen||profile.phase==='missing')&&<PwaProfileLive token={token} onChange={()=>{void profile.refresh();setStoryEpoch(n=>n+1);}}/>}
+    {!preview&&token&&(screen==='home'||screen==='notices'||profileOpen||profile.phase==='missing')&&<PwaProfileLive token={token} onChange={()=>{if(screen==='home'||profileOpen||profile.phase==='missing')void profile.refresh();setStoryEpoch(n=>n+1);}}/>}
     {!preview&&token&&profile.phase==='checking'&&<div className="hn-profile-overlay" role="status">
       <div className="hn-profile-card">Comprobando tu perfil…</div>
     </div>}
     {!preview&&token&&(profile.phase==='missing'||profileOpen)&&profile.phase!=='checking'&&
      <MemberProfilePanel name={displayName||'integrante'} photo={own} token={token}
        required={profile.phase==='missing'} saving={profile.saving} error={profile.error}
-       onUpload={profile.upload} onImageFailure={()=>profile.retryPhoto(own?.actorId||'')} onClose={()=>setProfileOpen(false)}/>}
+       onUpload={profile.upload} onImageFailure={()=>profile.retryPhoto(own?.actorId||'')} onClose={closeProfile}
+       activityUnread={unreadActivity} onOpenActivity={()=>setProfileActivity(true)} onBackActivity={()=>setProfileActivity(false)}
+       activityContent={profileActivity&&profile.phase!=='missing'?<Suspense fallback={<p>Cargando actividad…</p>}><MemberNotices activity={activity} scope="activity"/></Suspense>:null}/>}
   </div>;
 }
 // Ignore background Chat deliveries when no HOME prop changed.

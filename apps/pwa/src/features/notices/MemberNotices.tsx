@@ -1,51 +1,19 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
-import {getMemberNotices,markMemberNoticesRead,memberNoticeMessage,
- type MemberNotice,MemberNoticeApiError} from '@havana/shared';
-import {useFamilyLive} from '../../services/use-family-live';
-import type {PwaPushControl} from './usePwaPush';
+import {memberNoticeMessage,memberNoticeSection,type MemberNoticeScope,type MemberNoticeActivity} from '@havana/shared';
 import './member-notices.css';
-
-export default function MemberNotices({token,calendarRevision=0}:{token:string;calendarRevision?:number;push:PwaPushControl}){
- const [items,setItems]=useState<MemberNotice[]>([]);
- const [unread,setUnread]=useState(0);
- const [loading,setLoading]=useState(true);
- const [error,setError]=useState('');
- const request=useRef(0);
- const refresh=useCallback(async()=>{
-  const id=++request.current;
-  try{
-   const inbox=await getMemberNotices(token);
-   if(id!==request.current)return;
-   setItems(inbox.items);setUnread(inbox.unread);setError('');
-  }catch(e){
-   if(id!==request.current)return;
-   setError(e instanceof MemberNoticeApiError&&e.status===404?
-    'El centro de notificaciones está pendiente de activación.':
-    e instanceof Error?e.message:'Notificaciones temporalmente no disponibles.');
-  }finally{if(id===request.current)setLoading(false);}
- },[token]);
- useEffect(()=>{
-  setItems([]);setLoading(true);void refresh();
-  return()=>{++request.current;};
- },[refresh]);
- // Live Calendar edits refresh the one combined private inbox immediately.
- useEffect(()=>{if(calendarRevision>0)void refresh();},[calendarRevision,refresh]);
- // Reuse the authenticated Familia invalidation socket only on this active tab.
- useFamilyLive(token,false,()=>{void refresh();});
- const mark=async(id?:string)=>{
-  try{await markMemberNoticesRead(token,id);await refresh();}
-  catch(e){setError(e instanceof Error?e.message:'No se pudo marcar como leído.');}
- };
- return <section className="hn-notices" aria-label="Notificaciones privadas del equipo">
+export default function MemberNotices({activity,scope}:{activity:MemberNoticeActivity;scope:MemberNoticeScope}){
+ const {inbox,loading,error,marking,refresh,mark}=activity;
+ const {items,unread}=memberNoticeSection(inbox,scope);
+ const admin=scope==='admin';
+ return <section className="hn-notices" aria-label={admin?'Comunicados de Administración':'Actividad personal'}>
   <div className="hn-notices-header">
-   <div><h2>Tu actividad</h2><p>{unread} {unread===1?'aviso sin leer':'avisos sin leer'}</p></div>
-   <button type="button" onClick={()=>void refresh()}>Actualizar actividad</button>
+   <div><h2>{admin?'Comunicados de Administración':'Tu actividad'}</h2><p>{unread} {unread===1?'aviso sin leer':'avisos sin leer'}</p></div>
+   <button type="button" onClick={()=>void refresh(true)}>Actualizar</button>
   </div>
-  {unread>0&&<button className="hn-notices-readall" type="button"
-   onClick={()=>void mark()}>Marcar todas como leídas</button>}
+  {inbox.sections&&unread>0&&<button className="hn-notices-readall" type="button"
+   disabled={marking} onClick={()=>void mark(undefined,scope)}>Marcar todas como leídas</button>}
   {error&&<p className="hn-notices-error" role="alert">{error}</p>}
   {loading?<p className="hn-notices-empty" role="status">Cargando actividad…</p>:
-   !items.length?<p className="hn-notices-empty">Aquí aparecerán las reacciones, comentarios y avisos que recibas.</p>:
+   !items.length?<p className="hn-notices-empty">{admin?'Aquí aparecerán los comunicados de Administración.':'Aquí aparecerán las novedades, reacciones y comentarios.'}</p>:
    <div className="hn-notices-list">
     {items.map(item=><article key={item.id}
      className={'hn-notice'+(item.readAt?'':' hn-notice-unread')}>
@@ -59,7 +27,7 @@ export default function MemberNotices({token,calendarRevision=0}:{token:string;c
        {dateStyle:'medium',timeStyle:'short'})}</small>
      </div>
      {!item.readAt&&<button type="button" aria-label={'Marcar como leída: '+item.name}
-      onClick={()=>void mark(item.id)}>Leída</button>}
+      disabled={marking} onClick={()=>void mark(item.id)}>Leída</button>}
     </article>)}
    </div>}
  </section>;

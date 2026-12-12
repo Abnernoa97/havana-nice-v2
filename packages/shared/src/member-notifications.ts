@@ -7,7 +7,14 @@ export interface MemberNotice {
  id:string;actorId:string;name:string;kind:MemberNoticeKind;
  targetId:string;emoji:string;preview:string;createdAt:number;readAt:number|null;
 }
-export interface MemberNoticeInbox {items:MemberNotice[];unread:number}
+export type MemberNoticeScope='admin'|'activity';
+export interface MemberNoticeSection {items:MemberNotice[];unread:number}
+export interface MemberNoticeInbox extends MemberNoticeSection {sections?:Record<MemberNoticeScope,MemberNoticeSection>}
+export function memberNoticeSection(inbox:MemberNoticeInbox,scope:MemberNoticeScope):MemberNoticeSection{
+ const section=inbox.sections?.[scope];
+ const items=(section?.items??inbox.items).filter(item=>(item.kind==='admin.announcement')===(scope==='admin'));
+ return {items,unread:section?.unread??items.filter(item=>item.readAt===null).length};
+}
 export class MemberNoticeApiError extends Error {
  constructor(message:string,readonly status:number){super(message);this.name='MemberNoticeApiError';}
 }
@@ -19,10 +26,10 @@ export async function getMemberNotices(token:string,base=API,signal?:AbortSignal
  const body=await result.json().catch(()=>({error:'Notificaciones no disponibles.'})) as
   Partial<MemberNoticeInbox>&{error?:string};
  if(!result.ok)throw new MemberNoticeApiError(body.error||'No se pudieron leer las notificaciones.',result.status);
- return {items:body.items||[],unread:body.unread||0};
+ return {items:body.items||[],unread:body.unread||0,...(body.sections?{sections:body.sections}:{})};
 }
-export async function markMemberNoticesRead(token:string,id?:string,base=API):Promise<void>{
- const result=await fetch(base+'/api/notices/read',{
+export async function markMemberNoticesRead(token:string,id?:string,base=API,scope?:MemberNoticeScope):Promise<void>{
+ const result=await fetch(base+'/api/notices/read'+(!id&&scope?'/'+scope:''),{
   method:'POST',cache:'no-store',
   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
   body:JSON.stringify({id:id||null})
