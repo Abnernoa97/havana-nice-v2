@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {pwaCatalogCache} from '../../services/member-catalog-cache';
 import {watchCalendar} from '../../services/calendar-live';
 import './calendar-live-notice.css';
 
@@ -12,6 +13,7 @@ export function useMemberCalendarSignals(token?:string){
   setNotice(false);
   if(!token)return;
   const stop=watchCalendar(token,false,reason=>{
+   if(reason==='changed'||reason==='repertoire')pwaCatalogCache.invalidate(token);
    setRevision(n=>n+1);
    if(reason==='changed'){
     setNotice(true);

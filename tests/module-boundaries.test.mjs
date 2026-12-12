@@ -80,7 +80,7 @@ test('A03: Calendar UIs use shared read contract; Admin alone has writes',()=>{
       const lists=read('apps/android/features/shared/native-module-list.ts');
       assert.match(lists,/catch\(e\)\{\s*if\(this\.pending!==task\|\|controller\.signal\.aborted\)return;\s*this\.publish\(\{data:null,loading:false,error:e instanceof Error\?e\.message:this\.fallbackError/);
     }else{
-      assert.match(ui,/catch\(e\)\{\s*if\(!controller\.signal\.aborted\)\s*setError\(/);
+      assert.match(ui,/catch\(e\)\{\s*if\(!controller\.signal\.aborted\)\{setEvents\(\[\]\);setOpen\(null\);\s*setError\(/);
       assert.match(ui,/\{error&&<p role="alert"/);
     }
   }

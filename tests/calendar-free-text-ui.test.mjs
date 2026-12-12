@@ -246,7 +246,8 @@ test('native shell owns both session lists without mounting inactive screens',()
  const signal=read('apps/android/features/calendar/useNativeCalendarSignals.ts');
  const home=read('apps/android/app/NativeMemberHome.tsx');
  const shell=read('apps/android/features/chat/NativeChatSurface.tsx');
- assert.match(signal,/useMemo\(\(\)=>createNativeModuleLists<CalendarEvent\[\],RepertoireSong\[\]>\(\),\[token\]\)/);
+ assert.match(signal,/useMemo\(\(\)=>createNativeModuleLists<CalendarEvent\[\],RepertoireSong\[\]>\(token\?nativeCatalogCache\.loader/);
+ assert.match(signal,/nativeCatalogCache\.invalidate\(token\)/);
  assert.match(signal,/lists\.invalidate\(\)/);
  assert.match(shell,/lists=\{calendarSignals\.lists\}/);
  assert.match(home,/active==='calendar'\?<NativeCalendar[^>]*list=\{lists\.calendar\}/);

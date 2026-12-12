@@ -263,3 +263,6 @@ export type {MemberActivityType} from './member-activity';
 
 export {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT} from './chat-local-history';
 export type {LocalChatHistory} from './chat-local-history';
+
+export {MemberCatalogCache,CATALOG_OFFLINE_LABEL} from './member-catalog-cache';
+export type {CatalogLoader,CatalogKey,CatalogResult} from './member-catalog-cache';

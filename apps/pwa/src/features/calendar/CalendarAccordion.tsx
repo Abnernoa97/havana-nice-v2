@@ -1,4 +1,5 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
+import {pwaCatalogCache} from '../../services/member-catalog-cache';
 import EventRepertoire from './EventRepertoire';
 import {calendarDate,calendarEventCompleted,getCalendarEvents,HAVANA_V2_DEV_API_BASE_URL,safeCalendarMapUrl,type CalendarEvent} from '@havana/shared';
 const CalendarMemories=lazy(()=>import('./CalendarMemories'));
@@ -19,11 +20,12 @@ export default function CalendarAccordion({token,calendarRevision=0}:{token:stri
   const controller=new AbortController();
   pending.current=controller;
   try{
-   const dates=await getCalendarEvents(token,HAVANA_V2_DEV_API_BASE_URL,false,controller.signal);
-   if(!controller.signal.aborted){setEvents(dates);setRevision(n=>n+1);setError('');}
+   const current=()=>pending.current===controller&&!controller.signal.aborted;
+   const result=await pwaCatalogCache.loader<CalendarEvent[]>(token,'calendar')(()=>getCalendarEvents(token,HAVANA_V2_DEV_API_BASE_URL,false,controller.signal),dates=>{if(current()){setEvents(dates);setLoading(false);}},current);
+   if(current()){setEvents(result.data);setRevision(n=>n+1);setError(result.offline?'Sin conexión · información guardada':'');}
   }catch(e){
-   if(!controller.signal.aborted)
-    setError(e instanceof Error?e.message:'No se pudo cargar Calendario.');
+   if(!controller.signal.aborted){setEvents([]);setOpen(null);
+    setError(e instanceof Error?e.message:'No se pudo cargar Calendario.');}
   }finally{
    if(pending.current===controller){
     pending.current=null;
@@ -34,6 +36,7 @@ export default function CalendarAccordion({token,calendarRevision=0}:{token:stri
  // The authenticated app shell owns CalendarRoom, even when Chat is open.
  // This pane only reacts to that one subscription's revision.
  useEffect(()=>{
+  setEvents([]);setOpen(null);setLoading(true);setError('');
   void refresh();
   return()=>{pending.current?.abort();pending.current=null;};
  },[calendarRevision,refresh]);

@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MemberCatalogCache} from '../packages/shared/src/member-catalog-cache.ts';
+const event=(title)=>({id:'event',date:'11 diciembre 2026',title});
+const songs=(title)=>[{id:'song',title,artist:'Artist',referenceUrl:''}];
+function disk(){
+ let value=null,owner;
+ return {async read(token){return owner===token?structuredClone(value):null;},async write(token,next){owner=token;value=structuredClone(next);}};
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+test('Cached dates paint before live data; same request replaces stale copy',async()=>{
+ const store=disk(),first=new MemberCatalogCache(store);
+ await first.loader('member-a','calendar')(async()=>[event('old')],()=>{},()=>true);await tick();
+ const cold=new MemberCatalogCache(store);let resolve,painted=[];
+ const running=cold.loader('member-a','calendar')(()=>new Promise(r=>{resolve=r;}),data=>painted=data,()=>true);
+ await tick();assert.equal(painted[0].title,'old');
+ resolve([event('new')]);assert.deepEqual(await running,{data:[event('new')],offline:false});
+ await tick();const result=await cold.loader('member-a','calendar')(async()=>{throw new TypeError('Network request failed');},()=>{},()=>true);
+ assert.equal(result.data[0].title,'new');assert.equal(result.offline,true);
+});
+test('Known invalidation prevents stale late responses and offline resurrection',async()=>{
+ const store=disk(),cache=new MemberCatalogCache(store);await cache.loader('a','repertoire')(async()=>songs('old'),()=>{},()=>true);await tick();
+ let resolve;const old=cache.loader('a','repertoire')(()=>new Promise(r=>{resolve=r;}),()=>{},()=>true);
+ await tick();cache.invalidate('a');resolve(songs('late'));await old;await tick();
+ await assert.rejects(cache.loader('a','repertoire')(async()=>{throw new TypeError('offline');},()=>assert.fail('stale'),()=>true));
+});
+test('Authorization errors do not fall back, and identity or age cannot expose data',async()=>{
+ let now=1000;const store=disk(),cache=new MemberCatalogCache(store,()=>now);
+ await cache.loader('a','event:one')(async()=>songs('private'),()=>{},()=>true);await tick();
+ await assert.rejects(cache.loader('b','event:one')(async()=>{throw new TypeError('offline');},()=>assert.fail('other user'),()=>true));
+ now+=49*3600000;
+ await assert.rejects(cache.loader('a','event:one')(async()=>{throw new TypeError('offline');},()=>assert.fail('expired'),()=>true));
+ now=1000;await assert.rejects(cache.loader('a','event:one')(async()=>{throw Error('401');},()=>{},()=>true),/401/);await tick();
+ assert.equal(await store.read('a'),null);
+});
+test('Storage failure does not block network, empty server response replaces cache',async()=>{
+ const broken=new MemberCatalogCache({read:async()=>{throw Error('disk');},write:async()=>{throw Error('disk');}});
+ assert.deepEqual(await broken.loader('a','calendar')(async()=>[event('live')],()=>{},()=>true),{data:[event('live')],offline:false});
+ const store=disk(),cache=new MemberCatalogCache(store);
+ await cache.loader('a','calendar')(async()=>[event('old')],()=>{},()=>true);await tick();
+ await cache.loader('a','calendar')(async()=>[],()=>{},()=>true);await tick();
+ assert.deepEqual(await cache.loader('a','calendar')(async()=>{throw new TypeError('offline');},()=>{},()=>true),{data:[],offline:true});
+});

@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {pwaCatalogCache} from '../../services/member-catalog-cache';
 import {watchRepertoire} from '../../services/calendar-live';
 import {getRepertoireSongs,safeRepertoireLink,repertoireSection,REPERTOIRE_SECTIONS,
  type RepertoireSection,type RepertoireSong} from '@havana/shared';
@@ -14,16 +15,17 @@ export default function MemberRepertoire({token}:{token:string}){
  const refresh=useCallback(async()=>{
   const id=++requestId.current;
   try{
-   const catalog=await getRepertoireSongs(token);
-   if(id!==requestId.current)return;
-   setSongs(catalog);setError('');
-  }catch(e){if(id===requestId.current)setError(e instanceof Error?e.message:'No se pudo cargar Repertorio.');}
+   const current=()=>id===requestId.current;
+   const result=await pwaCatalogCache.loader<RepertoireSong[]>(token,'repertoire')(()=>getRepertoireSongs(token),catalog=>{if(current()){setSongs(catalog);setLoading(false);}},current);
+   if(!current())return;
+   setSongs(result.data);setError(result.offline?'Sin conexión · información guardada':'');
+  }catch(e){if(id===requestId.current){setSongs([]);setError(e instanceof Error?e.message:'No se pudo cargar Repertorio.');}}
   finally{if(id===requestId.current)setLoading(false);}
  },[token]);
  useEffect(()=>{
   setSongs([]);setOpen(null);setLoading(true);setError('');
   void refresh();
-  const stop=watchRepertoire(token,false,()=>{if(!document.hidden&&navigator.onLine)void refresh();});
+  const stop=watchRepertoire(token,false,reason=>{if(reason==='changed'||reason==='repertoire'){pwaCatalogCache.invalidate(token);setSongs([]);setLoading(true);}if(!document.hidden&&navigator.onLine)void refresh();});
   return()=>{++requestId.current;stop();};
  },[refresh,token]);
  const visible=open?songs.filter(song=>repertoireSection(song.category)===open):[];

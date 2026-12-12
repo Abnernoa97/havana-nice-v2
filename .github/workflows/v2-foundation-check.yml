@@ -202,7 +202,9 @@ jobs:
 
       - name: Regression-test calendar free-form date display across all clients
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
-        run: node --test tests/calendar-free-text-ui.test.mjs
+        run: |
+          node --test tests/calendar-free-text-ui.test.mjs
+          node --experimental-strip-types --test tests/member-catalog-cache.test.mjs
 
       - name: Validate independent administrator authentication
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}

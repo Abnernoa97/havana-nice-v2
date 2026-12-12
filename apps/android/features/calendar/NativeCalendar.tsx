@@ -1,6 +1,7 @@
 import React,{useEffect,useState,useSyncExternalStore} from 'react';
 import {LayoutAnimation,Linking,Platform,Pressable,StyleSheet,Text,UIManager,View} from 'react-native';
 import {getCalendarEvents,getEventRepertoire,calendarDate,calendarEventCompleted,safeCalendarMapUrl,safeRepertoireLink,HAVANA_V2_DEV_API_BASE_URL,type CalendarEvent,type RepertoireEventItem} from '@havana/shared';
+import {nativeCatalogCache} from '../../storage/memberCatalogCache';
 import {NativeButtonLight} from '../shared/NativeEmeraldMotion';
 import NativeBook from '../book/NativeBook';
 import type {NativeModuleList} from '../shared/native-module-list';
@@ -115,8 +116,8 @@ function NativeEventRepertoire({token,eventId,revision}:{token:string;eventId:st
  const [error,setError]=useState('');
  useEffect(()=>{
   let alive=true;setItems([]);setLoading(true);setError('');
-  void getEventRepertoire(token,eventId).then(rows=>{if(alive)setItems(rows);})
-   .catch(e=>{if(alive)setError(e instanceof Error?e.message:'No se pudo cargar el repertorio.');})
+  void nativeCatalogCache.loader<RepertoireEventItem[]>(token,'event:'+eventId)(()=>getEventRepertoire(token,eventId),rows=>{if(alive){setItems(rows);setLoading(false);}},()=>alive).then(result=>{if(alive){setItems(result.data);setError(result.offline?'Sin conexión · información guardada':'');}})
+   .catch(e=>{if(alive){setItems([]);setError(e instanceof Error?e.message:'No se pudo cargar el repertorio.');}})
    .finally(()=>{if(alive)setLoading(false);});
   return()=>{alive=false;};
  },[token,eventId,revision]);
@@ -125,8 +126,9 @@ function NativeEventRepertoire({token,eventId,revision}:{token:string;eventId:st
  return <View style={styles.repPanel}>
   <Text style={styles.repTitle}>Repertorio del evento</Text>
   {loading?<Text style={styles.repNote}>Cargando canciones…</Text>:
-   error?<Text accessibilityRole="alert" style={styles.error}>{error}</Text>:
+   error&&!items.length?<Text accessibilityRole="alert" style={styles.error}>{error}</Text>:
    !items.length?<Text style={styles.repNote}>Aún no hay canciones asignadas a esta fecha.</Text>:<>
+    {!!error&&<Text style={styles.repNote}>{error}</Text>}
     <Text style={styles.repNote}>{items.filter(item=>item.completed).length} / {items.length} realizadas</Text>
     {items.map((item,i)=><View key={item.id} style={styles.repRow}>
      <View style={styles.repSong}><Text style={styles.repSongTitle}>{i+1}. {item.title}</Text>

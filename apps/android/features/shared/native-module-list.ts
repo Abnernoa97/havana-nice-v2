@@ -1,4 +1,5 @@
-// Session-owned, RAM-only lists. No storage, media, sockets or background polling.
+// Session-owned lists. Optional injected catalog cache; Family retains the original RAM-only path.
+import type {CatalogLoader} from '@havana/shared';
 export type NativeListSnapshot<T>={data:T|null;loading:boolean;error:string;version:number};
 export class NativeModuleList<T>{
  private snapshot:NativeListSnapshot<T>={data:null,loading:true,error:'',version:0};
@@ -6,7 +7,7 @@ export class NativeModuleList<T>{
  private pending:{controller:AbortController;promise:Promise<void>}|null=null;
  private listeners=new Set<()=>void>();
  constructor(private readonly fallbackError:string,private readonly ttl=45_000,
-  private readonly now=()=>Date.now()){}
+  private readonly now=()=>Date.now(),private readonly local?:CatalogLoader<T>){}
  getSnapshot=()=>this.snapshot;
  subscribe=(listener:()=>void)=>{
   this.listeners.add(listener);return()=>{this.listeners.delete(listener);};
@@ -33,6 +34,16 @@ export class NativeModuleList<T>{
   task.promise=Promise.resolve().then(async()=>{
    if(controller.signal.aborted)return;
    try{
+    if(this.local){
+     const current=()=>this.pending===task&&!controller.signal.aborted;
+     const result=await this.local(()=>loader(controller.signal),data=>{
+      if(current())this.publish({data,loading:false,error:'',version:this.snapshot.version});
+     },current);
+     if(!current())return;
+     this.fetchedAt=result.offline?0:this.now();
+     this.publish({data:result.data,loading:false,error:result.offline?'Sin conexión · información guardada':'',version:this.snapshot.version+1});
+     return;
+    }
     const data=await loader(controller.signal);
     if(this.pending!==task||controller.signal.aborted)return;
     this.fetchedAt=this.now();
@@ -45,9 +56,9 @@ export class NativeModuleList<T>{
   return task.promise;
  }
 }
-export function createNativeModuleLists<C,R>(){
- const calendar=new NativeModuleList<C>('No se pudo consultar Calendario.');
- const repertoire=new NativeModuleList<R>('No se pudo cargar Repertorio.');
+export function createNativeModuleLists<C,R>(calendarLocal?:CatalogLoader<C>,repertoireLocal?:CatalogLoader<R>){
+ const calendar=new NativeModuleList<C>('No se pudo consultar Calendario.',45_000,()=>Date.now(),calendarLocal);
+ const repertoire=new NativeModuleList<R>('No se pudo cargar Repertorio.',45_000,()=>Date.now(),repertoireLocal);
  return {calendar,repertoire,invalidate:()=>{calendar.invalidate();repertoire.invalidate();}};
 }
 
