@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {
   chatReactionPayload,chatTypingPayload,chatReadReceiptPayload,isActionableChatMessage,
-  fetchBackendHealth,getChatSnapshot,getOlderChatMessages,getChatMessagePermissions,checkChatEditDecision,chatEditPayload,chatDeletePayload,CHAT_EDIT_ACK_TIMEOUT_MS,
+  fetchBackendHealth,getChatSnapshot,getOlderChatMessages,getChatMessagePermissions,checkChatEditDecision,chatDeletePayload,submitChatEdit,
   setOutgoingChatStatus,projectOutgoingChatStatus,clearChatAckTimer,pauseChatOutbox,
   confirmChatOutgoingMessage,flushChatOutbox,newClientMessageId,createQueuedChatMessage,
   openChatSocket,reconcileChatMessages,startNamedChatSession,restoreNamedChatSession,
@@ -545,30 +545,9 @@ export function usePwaChatController(){
     const text = draft.trim();
     if(editing){
       const decision=checkChatEditDecision(editing,text,!!editPending.current);
-      if(decision==='pending')return;
-      if(decision==='empty'){setError('El mensaje editado no puede quedar vacío.');return;}
-      if(decision==='unchanged'){finishEditing();return;}
-      if(decision==='expired'){
-        setError('El plazo de edición de 15 minutos terminó. El texto sigue aquí para copiarlo.');
-        return;
-      }
-      const ws=socket.current;
-      if(connection!=='en vivo'||ws?.readyState!==WebSocket.OPEN){
-        setError('Sin conexión. No se perdió el texto editado; reintenta cuando vuelva Internet.');
-        return;
-      }
-      editPending.current={seq:editing.seq,text};
-      setSavingEdit(true);
-      try{
-        ws.send(chatEditPayload(editing.seq,text));
-        resetEditTimeout();
-        editTimeout.current=setTimeout(()=>{
-          abandonPendingEdit('No se confirmó la edición. Comprueba el mensaje y reintenta.');
-        },CHAT_EDIT_ACK_TIMEOUT_MS);
-        setError('');
-      }catch{
-        abandonPendingEdit('Error de conexión. El texto editado sigue disponible.');
-      }
+      submitChatEdit({decision,editing,text,connection,openState:WebSocket.OPEN,
+        getSocket:()=>socket.current,editPending,editTimeout,setSavingEdit,setError,
+        finishEditing,resetEditTimeout,abandonPendingEdit});
       return;
     }
     if (!session || !text) return;

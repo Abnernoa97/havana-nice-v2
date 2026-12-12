@@ -204,6 +204,7 @@ export type {FamilyRealtimeEvent} from './family-realtime';
 // One chat context-menu permissions and geometry policy for PWA and Android.
 export {getChatMenuState,getChatMessagePermissions,isWithinChatEditWindow,isWithinChatDeleteWindow,CHAT_EDIT_WINDOW_MS,CHAT_DELETE_WINDOW_MS} from './chat-menu';
 export {checkChatEditDecision,chatEditPayload,chatDeletePayload,CHAT_EDIT_ACK_TIMEOUT_MS} from './chat-message-mutations';
+export {submitChatEdit} from './chat-message-mutations';
 export type {ChatEditDecision} from './chat-message-mutations';
 export type {ChatMenuAnchor,ChatMenuMessage,ChatMenuViewport} from './chat-menu';
 export {isActionableChatMessage} from './chat-menu';

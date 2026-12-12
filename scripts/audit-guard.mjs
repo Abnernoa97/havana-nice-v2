@@ -304,8 +304,10 @@ present(pwa,/editingSnapshot\.current=null;/,'PWA must clear completed edit');
 present(android,/editingSnapshot\.current=null;/,'Android must clear completed edit');
 
 // C02: edit must not lose its text when offline or on server rejection.
-present(android,/editPending\.current=\{seq:editing\.seq,text\}/,'Android must await edit confirmation');
-present(pwa,/editPending\.current=\{seq:editing\.seq,text\}/,'PWA must await edit confirmation');
+const editSubmission=read('packages/shared/src/chat-message-mutations.ts');
+present(editSubmission,/editPending\.current=\{seq:editing\.seq,text\}/,'Shared edit submission must await server confirmation');
+present(android,/submitChatEdit\(\{decision,editing,text,connection/,'Android delegates edit to shared submission');
+present(pwa,/submitChatEdit\(\{decision,editing,text,connection/,'PWA delegates edit to shared submission');
 present(android,/Conexión interrumpida\. El texto editado sigue disponible/,'Android must retain edit on disconnect');
 present(pwa,/Conexión interrumpida\. El texto editado sigue disponible/,'PWA must retain edit on disconnect');
 present(chatRoom,/own\.sender_id !== senderId/,'Server must restrict edit/delete to sender');
