@@ -77,7 +77,9 @@ assert.doesNotMatch(pwaView,/startNamedChatSession|restoreNamedChatSession|openC
 assert.deepEqual(children('apps/android'),
  ['App.tsx','app','app.json','features','google-services.json','hooks','modules','package.json','services','storage','styles','tsconfig.json'],
  'Android must keep one Expo entry and grouped modules');
-assert.deepEqual(children('apps/android/modules'),['havana-app-update','havana-private-storage','havana-video-compression']);
+assert.deepEqual(children('apps/android/modules'),['havana-app-update','havana-book-gesture','havana-private-storage','havana-video-compression']);
+const bookGestureConfig=JSON.parse(readFileSync(join(rootDir,'apps/android/modules/havana-book-gesture/expo-module.config.json'),'utf8'));
+assert.deepEqual(bookGestureConfig.android.modules,['expo.modules.havanabookgesture.HavanaBookGestureModule']);
 const compressorConfig=JSON.parse(readFileSync(join(rootDir,'apps/android/modules/havana-video-compression/expo-module.config.json'),'utf8'));
 assert.deepEqual(compressorConfig.android.modules,['expo.modules.havanavideo.HavanaVideoCompressionModule']);
 // Android must retain exactly one Expo entry, one navigation owner, and one
