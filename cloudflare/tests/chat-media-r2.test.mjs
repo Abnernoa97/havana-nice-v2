@@ -64,7 +64,7 @@ function fixture(){
    return {uploadId,async abort(){multipart.delete(key);}};
   },
   resumeMultipartUpload(key,uploadId){
-   const get=()=>{const item=multipart.get(key);if(!item||item.uploadId!==uploadId)throw Error('Unknown upload');return item;};
+   const get=()=>{const item=multipart.get(key);if(!item||item.uploadId!==uploadId)throw Error('Unknown upload (10024)');return item;};
    return {
     async uploadPart(number,body){const bytes=new Uint8Array(await new Response(body).arrayBuffer());
      const etag='part-'+number+'-'+bytes.length;get().parts.set(number,{bytes,etag});return {etag};},
@@ -216,4 +216,52 @@ test('voice notes use the existing D1/R2 pipeline with audio kind exposed to Cha
  assert.equal((await readChatMedia(request(url,'GET'),env,id,new URL(url),'',true)).status,404);
  assert.equal((await start(env,crypto.randomUUID(),3_000_001,'audio/mp4','audio')).status,400);
  raw.close();
+});
+
+test('Expired multipart keeps its asset ID, discards only missing-generation part metadata, and safely restarts',async()=>{
+ const {env,raw,multipart,objects}=fixture(),id=crypto.randomUUID(),size=CHAT_PART_BYTES*3+113;
+ const key='chat/'+encodeURIComponent(actor)+'/'+id;
+ await start(env,id,size,'video/mp4','video');
+ const put=number=>{const bytes=number===4?113:CHAT_PART_BYTES;return uploadChatPart(request(base+id+'/parts/'+number,'PUT',{'Content-Length':String(bytes)},new Uint8Array(bytes)),env,session,id,number,'');};
+ assert.equal((await put(1)).status,200);
+ const prior=multipart.get(key).uploadId;
+ assert.deepEqual((await start(env,id,size,'video/mp4','video')).body.completedParts,[1]);
+ assert.equal(multipart.get(key).uploadId,prior);
+ multipart.delete(key); // Simulate R2 lifecycle abort, not a real bucket.
+ assert.equal((await put(2)).status,409);
+ const reset=await (await chatMediaStatus(env,session,id,'')).json();
+ assert.equal(reset.restartRequired,true);assert.deepEqual(reset.completedParts,[]);
+ assert.equal((await chatMediaStatus(env,{actorId:another},id,'')).status,404);
+ const restarted=await start(env,id,size,'video/mp4','video');
+ assert.equal(restarted.body.id,id);assert.deepEqual(restarted.body.completedParts,[]);
+ assert.notEqual(multipart.get(key).uploadId,prior);
+ for(const number of [1,2,3,4])assert.equal((await put(number)).status,200);
+ assert.equal((await completeChatMedia(env,session,id,'')).status,201);
+ const first=await (await sendChatMedia(env,session,id,'')).json();
+ const second=await (await sendChatMedia(env,session,id,'')).json();
+ assert.equal(first.seq,second.seq);assert.equal(objects.get(key).length,size);
+ assert.equal(raw.prepare('SELECT COUNT(*) n FROM chat_messages').get().n,1);raw.close();
+});
+test('Transient R2 failure cannot invalidate uploaded fragments',async()=>{
+ const {env,raw,multipart}=fixture(),id=crypto.randomUUID(),size=CHAT_PART_BYTES*4,key='chat/'+encodeURIComponent(actor)+'/'+id;
+ await start(env,id,size,'video/mp4','video');
+ const part=()=>request(base+id+'/parts/1','PUT',{'Content-Length':String(CHAT_PART_BYTES)},new Uint8Array(CHAT_PART_BYTES));
+ await uploadChatPart(part(),env,session,id,1,'');
+ const original=env.MEDIA_BUCKET.resumeMultipartUpload;
+ env.MEDIA_BUCKET.resumeMultipartUpload=()=>({uploadPart:async()=>{throw Error('Temporary outage (10043)');}});
+ assert.equal((await uploadChatPart(part(),env,session,id,1,'')).status,503);
+ env.MEDIA_BUCKET.resumeMultipartUpload=original;
+ assert.deepEqual((await start(env,id,size,'video/mp4','video')).body.completedParts,[1]);
+ assert.ok(multipart.has(key));raw.close();
+});
+test('Lost completion response after R2 committed does not restart or overwrite a completed object',async()=>{
+ const {env,raw,multipart,objects}=fixture(),id=crypto.randomUUID(),size=CHAT_PART_BYTES*4,key='chat/'+encodeURIComponent(actor)+'/'+id;
+ await start(env,id,size,'video/mp4','video');
+ for(const number of [1,2,3,4])await uploadChatPart(request(base+id+'/parts/'+number,'PUT',{'Content-Length':String(CHAT_PART_BYTES)},new Uint8Array(CHAT_PART_BYTES)),env,session,id,number,'');
+ // R2 finished, but the Worker did not receive the confirmation.
+ objects.set(key,new Uint8Array(size));multipart.delete(key);
+ assert.equal((await completeChatMedia(env,session,id,'')).status,200);
+ assert.equal((await start(env,id,size,'video/mp4','video')).body.ready,true);
+ assert.equal((await sendChatMedia(env,session,id,'')).status,201);
+ assert.equal(objects.get(key).length,size);raw.close();
 });

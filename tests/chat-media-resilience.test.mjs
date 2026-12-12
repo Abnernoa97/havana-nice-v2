@@ -387,3 +387,12 @@ test('ABC: native pending media survives 30 days, protects referenced originals/
  raw='broken';await assert.rejects(api.loadNativePendingMedia('member:fer'),/leer la selección/);
  assert.equal(writes,0);assert.ok(files.has(uri));
 });
+
+test('ABC native multipart restart is bounded, explicit and retains the original ID and scheduler',()=>{
+ const source=read('apps/android/services/native-chat-r2-upload.ts');
+ assert.match(source,/if\(state.restartRequired\|\|state.ready\)throw new MultipartRestartRequired/);
+ assert.match(source,/if\(firstError instanceof MultipartRestartRequired&&recoveryAttempt===0\)/);
+ assert.match(source,/return prepareNativeChatFile\(session,picked,onProgress,ownerSignal,1\)/);
+ assert.match(source,/await Promise.all\(Array.from\(\{length:Math.min\(4,total\)\},consume\)\)/);
+ assert.match(source,/const id=stable\?picked.id:/);
+});

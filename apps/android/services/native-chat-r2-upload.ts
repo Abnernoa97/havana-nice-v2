@@ -12,7 +12,8 @@ import {HAVANA_V2_DEV_API_BASE_URL as API,type ChatSession} from '@havana/shared
 
 type NativeFile=PendingNativeChatMedia|{id:string;kind:'audio';source:'camera';name:string;mimeType:string;sizeBytes:number;uri:string};
 type Start={id:string;ready:boolean;multipart:boolean;partSize:number;
- partCount:number;completedParts:number[];sent?:boolean};
+ partCount:number;completedParts:number[];sent?:boolean;restartRequired?:boolean};
+class MultipartRestartRequired extends Error{}
 const ids=new Map<string,string>();
 const wait=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 const ensure=(signal?:AbortSignal)=>{if(signal?.aborted)throw Error('Envío cancelado.');};
@@ -102,7 +103,7 @@ export async function uploadNativeChatFile(session:ChatSession,picked:NativeFile
 }
 
 export async function prepareNativeChatFile(session:ChatSession,picked:NativeFile,
- onProgress:(sent:number,total:number)=>void,ownerSignal?:AbortSignal):Promise<NativePreparedMedia>{
+ onProgress:(sent:number,total:number)=>void,ownerSignal?:AbortSignal,recoveryAttempt=0):Promise<NativePreparedMedia>{
  ensure(ownerSignal);
  if(picked.kind==='audio')throw Error('El audio utiliza el envío de voz.');
  const file=new File(picked.uri);
@@ -116,6 +117,7 @@ export async function prepareNativeChatFile(session:ChatSession,picked:NativeFil
  const started=await control<Start>('Preparar archivo',API+'/api/chat/media/start','POST',{
   id,kind:picked.kind,mimeType:picked.mimeType,sizeBytes:file.size,name:picked.name});
  if(started.id!==id)throw Error('La sesión no coincide con el original.');
+ if(started.restartRequired)throw Error('No se pudo renovar la sesión R2. Reintenta el mismo archivo.');
  if(!started.ready){
   if(!started.multipart){
    let failure:unknown=null;
@@ -160,9 +162,10 @@ export async function prepareNativeChatFile(session:ChatSession,picked:NativeFil
       try{
        const state=await control<Start>('Recuperar avance del video',base);
        if(state.id!==id)throw Error('Identificador de video incorrecto.');
+       if(state.restartRequired||state.ready)throw new MultipartRestartRequired('Renovar sesión R2');
        for(const part of state.completedParts||[])if(Number.isInteger(part)&&part>=1&&part<=total)completed.add(part);
        report();
-      }catch{ensure(ownerSignal);}
+      }catch(e){ensure(ownerSignal);if(e instanceof MultipartRestartRequired)throw e;}
       if(completed.has(number))return;
       if(attempt===3)throw Error('Video: parte '+number+'/'+total+' pendiente. '+(error instanceof Error?error.message:'Conexión interrumpida.')+' Reintenta para continuar.');
       await wait([500,1500,3500][attempt]??3500);
@@ -180,10 +183,26 @@ export async function prepareNativeChatFile(session:ChatSession,picked:NativeFil
     }
    };
    await Promise.all(Array.from({length:Math.min(4,total)},consume));
-   if(stopped)throw firstError;
+   if(stopped){
+    if(firstError instanceof MultipartRestartRequired&&recoveryAttempt===0){
+     ensure(ownerSignal);
+     return prepareNativeChatFile(session,picked,onProgress,ownerSignal,1);
+    }
+    throw firstError;
+   }
    ensure(ownerSignal);
    if(completed.size!==total)throw Error('Faltan fragmentos del video. Reintenta para continuar.');
-   await control('Finalizar video',base+'/complete','POST',{});
+   try{await control('Finalizar video',base+'/complete','POST',{});}
+   catch(error){
+    ensure(ownerSignal);
+    let state:Start|undefined;
+    try{state=await control<Start>('Verificar finalización',base);}catch{ensure(ownerSignal);}
+    if(state?.id!==id||!state.ready){
+     if(state?.id===id&&state.restartRequired&&recoveryAttempt===0)
+      return prepareNativeChatFile(session,picked,onProgress,ownerSignal,1);
+     throw error;
+    }
+   }
   }
  }
  onProgress(file.size,file.size);

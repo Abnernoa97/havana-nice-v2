@@ -48,6 +48,39 @@ async function prune(env){
  }
  await env.DB.prepare('DELETE FROM chat_media_grants WHERE expires_at<=?').bind(Date.now()).run();
 }
+const missingMultipart=error=>/\(10024\)$/.test(String(error?.message||'').trim());
+async function markMissingMultipart(env,row){
+ // Completion may have succeeded even if its response was lost. Never reset
+ // or delete a completed object, even if a stale client reports a lost upload.
+ const stored=await env.MEDIA_BUCKET.head(row.object_key);
+ if(stored?.size===row.size_bytes){
+  await env.DB.batch([
+   env.DB.prepare("UPDATE chat_media_objects SET status='ready',updated_at=? WHERE id=? AND status='pending' AND multipart_upload_id=? AND message_seq IS NULL")
+    .bind(Date.now(),row.id,row.multipart_upload_id),
+   env.DB.prepare("DELETE FROM chat_media_parts WHERE media_id=? AND EXISTS(SELECT 1 FROM chat_media_objects WHERE id=? AND status='ready' AND multipart_upload_id=?)")
+    .bind(row.id,row.id,row.multipart_upload_id)
+  ]);
+  const current=await asset(env,row.id);
+  if(current?.status==='ready'){await releaseFamilyStorage(env,row.id);return 'ready';}
+  return 'changed';
+ }
+ if(stored)return 'changed'; // Unexpected bytes: do not overwrite or delete.
+ await env.DB.batch([
+  env.DB.prepare("UPDATE chat_media_objects SET multipart_upload_id=NULL,updated_at=? WHERE id=? AND status='pending' AND multipart_upload_id=? AND message_seq IS NULL")
+   .bind(Date.now(),row.id,row.multipart_upload_id),
+  env.DB.prepare("DELETE FROM chat_media_parts WHERE media_id=? AND EXISTS(SELECT 1 FROM chat_media_objects WHERE id=? AND status='pending' AND multipart_upload_id IS NULL AND message_seq IS NULL)")
+   .bind(row.id,row.id)
+ ]);
+ return 'restart';
+}
+async function reopenMissingMultipart(env,row){
+ const upload=await env.MEDIA_BUCKET.createMultipartUpload(row.object_key,{httpMetadata:{contentType:row.mime_type}});
+ try{
+  const updated=await env.DB.prepare("UPDATE chat_media_objects SET multipart_upload_id=?,updated_at=? WHERE id=? AND status='pending' AND multipart_upload_id IS NULL AND message_seq IS NULL")
+   .bind(upload.uploadId,Date.now(),row.id).run();
+  if(Number(updated.meta?.changes)!==1)await upload.abort().catch(()=>{});
+ }catch(error){await upload.abort().catch(()=>{});throw error;}
+}
 function expectedPart(row,index){
  const parts=Math.ceil(row.size_bytes/CHAT_PART_BYTES);
  if(index<1||index>parts)return -1;
@@ -74,6 +107,9 @@ export async function startChatMedia(request,env,session,origin){
     .bind(id,Date.now()).first();
    if(!held&&!await reserveFamilyStorage(env,size,id))
     return reply({error:'Almacenamiento casi lleno: libera espacio antes de reanudar'},409,origin);
+   if(size>CHAT_DIRECT_MAX&&!existing.multipart_upload_id){
+    try{await reopenMissingMultipart(env,existing);}catch{return reply({error:'No se pudo renovar la transferencia privada. Reintenta el mismo archivo.'},503,origin);}
+   }
   }
   return chatMediaStatus(env,session,id,origin);
  }
@@ -105,6 +141,9 @@ export async function startChatMedia(request,env,session,origin){
 export async function chatMediaStatus(env,session,id,origin){
  const row=await asset(env,id);
  if(!row||row.sender_id!==session.actorId)return reply({error:'Archivo no encontrado'},404,origin);
+ if(row.status==='pending'&&row.size_bytes>CHAT_DIRECT_MAX&&!row.multipart_upload_id)
+  return reply({id,kind:mediaKind(row),ready:false,sent:false,multipart:true,partSize:CHAT_PART_BYTES,
+   partCount:Math.ceil(row.size_bytes/CHAT_PART_BYTES),completedParts:[],restartRequired:true},200,origin);
  const parts=row.multipart_upload_id
   ?(await env.DB.prepare('SELECT part_number FROM chat_media_parts WHERE media_id=? ORDER BY part_number')
     .bind(id).all()).results||[]:[];
@@ -144,11 +183,22 @@ export async function uploadChatPart(request,env,session,id,number,origin){
  try{
   const uploaded=await env.MEDIA_BUCKET.resumeMultipartUpload(row.object_key,row.multipart_upload_id)
    .uploadPart(number,request.body);
-  await env.DB.prepare('INSERT INTO chat_media_parts(media_id,part_number,etag,size_bytes) VALUES(?,?,?,?) '+
+  const part=await env.DB.prepare('INSERT INTO chat_media_parts(media_id,part_number,etag,size_bytes) '+
+   "SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM chat_media_objects WHERE id=? AND status='pending' AND multipart_upload_id=?) "+
    'ON CONFLICT(media_id,part_number) DO UPDATE SET etag=excluded.etag,size_bytes=excluded.size_bytes')
-   .bind(id,number,uploaded.etag,bytes).run();
+   .bind(id,number,uploaded.etag,bytes,id,row.multipart_upload_id).run();
+  if(Number(part.meta?.changes)!==1)return reply({error:'La sesión de video cambió. Reintenta el mismo archivo.'},409,origin);
+  await env.DB.prepare("UPDATE chat_media_objects SET updated_at=? WHERE id=? AND status='pending' AND multipart_upload_id=?")
+   .bind(Date.now(),id,row.multipart_upload_id).run();
   return reply({ok:true,partNumber:number},200,origin);
- }catch{return reply({error:'Fragmento no disponible; reintenta solamente esa parte'},503,origin);}
+ }catch(error){
+  if(missingMultipart(error)){
+   try{await markMissingMultipart(env,row);
+    return reply({error:'La sesión R2 caducó. Reintenta el mismo archivo.'},409,origin);
+   }catch{/* Do not discard state on an uncertain HEAD or DB failure. */}
+  }
+  return reply({error:'Fragmento no disponible; reintenta solamente esa parte'},503,origin);
+ }
 }
 export async function completeChatMedia(env,session,id,origin){
  const row=await asset(env,id);
@@ -174,7 +224,7 @@ export async function completeChatMedia(env,session,id,origin){
   ]);
   await releaseFamilyStorage(env,id);
   return reply({id,ready:true},201,origin);
- }catch{
+ }catch(error){
   const stored=await env.MEDIA_BUCKET.head(row.object_key).catch(()=>null);
   if(stored?.size===row.size_bytes){
    await env.DB.prepare("UPDATE chat_media_objects SET status='ready',updated_at=? WHERE id=?")
@@ -182,6 +232,12 @@ export async function completeChatMedia(env,session,id,origin){
    await env.DB.prepare('DELETE FROM chat_media_parts WHERE media_id=?').bind(id).run();
    await releaseFamilyStorage(env,id);
    return reply({id,ready:true},200,origin);
+  }
+  if(missingMultipart(error)){
+   try{const state=await markMissingMultipart(env,row);
+    if(state==='ready')return reply({id,ready:true},200,origin);
+    return reply({error:'La sesión R2 caducó. Reintenta el mismo archivo.'},409,origin);
+   }catch{/* An uncertain check cannot erase the recorded parts. */}
   }
   return reply({error:'No se pudo completar; reintenta la confirmación'},503,origin);
  }
