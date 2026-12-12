@@ -51,7 +51,7 @@ test('Admin home exposes all eight active modules through one persistent authent
  }
  assert.match(ui,/useState<Tab>\('home'\)/);
  assert.match(ui,/<div hidden=\{tab==='home'\} className="hn-admin-auth-workspace">/);
- assert.match(ui,/<AdminChatAccess section=\{tab==='home'\?'access':tab\}\/>/);
+ assert.match(ui,/<AdminChatAccess section=\{tab==='home'\?'access':tab\} onOpenAccess=\{\(\)=>navigate\('access'\)\} onOpenMemory=\{\(\)=>navigate\('memory'\)\}\/>/);
  assert.equal((ui.match(/<AdminChatAccess\b/g)||[]).length,1);
  assert.doesNotMatch(ui,/setTab\('requests'\)|setTab\('devices'\)/);
 });
@@ -342,7 +342,7 @@ test('Administrator Chat uses the existing authenticated session, not a musician
  const api=read('../src/services/admin-api.ts');
  const worker=read('../../../cloudflare/src/index.ts');
  assert.match(access,/section==='chat'[\s\S]*<AdminChatGeneral/);
- assert.match(frame,/<AdminChatAccess section=\{tab==='home'\?'access':tab\}\/>/);
+ assert.match(frame,/<AdminChatAccess section=\{tab==='home'\?'access':tab\} onOpenAccess=\{\(\)=>navigate\('access'\)\} onOpenMemory=\{\(\)=>navigate\('memory'\)\}\/>/);
  assert.match(access,/<AdminChatGeneral token=\{session\.token\}/);
  assert.match(viewer,/adminChatMessages\(token/);
  assert.match(viewer,/adminDeleteChatMessage\(token,message.seq\)/);
@@ -413,4 +413,15 @@ test('admin activity is an open icon timeline and notices use an exclusive focus
  assert.match(notices,/showModal\(\)/);
  assert.match(notices,/hn-notice hn-admin-sent-item/);
  assert.match(css,/\.hn-admin-notice-dialog::backdrop/);
+});
+
+test('admin navigation keeps Home first and isolates settings without a second session owner',()=>{
+ assert.match(ui,/const quickTabs:NavItem\[\]=\[home,\.\.\.tabs\.filter\(item=>\['chat','repertoire','calendar','notices'\]/);
+ assert.match(ui,/\{quickTabs\.map\(navButton\)\}/);
+ assert.match(ui,/className="hn-admin-settings-shortcut"/);
+ assert.doesNotMatch(ui,/hn-admin-home-shortcut/);
+ assert.match(accessController,/if\(section==='settings'\)return/);
+ assert.match(accessController,/onClick=\{onOpenAccess\}/);
+ assert.match(accessController,/onClick=\{onOpenMemory\}/);
+ assert.equal((ui.match(/<AdminChatAccess\b/g)||[]).length,1);
 });

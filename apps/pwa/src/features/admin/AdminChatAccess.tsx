@@ -17,10 +17,10 @@ import {restoreAdminDevice,pairAdminDevice,unlinkAdminDevice,isAdminDevicePaired
 import {adminAvailability,adminLogin,adminLogout,adminVerify,
  type AdminSession,type AdminChatStreamEvent,isAdminUnauthorized} from '../../services/admin-api';
 
-type Section='access'|'chat'|'repertoire'|'calendar'|'family'|'memory'|'audio'|'notices';
+type Section='access'|'chat'|'repertoire'|'calendar'|'family'|'memory'|'audio'|'notices'|'settings';
 type Readiness='loading'|'disabled'|'enabled'|'error';
 
-export default function AdminChatAccess({section}:{section:Section}){
+export default function AdminChatAccess({section,onOpenAccess,onOpenMemory}:{section:Section;onOpenAccess:()=>void;onOpenMemory:()=>void}){
  const [readiness,setReadiness]=useState<Readiness>('loading');
  const [session,setSession]=useState<AdminSession|null>(null);
  const [password,setPassword]=useState('');
@@ -126,7 +126,7 @@ export default function AdminChatAccess({section}:{section:Section}){
    try{await adminLogout(token);}catch{/* In-memory session is discarded even when offline. */}
  }
  // Keep the Administrator's verified session when changing navigation sections.
- if(section!=='access'&&section!=='chat'&&section!=='calendar'&&section!=='repertoire'&&section!=='family'&&section!=='memory'&&section!=='audio'&&section!=='notices')return null;
+ if(section!=='access'&&section!=='chat'&&section!=='calendar'&&section!=='repertoire'&&section!=='family'&&section!=='memory'&&section!=='audio'&&section!=='notices'&&section!=='settings')return null;
  if(readiness==='loading')return <section className="a-panel">Comprobando el acceso administrativo…</section>;
  if(readiness!=='enabled')return <section className="a-panel">
    <h2>Acceso de Administrador</h2>
@@ -164,7 +164,7 @@ export default function AdminChatAccess({section}:{section:Section}){
  if(section==='chat')return <Suspense fallback={<section className="a-panel" role="status">Abriendo Chat…</section>}>
   <AdminChatGeneral token={session.token} connected={realtime==='connected'} liveEvent={chatEvent} onExpired={onChatExpired}/>
  </Suspense>;
- return <div className="a-access-workspace">
+ if(section==='settings')return <div className="a-access-workspace hn-admin-settings-page">
    <section className="a-panel a-admin-private">
      <div className="a-admin-toolbar">
        <div><h2>Administrador autorizado</h2></div>
@@ -191,6 +191,15 @@ export default function AdminChatAccess({section}:{section:Section}){
       }}>{deviceBusy?'Verificando…':devicePhase==='paired'?'Desactivar entrada automática':'Activar entrada automática'}</button>
      </div>
    </section>
+   <section className="a-panel hn-admin-settings-links">
+    <h2>Administración</h2>
+    <button type="button" onClick={onOpenAccess}><span>Acceso a músicos</span><span aria-hidden="true">›</span></button>
+    <button type="button" onClick={onOpenMemory}><span>Resumen de memoria</span><span aria-hidden="true">›</span></button>
+   </section>
+   {notice&&<p className="a-member-notice" role="status">{notice}</p>}
+   {error&&<p className="a-admin-error" role="alert">{error}</p>}
+ </div>;
+ return <div className="a-access-workspace">
    {duplicateAlerts.some(a=>a.reviewed_at===null)&&<section className="a-panel a-admin-duplicate-alerts" role="region" aria-label="Intentos de acceso duplicado">
      <h2><span aria-hidden="true">⚠</span> Intentos de acceso duplicado</h2>
      {duplicateAlerts.filter(a=>a.reviewed_at===null).map(a=><div className="a-duplicate-alert" key={a.id}>
