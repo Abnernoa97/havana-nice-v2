@@ -9,7 +9,7 @@ const extensions:Record<string,string>={'audio/mpeg':'mp3','audio/mp4':'m4a','au
 let active=false,stamp=0;
 function destination(track:AudioTrack,owner:string):File|null{
  if(!/^member:[a-z0-9_-]{1,64}$/i.test(owner)||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(track.id)||
-    !Number.isSafeInteger(track.sizeBytes)||track.sizeBytes<128||track.sizeBytes>MAX_TRACK||!privateAudioUrl(track.audioUrl))return null;
+    !Number.isSafeInteger(track.sizeBytes)||track.sizeBytes<128||track.sizeBytes>MAX_TRACK||(track.audioUrl!==''&&!privateAudioUrl(track.audioUrl)))return null;
  const ext=extensions[track.mimeType||''];if(!ext)return null;
  return new File(Paths.document,PREFIX+owner.replace(':','_')+'--'+track.id+'-'+track.sizeBytes+'.'+ext);
 }
@@ -33,7 +33,7 @@ function hasRoom(bytes:number){
  return files.length<MAX_FILES&&files.reduce((sum,f)=>sum+(f.size||0),0)+bytes<=MAX_BYTES;
 }
 export async function retainListenedAudio(track:AudioTrack,owner:string,signal:AbortSignal):Promise<boolean>{
- if(active||signal.aborted)return false;
+ if(active||signal.aborted||!privateAudioUrl(track.audioUrl))return false;
  if(retainedAudio(track,owner))return true;
  let dest:File|null;
  try{dest=destination(track,owner);if(!dest||!hasRoom(track.sizeBytes))return false;}catch{return false;}

@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {runInNewContext} from 'node:vm';
+import ts from 'typescript';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runNativeTransferStep,transferNativeVisualBatch} from '../apps/android/features/chat/native-media-transfer.ts';
@@ -39,7 +41,7 @@ test('Voice draft belongs to the session controller; the text composer does not 
  assert.match(voice,/voiceRef\.current=item;setVoiceDraft\(item\)/);
  assert.doesNotMatch(voice,/setMediaUploading/);
  assert.match(voice,/mediaUploadBusy\.current=true;setVoiceSending\(true\)/);
- assert.match(voice,/finally\{[\s\S]*?voiceRequest.current===ctl\)\{mediaUploadBusy.current=false/);
+ assert.match(voice,/finally\{[\s\S]*?voiceRequest.current===ctl\)\{if\(ownsMediaLock\)mediaUploadBusy.current=false/);
  assert.match(hook,/voiceRequest\.current\?\.abort\(\)/);
  assert.match(view,/sendVoice\(voiceDraft\.uri,voiceDraft\.id\)/);
  assert.match(view,/selectedMedia.length&&!editing&&!mediaUploading\?void sendSelectedMedia\(\):send\(\)/);
@@ -118,4 +120,31 @@ test('Adjacent videos overlap preparation but never publish out of order',async(
  assert.deepEqual(events,['prepare:a','prepare:b']);
  releaseFirst();await task;
  assert.deepEqual(events,['prepare:a','prepare:b','publish:a','confirm:a','publish:b','confirm:b']);
+});
+
+test('ABC: finalized voice persists before R2, is actor-isolated, recoverable and removed only after confirmation/discard',async()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const code=ts.transpileModule(read('apps/android/storage/chatPendingMedia.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const root='file:///document',source='file:///cache/mic.m4a',files=new Map([[source,256]]),rows=new Map(),calls=[];
+ class File{
+  constructor(path,name){this.uri=name===undefined?path:path.uri+'/'+name;}
+  get exists(){return files.has(this.uri);}get size(){return files.get(this.uri)||0;}
+  async copy(to){calls.push('copy');files.set(to.uri,this.size);}
+  delete(){calls.push('delete');files.delete(this.uri);}
+ }
+ const Storage={getItem:async key=>rows.get(key)||null,setItem:async(key,v)=>{calls.push('commit');rows.set(key,v);},removeItem:async key=>{calls.push('remove');rows.delete(key);}};
+ const exports={};runInNewContext(code,{exports,require:n=>n==='expo-file-system'?{File,Paths:{document:{uri:root},availableDiskSpace:1024**3}}:n==='expo-sqlite/kv-store'?{__esModule:true,default:Storage}:{CHAT_MEDIA_MAX_PER_SEND:5,validateChatMediaSelection:()=>null},Date,Number,Promise,Map,Set,JSON,Error});
+ const draft=await exports.preserveNativePendingVoice('member:fer',id,source,()=>true);
+ assert.deepEqual(calls,['copy','commit']);assert.ok(files.has(source));assert.ok(files.has(draft.uri));
+ assert.equal((await exports.loadNativePendingVoice('member:fer')).id,id);
+ assert.equal(await exports.loadNativePendingVoice('member:noa'),null);
+ assert.equal((await exports.preserveNativePendingVoice('member:fer',id,draft.uri,()=>true)).uri,draft.uri);
+ assert.deepEqual(calls,['copy','commit']);
+ await exports.clearNativePendingVoice('member:noa',id);assert.ok(files.has(draft.uri));
+ await exports.clearNativePendingVoice('member:fer',id);assert.deepEqual(calls,['copy','commit','remove','delete']);
+ assert.ok(files.has(source));assert.equal(await exports.loadNativePendingVoice('member:fer'),null);
+ const hook=read('apps/android/features/chat/useNativeChatMediaUpload.ts');
+ assert.match(hook,/loadNativePendingVoice\(session.actorId\)/);
+ assert.ok(hook.indexOf('await preserveNativePendingVoice')<hook.indexOf('await uploadNativeChatFile(session'));
+ assert.match(hook,/void clearNativePendingVoice\(session.actorId,id\)/);
 });

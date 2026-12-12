@@ -374,7 +374,7 @@ test('ABC: native pending media survives 30 days, protects referenced originals/
  const row={actorId:'member:fer',updatedAt:Date.now()-age,items:[{id:'id',uri,posterUri:poster,kind:'photo',sizeBytes:100}]};
  let raw=JSON.stringify(row),writes=0;
  const storage={getItem:async()=>raw,setItem:async(_key,v)=>{raw=v;writes++;},removeItem:async()=>{raw=null;writes++;}};
- const exports={};runInNewContext(code,{exports,Date,Number,Set,Map,JSON,Error,require:n=>n==='expo-file-system'?{File,Paths:{document}}:n==='expo-sqlite/kv-store'?{default:storage}:{CHAT_MEDIA_MAX_PER_SEND:5,validateChatMediaSelection:()=>null}});
+ const exports={};runInNewContext(code,{exports,Date,Number,Set,Map,JSON,Error,require:n=>n==='expo-file-system'?{File,Paths:{document}}:n==='expo-sqlite/kv-store'?{__esModule:true,default:storage}:{CHAT_MEDIA_MAX_PER_SEND:5,validateChatMediaSelection:()=>null}});
  const api=exports;
  assert.equal((await api.loadNativePendingMedia('member:other')).length,0);
  assert.ok(files.has(uri)&&files.has(orphan));assert.equal(writes,0);

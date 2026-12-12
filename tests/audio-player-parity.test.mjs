@@ -362,6 +362,9 @@ test('Native audio uses verified local bytes only for the matching member and tr
  assert.equal(await exports.retainListenedAudio(track,'member:one',signal),true);
  assert.ok(exports.retainedAudio(track,'member:one').endsWith('.mp3'));
  assert.equal(exports.retainedAudio(track,'member:two'),null);
+ assert.equal(exports.retainedAudio({...track,audioUrl:''},'member:one'),exports.retainedAudio(track,'member:one'));
+ assert.equal(exports.retainedAudio({...track,audioUrl:''},'member:two'),null);
+ assert.equal(await exports.retainListenedAudio({...track,audioUrl:''},'member:one',signal),false);
  assert.equal(await exports.retainListenedAudio({...track,audioUrl:'https://worker.example/new'},'member:one',signal),true);
  assert.equal(calls,1);
  partial=true;
@@ -398,3 +401,11 @@ test('iPhone uses complete encrypted tracks only when already prepared; playback
  assert.match(ui,/setSelected\(position\);\s*void audio\.play\(\)/);
  assert.match(ui,/if\(!track\.audioUrl\)/);
  });
+
+test('ABC: Android restores metadata through its existing private catalog and uses only verified offline tracks',()=>{
+ const native=read('apps/android/features/audio/NativeAudio.tsx');
+ assert.match(native,/nativeCatalogCache.loader<AudioTrack\[\]>\(token,'audio'\)/);
+ assert.match(native,/result.offline\?result.data.filter\(track=>!!retainedAudio\(track,owner\)\):result.data/);
+ assert.match(native,/const source=retainedAudio\(track,owner\)\|\|remote/);
+ assert.match(native,/e instanceof AudioApiError&&\(e.status===401\|\|e.status===403\)/);
+});

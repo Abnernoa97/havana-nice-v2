@@ -1,8 +1,9 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {AppState,Modal,Pressable,StatusBar,StyleSheet,Text,View} from 'react-native';
 import {setAudioModeAsync,useAudioPlaylist,useAudioPlaylistStatus} from 'expo-audio';
-import {getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,type AudioTrack} from '@havana/shared';
+import {getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,AudioApiError,type AudioTrack} from '@havana/shared';
 import NativeAudioEditorialView from './NativeAudioEditorialView';
+import {nativeCatalogCache} from '../../storage/memberCatalogCache';
 import {publishNativeAudio,registerNativeAudioHandlers,clearNativeAudio} from './nativeAudioStore';
 import {pruneOldRetainedAudio,retainedAudio,retainListenedAudio} from '../../storage/memberAudioCache';
 
@@ -40,15 +41,23 @@ export default function NativeAudio({token,owner,visible,onClose}:{
   void logMemberActivity(token,'audio.play',current.id,'android');
  },[status.playing,current?.id,token]);
 
+ const catalogGeneration=useRef(0);
  const refresh=useCallback(async(force=false)=>{
+  const generation=++catalogGeneration.current;
+  const current=()=>catalogGeneration.current===generation;
   setLoading(true);
   try{
-   const result=await getAudioTracks(token,false,force);
-   setTracks(result);setError('');
+   const result=await nativeCatalogCache.loader<AudioTrack[]>(token,'audio')(
+    ()=>getAudioTracks(token,false,force),()=>{},current);
+   if(!current())return;
+   const tracks=result.offline?result.data.filter(track=>!!retainedAudio(track,owner)):result.data;
+   setTracks(tracks);setError(result.offline?'Sin conexión · '+(tracks.length?'audio guardado':'no hay audio guardado'):'');
   }catch(e){
+   if(!current())return;
+   if(e instanceof AudioApiError&&(e.status===401||e.status===403)){player.pause();setTracks([]);}
    setError(e instanceof Error?e.message:'El audio todavía no está disponible.');
-  }finally{setLoading(false);}
- },[token]);
+  }finally{if(current())setLoading(false);}
+ },[token,owner,player]);
  useEffect(()=>{
   void setAudioModeAsync({
    playsInSilentMode:true,shouldPlayInBackground:true,interruptionMode:'doNotMix'
@@ -57,13 +66,13 @@ export default function NativeAudio({token,owner,visible,onClose}:{
  // Load the catalog immediately in HOME; opening the lounge then uses a warm
  // native playlist rather than fetching R2 only after the first tap.
  useEffect(()=>{void refresh();},[refresh]);
- useEffect(()=>()=>{clearAudioTracksCache(token);clearNativeAudio();},[token]);
+ useEffect(()=>()=>{catalogGeneration.current++;clearAudioTracksCache(token);clearNativeAudio();},[token]);
  useEffect(()=>{
   const wasPlaying=player.playing;
   player.clear();
   for(const track of tracks){
    const remote=privateAudioUrl(track.audioUrl);
-   const source=remote?(retainedAudio(track,owner)||remote):null;
+   const source=retainedAudio(track,owner)||remote;
    if(source)player.add({uri:source});
   }
   if(wasPlaying&&tracks.length)player.play();

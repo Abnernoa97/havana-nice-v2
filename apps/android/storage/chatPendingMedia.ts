@@ -146,3 +146,62 @@ export async function clearNativePendingMedia():Promise<void>{
  }
  await Storage.removeItem(KEY);
 }
+
+
+// Finalized voice is separate from the visual draft. No time-based eviction,
+// signed URL or token. Keep the UUID across process recreation and retries.
+type PendingVoice={id:string;uri:string;sizeBytes:number};
+const VOICE_KEY='hn-v2-chat-voice-pending-v1:';
+const validOwner=(actorId:string)=>/^member:[a-z0-9_-]{1,64}$/i.test(actorId);
+const validId=(id:string)=>/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id);
+const voicePath=(actorId:string,id:string)=>new File(Paths.document,'hn-v2-chat-voice-pending-v1-'+actorId.replace(':','_')+'-'+id+'.m4a');
+let voiceWrites:Promise<unknown>=Promise.resolve();
+function withVoiceStorage<T>(work:()=>Promise<T>):Promise<T>{
+ const next=voiceWrites.catch(()=>{}).then(work);voiceWrites=next;return next;
+}
+async function readPendingVoice(actorId:string):Promise<PendingVoice|null>{
+ if(!validOwner(actorId))return null;
+ const raw=await Storage.getItem(VOICE_KEY+actorId);if(!raw)return null;
+ const row=JSON.parse(raw) as PendingVoice;
+ if(!row||typeof row.id!=='string'||!validId(row.id)||!Number.isSafeInteger(row.sizeBytes)||row.sizeBytes<=0||row.sizeBytes>3_000_000||
+    row.uri!==voicePath(actorId,row.id).uri)throw Error('No se pudo verificar la nota de voz guardada.');
+ return row;
+}
+export function loadNativePendingVoice(actorId:string):Promise<PendingVoice|null>{
+ return withVoiceStorage(async()=>{
+  const row=await readPendingVoice(actorId);if(!row)return null;
+  const file=new File(row.uri);
+  if(!file.exists||file.size!==row.sizeBytes)throw Error('La nota de voz pendiente no está completa.');
+  return row;
+ });
+}
+export function preserveNativePendingVoice(actorId:string,id:string,uri:string,current:()=>boolean):Promise<PendingVoice>{
+ return withVoiceStorage(async()=>{
+  if(!validOwner(actorId)||!validId(id)||!current())throw Error('Selección de voz cancelada.');
+  const prior=await readPendingVoice(actorId);
+  if(prior&&prior.id!==id)throw Error('Primero recupera la nota de voz anterior.');
+  const dest=voicePath(actorId,id);
+  if(prior&&dest.exists&&dest.size===prior.sizeBytes)return prior;
+  const source=new File(uri),sizeBytes=source.size;
+  if(!source.exists||!Number.isSafeInteger(sizeBytes)||sizeBytes<=0||sizeBytes>3_000_000)
+   throw Error('La nota de voz no está completa.');
+  if(dest.exists){
+   if(dest.size!==sizeBytes)throw Error('La copia de voz guardada no coincide.');
+  }else{
+   if(Paths.availableDiskSpace<sizeBytes+VIDEO_FREE_SPACE_RESERVE)throw Error('No hay espacio para guardar la nota de voz.');
+   try{await source.copy(dest);}catch(error){try{if(dest.exists)dest.delete();}catch{}throw error;}
+  }
+  if(!dest.exists||dest.size!==sizeBytes)throw Error('La copia de voz quedó incompleta.');
+  if(!current())throw Error('El acceso cambió.');
+  const value={id,uri:dest.uri,sizeBytes};
+  await Storage.setItem(VOICE_KEY+actorId,JSON.stringify(value));
+  return value;
+ });
+}
+export function clearNativePendingVoice(actorId:string,id:string):Promise<void>{
+ return withVoiceStorage(async()=>{
+  const row=await readPendingVoice(actorId);if(!row||row.id!==id)return;
+  await Storage.removeItem(VOICE_KEY+actorId);
+  try{const file=voicePath(actorId,id);if(file.exists)file.delete();}catch{}
+ });
+}

@@ -120,7 +120,7 @@ export function useNativeChatController(){
       reconcileChatMessages(before,[message]));
   }
   // Upload owns only multimedia progress; Chat session and transport stay here.
-  const {mediaReady,mediaUploading,mediaProgress,mediaEncoding,sendVoice,sendSelectedMedia,cancelMediaUpload,cancelVoice,voiceDraft,voiceSending,voiceError,discardVoice}=
+  const {mediaReady,mediaUploading,mediaProgress,mediaEncoding,sendVoice,sendSelectedMedia,cancelMediaUpload,cancelVoice,voiceDraft,voiceSending,voiceRestoring,voiceError,discardVoice}=
     useNativeChatMediaUpload({
       session,activeSession,selectedMedia,mediaUploadBusy,setMediaError,
       confirmUploadedMedia,commitPreparedVideo,confirmMediaMessage,syncLatest,
@@ -692,5 +692,5 @@ export function useNativeChatController(){
       maxWidth:220,menuHeight:64,
     });
 
-  return {iosBackPan,keyboardOpen,session,activeScreen,restoringAccess,name,setName,join,joining,error,messages,onlineActorIds,connection,reactions,receipts,hasMore,loadingOlder,scroll,onTimelineContentChange,onTimelineScrollBeginDrag,onTimelineScroll,onTimelineScrollEndDrag,onTimelineLoadOlder,onTimelineReply,onTimelineLongPress,onTimelineRetry,onReadVisible,menuMessage,menuLeft,menuTop,menuWidth,setMenuMessage,setReactionBurst,reactionBurstId,react,retryAttempts,connect,editing,savingEdit,finishEditing,replyTo,setReplyTo,typing,selectedMedia,mediaUploading,mediaProgress,mediaEncoding,mediaReady,removeSelectedMedia,mediaError,sendVoice,voiceDraft,voiceSending,voiceError,discardVoice,cancelMediaUpload,cancelVoice,draft,draftFieldHeight,setDraftFieldHeight,typeText,mediaPicking,mediaPreparation,chooseNativeMedia,cancelNativePicking,sendSelectedMedia,send,composerPanel,setComposerPanel,navigateTo,reactionBurst};
+  return {iosBackPan,keyboardOpen,session,activeScreen,restoringAccess,name,setName,join,joining,error,messages,onlineActorIds,connection,reactions,receipts,hasMore,loadingOlder,scroll,onTimelineContentChange,onTimelineScrollBeginDrag,onTimelineScroll,onTimelineScrollEndDrag,onTimelineLoadOlder,onTimelineReply,onTimelineLongPress,onTimelineRetry,onReadVisible,menuMessage,menuLeft,menuTop,menuWidth,setMenuMessage,setReactionBurst,reactionBurstId,react,retryAttempts,connect,editing,savingEdit,finishEditing,replyTo,setReplyTo,typing,selectedMedia,mediaUploading,mediaProgress,mediaEncoding,mediaReady,removeSelectedMedia,mediaError,sendVoice,voiceDraft,voiceSending,voiceRestoring,voiceError,discardVoice,cancelMediaUpload,cancelVoice,draft,draftFieldHeight,setDraftFieldHeight,typeText,mediaPicking,mediaPreparation,chooseNativeMedia,cancelNativePicking,sendSelectedMedia,send,composerPanel,setComposerPanel,navigateTo,reactionBurst};
 }
