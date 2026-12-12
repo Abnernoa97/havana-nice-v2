@@ -1,7 +1,10 @@
 {
   "approved": true,
   "releaseMode": "explicit-batch",
-  "version": "0.0.45",
-  "versionCode": 45,
-  "notes": "Lote solicitado: conserva 0.0.44 y admite formatos de foto de perfil que Android decodifique; normalización automática JPEG 512 px, sin alterar originales ni contrato privado. Sin dependencias nuevas. Respaldo firmado 0.0.44. QA físico pendiente."
+  "version": "0.0.46",
+  "versionCode": 46,
+  "notes": "Lote consolidado Local First, actualizador interno APK verificada, notificaciones limpias y actividad separada. Worker activo con diez vinculaciones heredadas. QA físico pendiente. Conservar respaldo firmado 0.0.45.",
+  "foundationRunId": 48923421476,
+  "foundationCommit": "7efed73b64f4bcb140202e5df099c467e6de5ff7",
+  "workerVersion": "7ca4d9a4-eaa2-4ad4-a1f6-20c8d15fbd64"
 }

@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: havana-nice-v2-build-and-publish
@@ -55,6 +56,33 @@ jobs:
           }
           console.log('APPROVED explicit batch',m.version,'code',m.versionCode);
           NODE
+
+      - name: Verify approved audit and live Worker before building or publishing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          M=releases/android-batch.json
+          RUN="$(jq -r '.foundationRunId' "$M")"
+          SHA="$(jq -r '.foundationCommit' "$M")"
+          [[ "$RUN" =~ ^[0-9]+$ && "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg sha "$SHA" '.conclusion=="success" and .head_sha==$sha and .head_branch=="main" and .name=="HAVANA NICE V2 foundation check"'
+          BASE="https://havana-nice-v2-dev.soloaplicaciones97.workers.dev"
+          curl --fail --silent --show-error --retry 3 --max-time 15 "$BASE/health" | jq -e '.ok==true and .database=="ok" and .app=="havana-nice-v2"'
+          curl --fail --silent --show-error --retry 3 --max-time 15 "$BASE/realtime/health" >/dev/null
+          for ENDPOINT in /api/notices /api/profile/team /api/audio/tracks /api/book/pages /api/chat/messages /api/calendar/events /api/repertoire/songs; do
+            STATUS="$(curl -sS --retry 2 --max-time 15 -o "$RUNNER_TEMP/hn-denied.json" -w '%{http_code}' "$BASE$ENDPOINT")"
+            echo "$ENDPOINT => $STATUS"
+            test "$STATUS" = "401"
+            jq -e '.error' "$RUNNER_TEMP/hn-denied.json" >/dev/null
+          done
+          for SECTION in admin activity; do
+            STATUS="$(curl -sS --retry 2 --max-time 15 -X POST -H 'Content-Type: application/json' -d '{}' -o "$RUNNER_TEMP/hn-denied.json" -w '%{http_code}' "$BASE/api/notices/read/$SECTION")"
+            echo "/api/notices/read/$SECTION => $STATUS"
+            test "$STATUS" = "401"
+          done
+          echo "Live Worker and both new private read routes verified; no authenticated mutations performed."
 
       - name: Install exact dependencies
         working-directory: .

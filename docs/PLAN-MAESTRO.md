@@ -8,9 +8,9 @@
 - **Git:** única rama main, cero PR abiertos. Fuente funcional auditada `fce4d8b`, #417 del 11/12: 90/90 etapas, cero fallos/omisiones. #416 falló por arranque de Chrome en QA BOOK; #417 pasó sin cambiar código.
 - **Android:** 0.0.45 firmada (#58), respaldo 0.0.44; #423 aprobada. Perfil: formatos decodificables a JPEG 512 px. QA físico pendiente.
 - **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `cf497ee` confirmada por API; despliegue 11/12 exitoso. Chat visual sin marcos, mosaicos completos. Nueva autorización inicial de Web Push en el acceso autorizado; gesto explícito requerido por iOS. QA Safari físico pendiente.
-- **Worker:** `havana-nice-v2-dev`, versión activa `ea9e96b2-b36c-4e45-988f-11f9d8d99ead` al 100 % desde 23/11; pruebas API en vivo aprobadas. Comparación parcial de funciones completada; activación pendiente.
+- **Worker:** `havana-nice-v2-dev`, `7ca4d9a4-eaa2-4ad4-a1f6-20c8d15fbd64` al 100 %; diez bindings idénticos, SQLite DO preservados; respaldo `ea9e96b2-b36c-4e45-988f-11f9d8d99ead`. QA vivo de nueva versión en lote APK.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
-- **Local First:** `cf497ee`, CI 48920868600: 90/90. Pages activa 11/12 20:44 CDMX. Android Audio 256 MiB; PWA Audio 128, BOOK 96 y video 96 MiB (16 MiB/video, 48 h). QA físico y arranque frío Familia pendientes. Worker: 10 bindings; artefacto 16593805355, SHA256 `46b3841bc101d4e164be84a851a04c73af14d19d0662bf498c49de8f6cf372d8` verificado. Comparación 21 funciones: 19 coinciden; difieren `listFamilyMedia` y `listBook`; D1 compatible para ambos. No activar sin herencia de 10 bindings y rollback. APK 0.0.45 vigente; siguiente 0.0.46 tras cierre backend. #446 90/90; #448 82/90 (3 guards antiguos, corregidos); verificación instalador en APK y QA físico pendientes.
+- **Local First:** #449 90/90, código `7efed73`. Bundle Worker SHA256 `a2bba11a6fadb374af58badba57d66226da43de5c6bcde20a0e55fe64c8ded17` verificado; activo con diez bindings. Android Audio 256 MiB; iPhone Audio 128, BOOK 96, video 96 MiB. Actualizador interno, limpieza push y actividad separada incluidos en lote 0.0.46. QA físico y arranque frío Familia pendientes. APK 0.0.45 vigente hasta firma y publicación verificadas.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 
