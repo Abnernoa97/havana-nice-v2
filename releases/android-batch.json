@@ -1,10 +1,10 @@
 {
   "approved": true,
   "releaseMode": "explicit-batch",
-  "version": "0.0.52",
-  "versionCode": 52,
-  "notes": "A–E release: native BOOK gesture arbitration, paginated admin activity, encrypted offline activity queue, idempotent batch sync and short RAM catalog cache. Foundation #502 90/90 + exact Worker handoff. Worker v118 active, all ten bindings preserved; live HTTP gate before APK; retain signed 0.0.51. Physical device QA pending. No database migrations or user file changes.",
-  "foundationRunId": 49020036209,
-  "foundationCommit": "b4d46185ede2d8c88ab92cfc30674d617370a802",
-  "workerVersion": "0f53dad4-8e0f-4b38-afc1-3033680d0550"
+  "version": "0.0.53",
+  "versionCode": 53,
+  "notes": "Final scoped delivery fixes: iPhone activity CORS, Admin sent-announcement pagination and confirmed Chat read observations; native and PWA observed audio playback duration, cumulative idempotent updates. Foundation #511 90/90 + handoff 4/4; Worker v120 active and migration 0046 additive verified. Preserve signed 0.0.52; physical device acceptance still pending. No changes to Chat engine or original media.",
+  "foundationRunId": 49029214387,
+  "foundationCommit": "4f545473fa6d78a33a41074f04c3eb8906bee616",
+  "workerVersion": "810fc803-36b6-4ae3-a0c1-49ebbae69720"
 }
