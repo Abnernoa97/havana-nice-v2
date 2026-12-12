@@ -219,6 +219,7 @@ export type {ChatReactionParticle} from './chat-reaction-burst';
 
 // One pure cross-platform reaction and typing event policy; shells own their sockets.
 export {chatReactionPayload,chatTypingPayload,chatReadReceiptPayload,CHAT_TYPING_THROTTLE_MS} from './chat-presence';
+export {sendVisibleChatRead,sendChatReaction,sendChatTyping,showChatTyping,CHAT_TYPING_VISIBLE_MS} from './chat-presence-delivery';
 
 // Shared ordered offline outbox and ACK policy for both Chat clients.
 export {createQueuedChatMessage,selectNextQueuedChatMessage,setOutgoingChatStatus,projectOutgoingChatStatus,CHAT_ACK_TIMEOUT_MS} from './chat-outbox';

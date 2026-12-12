@@ -3,7 +3,7 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {AppState,StatusBar,useWindowDimensions} from 'react-native';
 import {
-  chatReactionPayload,chatTypingPayload,chatReadReceiptPayload,isActionableChatMessage,
+  sendVisibleChatRead,sendChatReaction,sendChatTyping,showChatTyping,CHAT_TYPING_VISIBLE_MS,isActionableChatMessage,
   logMemberActivity,getChatSnapshot,getOlderChatMessages,getChatMenuState,
   getChatMessagePermissions,checkChatEditDecision,chatDeletePayload,submitChatEdit,setOutgoingChatStatus,projectOutgoingChatStatus,
   clearChatAckTimer,pauseChatOutbox,confirmChatOutgoingMessage,flushChatOutbox,newClientMessageId,createQueuedChatMessage,
@@ -174,11 +174,8 @@ export function useNativeChatController(){
   const onReadVisible=useCallback((seq:number)=>{
     const ws=socket.current;
     if(activeScreen!=='chat'||readScreen.current!=='chat'||!session||activeSession.current?.token!==session.token||
-      appLifecycle.current!=='active'||!ws||ws.readyState!==WebSocket.OPEN)return;
-    if(lastReadSent.current?.socket===ws&&lastReadSent.current.seq>=seq)return;
-    const payload=chatReadReceiptPayload(seq);
-    if(!payload)return;
-    try{ws.send(payload);lastReadSent.current={socket:ws,seq};}catch{/* Retry on next visible event or reconnect. */}
+      appLifecycle.current!=='active')return;
+    sendVisibleChatRead(ws,seq,WebSocket.OPEN,lastReadSent);
   },[activeScreen,session?.token]);
 
   async function loadOlder() {
@@ -383,11 +380,7 @@ export function useNativeChatController(){
           actorId:next.actorId,
           removedSeq:removedSeq.current,
           setOnlineActorIds,
-          setTyping:(label,active)=>{
-            setTyping(label);
-            if(typingTimer.current)clearTimeout(typingTimer.current);
-            if(active)typingTimer.current=setTimeout(()=>setTyping(''),4300);
-          },
+          setTyping:(label,active)=>showChatTyping(label,active,setTyping,typingTimer,CHAT_TYPING_VISIBLE_MS.android),
           setMessages,setReactions,setReceipts,
           onUpdated:message=>{
             if(editPending.current?.seq===message.seq){
@@ -617,17 +610,13 @@ export function useNativeChatController(){
   }
 
   function react(seq: number, emoji: ChatEmoji) {
-    const payload=chatReactionPayload(seq,emoji);
-    if(payload&&socket.current?.readyState===WebSocket.OPEN)socket.current.send(payload);
+    sendChatReaction(socket.current,seq,emoji,WebSocket.OPEN);
   }
   function typeText(value: string) {
     latestDraft.current=value;
     setDraft(value);
     const now=Date.now();
-    if(socket.current?.readyState===WebSocket.OPEN){
-      const payload=chatTypingPayload(value,now,typingLast.current);
-      if(payload){typingLast.current=now;socket.current.send(payload);}
-    }
+    sendChatTyping(socket.current,value,now,WebSocket.OPEN,typingLast);
   }
 
   function send() {
