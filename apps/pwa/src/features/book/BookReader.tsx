@@ -326,7 +326,7 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
   const cover=bookMediaUrl(pages[0]?.url);
   return <>
   <div className={'hn-book-leaf hn-book-front'+(pages[0]?.fit==='contain'?' hn-book-contain':'')} data-density="soft">
-   {cover?<img src={cover} alt="" data-book-cover="true" data-book-version={pages[0]?.mediaVersion} loading="eager" decoding="async" fetchPriority="high"/>:null}
+   {(cover||(memberToken&&edition==='book'&&pages[0]?.mediaVersion))?<img src={cover||undefined} alt="" data-book-cover="true" data-book-version={pages[0]?.mediaVersion} loading="eager" decoding="async" fetchPriority="high"/>:null}
    <div className="hn-book-cover-shade"/>
    <div className="hn-book-cover-heading"><small>{edition==='calendar'?'THE MEMORY EDITION':'THE PRIVATE EDITION'}</small>
     <strong>{edition==='calendar'?'EVENT MEMORIES':<>HAVANA<br/>NICE</>}</strong>
@@ -339,7 +339,7 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
    const url=bookMediaUrl(item.url);
    return <div key={item.id} data-book-fit={item.fit}
     className={'hn-book-leaf hn-book-photo '+(item.fit==='contain'?'hn-book-contain':'hn-book-cover-fit')} data-density="soft">
-    {url?<img src={url} data-book-id={item.id} data-book-version={item.mediaVersion} alt={'Página '+(i+2)+' de BOOK HAVANA NICE'} loading={i<2?'eager':'lazy'} decoding="async" onLoad={event=>markPhotoLayout(event.currentTarget)}/>:null}
+    {(url||(memberToken&&edition==='book'&&item.mediaVersion))?<img src={url||undefined} data-book-id={item.id} data-book-version={item.mediaVersion} alt={'Página '+(i+2)+' de BOOK HAVANA NICE'} loading={i<2?'eager':'lazy'} decoding="async" onLoad={event=>markPhotoLayout(event.currentTarget)}/>:null}
     <span className="hn-book-folio">{String(i+2).padStart(2,'0')}</span>
    </div>;
   })}
@@ -348,7 +348,7 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
    <span className="hn-book-cover-corner" aria-hidden="true"/>
   </div>
  </>;
- },[pages,edition,coverTitle]);
+ },[pages,edition,coverTitle,memberToken]);
  useRetainedBookPage(memberToken,edition==='book'&&mode==='flip'&&!turning&&!failure?pages[page]:undefined,page===0,mountRef);
  if(!present)return <div className="hn-book-empty">{edition==='calendar'?'Aún no hay fotografías de este evento.':'Todavía no hay páginas publicadas. Las imágenes aparecerán cuando Administración las añada.'}</div>;
  return <section className={'hn-book-reader'+(edition==='calendar'?' hn-book-memory-edition':'')} aria-label={edition==='calendar'?'Recuerdos del evento · revista interactiva':'BOOK HAVANA NICE · revista interactiva'}>

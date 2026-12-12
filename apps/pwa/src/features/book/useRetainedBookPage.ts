@@ -3,21 +3,20 @@
 // no re-encoding and no downloads of the entire magazine at startup.
 import {useEffect,useRef,type RefObject} from 'react';
 import {bookMediaUrl,type BookPage} from '@havana/shared';
-import {readRetainedMedia,retainPrivateMedia,validRetainedMedia,type RetainedMedia} from '../../services/retained-media-cache';
-function descriptor(page:BookPage|undefined):RetainedMedia|null{
+import {readRetainedMediaByIdentity,retainPrivateMedia,validRetainedMedia,type RetainedMedia,type RetainedMediaIdentity} from '../../services/retained-media-cache';
+function descriptor(page:BookPage|undefined):RetainedMediaIdentity|null{
  if(!page?.published||!page.mediaVersion||typeof page.readerSizeBytes!=='number'||!page.readerMimeType)return null;
- const url=bookMediaUrl(page.url);
- if(!url)return null;
- const media:RetainedMedia={kind:'book',key:page.id+':'+page.mediaVersion,url,size:page.readerSizeBytes,mime:page.readerMimeType};
- return validRetainedMedia(media)?media:null;
+ return {kind:'book',key:page.id+':'+page.mediaVersion,size:page.readerSizeBytes,mime:page.readerMimeType};
 }
 export function useRetainedBookPage(token:string|undefined,page:BookPage|undefined,cover:boolean,mount:RefObject<HTMLDivElement|null>){
  const urls=useRef(new Map<string,string>());
- const media=descriptor(page);
- const id=page?.id,version=page?.mediaVersion,key=media?.key;
+ const identity=descriptor(page),remote=bookMediaUrl(page?.url);
+ const candidate:RetainedMedia|null=identity&&remote?{...identity,url:remote}:null;
+ const media=candidate&&validRetainedMedia(candidate)?candidate:null;
+ const id=page?.id,version=page?.mediaVersion,key=identity?identity.key+':'+identity.size+':'+identity.mime:undefined;
  useEffect(()=>()=>{for(const url of urls.current.values())URL.revokeObjectURL(url);urls.current.clear();},[token]);
  useEffect(()=>{
-  if(!token||!media||!id||!key||document.hidden)return;
+  if(!token||!identity||!id||!key||document.hidden)return;
   const controller=new AbortController();
   let timer:ReturnType<typeof setTimeout>|undefined;
   const mounted=mount.current;if(!mounted)return;
@@ -32,16 +31,16 @@ export function useRetainedBookPage(token:string|undefined,page:BookPage|undefin
    for(const img of images()){
     if(img.complete&&img.naturalWidth>0)continue;
     const onError=()=>{
-     if(img.src===url&&img.dataset.bookVersion===version)img.src=media!.url;
+     if(img.src===url&&img.dataset.bookVersion===version){if(media)img.src=media.url;else img.removeAttribute('src');}
     };
     img.addEventListener('error',onError,{once:true});
     img.src=url;
    }
   };
   const retain=()=>{
-   if(timer!==undefined||!current()||!navigator.onLine||!images().some(img=>img.complete&&img.naturalWidth>0))return;
+   if(!media||timer!==undefined||!current()||!navigator.onLine||!images().some(img=>img.complete&&img.naturalWidth>0))return;
    timer=setTimeout(()=>{
-    if(current()&&navigator.onLine&&images().some(img=>img.complete&&img.naturalWidth>0))void retainPrivateMedia(token,media,controller.signal);
+    if(media&&current()&&navigator.onLine&&images().some(img=>img.complete&&img.naturalWidth>0))void retainPrivateMedia(token,media,controller.signal);
    },2000);
   };
   const onLoad=()=>retain();
@@ -49,9 +48,18 @@ export function useRetainedBookPage(token:string|undefined,page:BookPage|undefin
   document.addEventListener('visibilitychange',hide);
   void (async()=>{
    const known=urls.current.get(key);
-   if(known){restore(known);return;}
+   if(known){urls.current.delete(key);urls.current.set(key,known);restore(known);return;}
    // Keep the Blob working set small. Never revoke a URL still used by a leaf.
-   const blob=urls.current.size<4?await readRetainedMedia(token,media,controller.signal):null;
+   // On a cold offline read, release the oldest off-screen Blob so all retained
+   // pages remain reachable without keeping the entire book in memory.
+   if(!media&&urls.current.size>=4){
+    const oldest=urls.current.entries().next().value;
+    if(oldest){const [oldKey,oldUrl]=oldest;
+     for(const img of root.querySelectorAll<HTMLImageElement>('img[data-book-id],img[data-book-cover]'))if(img.src===oldUrl)img.removeAttribute('src');
+     URL.revokeObjectURL(oldUrl);urls.current.delete(oldKey);
+    }
+   }
+   const blob=urls.current.size<4?await readRetainedMediaByIdentity(token,identity,controller.signal):null;
    if(!current())return;
    if(blob){
     if(images().some(img=>!img.complete||img.naturalWidth===0)){

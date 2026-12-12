@@ -1,8 +1,10 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,type AudioTrack} from '@havana/shared';
+import {AudioApiError,getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,type AudioTrack} from '@havana/shared';
 import PrivateThumbnail from '../shared/PrivateThumbnail';
 import './audio-player.css';
 import {useRetainedAudio} from './useRetainedAudio';
+import {pwaCatalogCache} from '../../services/member-catalog-cache';
+import {clearRetainedMedia} from '../../services/retained-media-cache';
 
 const clock=(time:number)=>!Number.isFinite(time)?'0:00':
  `${Math.floor(Math.max(0,time)/60)}:${String(Math.floor(Math.max(0,time)%60)).padStart(2,'0')}`;
@@ -16,6 +18,8 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
  const [duration,setDuration]=useState(0);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
+ const [offline,setOffline]=useState(false);
+ const catalogRequest=useRef(0);
  const recoveryTried=useRef(new Set<string>());
  const pendingSeek=useRef<{id:string;time:number}|null>(null);
  const lastCatalogFetch=useRef(0);
@@ -33,13 +37,29 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
   void logMemberActivity(token,'audio.play',current.id,'iphone');
  },[playing,current?.id,token]);
  const refresh=useCallback(async(force=false)=>{
-  try{const value=await getAudioTracks(token,false,force);lastCatalogFetch.current=Date.now();
-   setTracks(value);setSelected(n=>Math.max(0,Math.min(n,value.length-1)));
+  const request=++catalogRequest.current;
+  const current=()=>catalogRequest.current===request;
+  try{const result=await pwaCatalogCache.loader<AudioTrack[]>(token,'audio')(async()=>{
+    if(!navigator.onLine)throw new TypeError('offline');
+    return getAudioTracks(token,false,force);
+   },()=>{},current);
+   if(!current())return;
+   const value=result.data;if(!result.offline)lastCatalogFetch.current=Date.now();
+   setOffline(result.offline);setTracks(value);setSelected(n=>Math.max(0,Math.min(n,value.length-1)));
    recoveryTried.current.clear();setError('');}
-  catch(e){setError(e instanceof Error?e.message:'La biblioteca de Audio no está disponible.');}
-  finally{setLoading(false);}
+  catch(e){if(current()){
+   if(e instanceof AudioApiError&&(e.status===401||e.status===403)){
+    ref.current?.pause();ref.current?.removeAttribute('src');setTracks([]);setOffline(false);void clearRetainedMedia(token);
+   }
+   setError(e instanceof Error?e.message:'La biblioteca de Audio no está disponible.');
+  }}
+  finally{if(current())setLoading(false);}
  },[token]);
- useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{void refresh();
+  const reconnect=()=>{if(!ref.current||ref.current.paused)void refresh(true);};
+  window.addEventListener('online',reconnect);
+  return()=>{catalogRequest.current++;window.removeEventListener('online',reconnect);};
+ },[refresh]);
  useEffect(()=>()=>clearAudioTracksCache(token),[token]);
  // Keep temporary media grants fresh when returning to the app after a long
  // lock-screen session. Do not interrupt an actively playing track.
@@ -59,6 +79,10 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
  useEffect(()=>{
   const audio=ref.current;if(!audio||!current)return;
   const url=retained.source(current)||art(current.audioUrl)||'';
+  // Offline catalog rows contain no capability. Preserve an already playing
+  // track, and prepare local bytes without attempting automatic Safari playback.
+  if(!current.audioUrl&&assignedTrack.current===current.id&&!audio.paused)return;
+  if(!url){audio.pause();audio.removeAttribute('src');setPlaying(false);setBuffering(false);return;}
   if(assignedTrack.current===current.id&&audio.src.startsWith('blob:')&&retained.source(current)===audio.src)return;
   assignedTrack.current=current.id;
   // A tap can set src and invoke play() synchronously. Do not tear that
@@ -79,9 +103,10 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
    // Do not force a full media download merely by opening HOME.
    audio.preload='metadata';
   }
- },[current?.id,current?.audioUrl]);
+ },[current?.id,current?.audioUrl,retained.offlineReady]);
  const recoverMedia=async(failedId=current?.id)=>{
   const old=tracks.find(track=>track.id===failedId);
+  if(old&&!old.audioUrl){setError('Este audio no está disponible sin conexión.');return;}
   if(!old||recoveryTried.current.has(old.id)){
    setError('Este audio no pudo reproducirse. Pulsa Actualizar para reintentar.');return;
   }
@@ -111,7 +136,10 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
   if(!audio||!track)return;
   retained.stop();
   const url=assignedTrack.current===track.id&&audio.currentTime>0&&audio.src&&!audio.src.startsWith('blob:')?audio.src:retained.source(track)||art(track.audioUrl);
-  if(!url)return;
+  if(!url){
+   if(!track.audioUrl){setSelected(position);setError('Sin conexión · si el audio está guardado, pulsa reproducir de nuevo.');}
+   return;
+  }
   assignedTrack.current=track.id;
   setError('');
   requestedPlay.current=true;
@@ -198,7 +226,8 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
    </div>
    <button className="hn-audio-refresh" type="button" onClick={()=>void refresh(true)}
     aria-label="Actualizar la biblioteca de audio" disabled={loading}>Actualizar</button>
-   {!!error&&!current&&<p className="hn-audio-error" role="alert">{error}</p>}
+   {offline?<p role="status">Sin conexión · solo se reproducen audios guardados.</p>:null}
+   {!!error&&(!current||offline)&&<p className="hn-audio-error" role="alert">{error}</p>}
    {loading&&!current?<div className="hn-audio-empty" role="status">Abriendo Audio HAVANA NICE…</div>:!current?
     <div className="hn-audio-empty"><strong>Próximamente, tus canciones aquí.</strong>
      <p>Los audios y sus portadas aparecerán automáticamente cuando Administración los publique.</p>

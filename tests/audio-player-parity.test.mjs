@@ -385,3 +385,13 @@ test('iPhone uses complete encrypted tracks only when already prepared; playback
  assert.match(ui,/retained\.reject\(old\)/);
  assert.match(read('apps/pwa/src/features/chat/PwaChatSurface.tsx'),/clearRetainedMedia\(prior\)/);
 });
+
+ test('iPhone offline audio catalog never replaces a real playback gesture or invents a remote source',()=>{
+ const ui=read('apps/pwa/src/features/audio/MemberAudio.tsx'),hook=read('apps/pwa/src/features/audio/useRetainedAudio.ts');
+ assert.match(ui,/pwaCatalogCache\.loader<AudioTrack\[\]>\(token,'audio'\)/);
+ assert.match(ui,/if\(!navigator\.onLine\)throw new TypeError\('offline'\)/);
+ assert.match(hook,/readRetainedMediaByIdentity\(token,item,controller\.signal\)/);
+ assert.match(ui,/retained\.offlineReady/);
+ assert.match(ui,/setSelected\(position\);\s*void audio\.play\(\)/);
+ assert.match(ui,/if\(!track\.audioUrl\)/);
+ });

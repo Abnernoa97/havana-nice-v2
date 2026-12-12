@@ -143,3 +143,14 @@ test('Only authorized member BOOK retains already-viewed exact pages without mod
  assert.match(reader,/new PageFlip\(/);
  assert.match(reader,/bookMediaUrl\(item\.url\)/);
 });
+
+ test('Member BOOK offline catalog uses grant-free identities and keeps the same PageFlip engine',()=>{
+ const member=read('apps/pwa/src/features/book/MemberBook.tsx'),reader=read('apps/pwa/src/features/book/BookReader.tsx'),cache=read('apps/pwa/src/features/book/useRetainedBookPage.ts');
+ assert.match(member,/pwaCatalogCache\.loader<BookPage\[\]>\(token,'book'\)/);
+ assert.match(member,/if\(!navigator\.onLine\)throw new TypeError\('offline'\)/);
+ assert.match(member,/setOffline\(result\.offline\)/);
+ assert.match(reader,/src=\{cover\|\|undefined\}/);
+ assert.match(cache,/readRetainedMediaByIdentity\(token,identity,controller\.signal\)/);
+ assert.match(cache,/URL\.revokeObjectURL\(oldUrl\)/);
+ assert.match(reader,/new PageFlip\(/);
+ });
