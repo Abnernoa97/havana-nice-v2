@@ -61,8 +61,19 @@ test('O1 APK release permits version-only changes and rejects unaudited runtime 
 });
 test('O1 every executable source path triggers the foundation and APK requires exact audited ancestry',()=>{
  const foundation=read('.github/workflows/v2-foundation-check.yml'),apk=read('.github/workflows/v2-android-apk.yml');
- for(const path of ['apps/**','packages/**','cloudflare/**','functions/**','scripts/**','tests/**','.github/workflows/**'])assert.ok(foundation.includes("- '"+path+"'"));
+ assert.match(foundation,/push:\n\s+branches: \[main\]\n\s+schedule:/);
+ assert.doesNotMatch(foundation,/paths:|paths-ignore:/);
  assert.match(apk,/fetch-depth: 0/);
  assert.ok(apk.includes('node scripts/android-release-source-gate.mjs "$SHA" "$GITHUB_SHA"'));
  assert.match(apk,/cancel-in-progress: false/);
+});
+
+test('O1.2 recovery asset is verified before mutable aliases and never clobbered',()=>{
+ const apk=read('.github/workflows/v2-android-apk.yml');
+ const archive=apk.slice(apk.indexOf('name: Preserve verified versioned recovery APK'),apk.indexOf('name: Publish latest and rollback APK'));
+ assert.ok(archive.includes('HAVANA-NICE-V2-RECOVERY-CODE-$CODE.apk'));
+ assert.match(archive,/test "\$\(remote_digest\)" = "\$DIGEST"/);
+ assert.match(archive,/cmp "\$OLD"/);
+ assert.doesNotMatch(archive,/--clobber/);
+ assert.ok(apk.includes('sha256sum -c SHA256SUMS.txt'));
 });

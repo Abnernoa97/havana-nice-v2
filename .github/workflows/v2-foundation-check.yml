@@ -1,22 +1,11 @@
 name: HAVANA NICE V2 foundation check
 
-# Every executable source/config change requires the full audit.
-# Documentation-only commits need no build. This workflow never publishes an APK.
+# Every main commit receives an exact-SHA audit because Pages builds every push.
+# No APK or Worker publication is performed by this workflow.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/**'
-      - 'apps/**'
-      - 'packages/**'
-      - 'cloudflare/**'
-      - 'functions/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tsconfig.base.json'
-      - 'scripts/**'
-      - 'tests/**'
   schedule:
     - cron: '0 15 * * 1,4'
 
@@ -317,7 +306,7 @@ jobs:
       - name: Prevent automatic APK builds during PWA-first development
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: |
-          node --test tests/android-batch-policy.test.mjs
+          node --test tests/android-batch-policy.test.mjs tests/pages-release-gate.test.mjs
           node --experimental-strip-types --test tests/native-android-update.test.mjs
 
       - name: Build iPhone PWA

@@ -237,6 +237,34 @@ jobs:
           test "$current_code" -gt "$previous_code"
           echo "Signed Android update $previous_code -> $current_code"
 
+      - name: Preserve verified versioned recovery APK before replacing aliases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          OLD="$RUNNER_TEMP/v2-previous-release/HAVANA-NICE-V2-LATEST.apk"
+          SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          CODE="$("$SDK_BUILD_TOOLS/aapt" dump badging "$OLD" | sed -nE "s/.*versionCode='([0-9]+)'.*/\\1/p" | head -n 1)"
+          [[ "$CODE" =~ ^[0-9]+$ ]]
+          ARCHIVE="HAVANA-NICE-V2-RECOVERY-CODE-$CODE.apk"
+          DIGEST="sha256:$(sha256sum "$OLD" | cut -d ' ' -f 1)"
+          cp "$OLD" "$ARCHIVE"
+          remote_digest() {
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/v2-android-current" | jq -r --arg name "$ARCHIVE" '.assets[] | select(.name==$name) | .digest'
+          }
+          EXISTING="$(remote_digest)"
+          if [[ -z "$EXISTING" ]]; then
+            gh release upload v2-android-current --repo "$GITHUB_REPOSITORY" "$ARCHIVE"
+          else
+            test "$EXISTING" = "$DIGEST"
+          fi
+          test "$(remote_digest)" = "$DIGEST"
+          mkdir -p "$RUNNER_TEMP/v2-recovery-verify"
+          gh release download v2-android-current --repo "$GITHUB_REPOSITORY" --pattern "$ARCHIVE" --dir "$RUNNER_TEMP/v2-recovery-verify"
+          cmp "$OLD" "$RUNNER_TEMP/v2-recovery-verify/$ARCHIVE"
+          echo "Verified immutable-by-policy recovery asset $ARCHIVE"
+
       - name: Publish latest and rollback APK inside the V2 repository Release
         shell: bash
         env:
@@ -256,8 +284,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/v2-download-verify"
-          gh release download v2-android-current --repo "$GITHUB_REPOSITORY" --pattern 'HAVANA-NICE-V2-LATEST.apk' --dir "$RUNNER_TEMP/v2-download-verify"
+          gh release download v2-android-current --repo "$GITHUB_REPOSITORY" --pattern 'HAVANA-NICE-V2-LATEST.apk' --pattern 'HAVANA-NICE-V2-PREVIOUS.apk' --pattern 'SHA256SUMS.txt' --dir "$RUNNER_TEMP/v2-download-verify"
           cmp HAVANA-NICE-V2-LATEST.apk "$RUNNER_TEMP/v2-download-verify/HAVANA-NICE-V2-LATEST.apk"
+          cmp HAVANA-NICE-V2-PREVIOUS.apk "$RUNNER_TEMP/v2-download-verify/HAVANA-NICE-V2-PREVIOUS.apk"
+          (cd "$RUNNER_TEMP/v2-download-verify" && sha256sum -c SHA256SUMS.txt)
 
       # Advertise only the verified asset, never the candidate manifest on main.
       - name: Advertise the verified Android release to installed devices
