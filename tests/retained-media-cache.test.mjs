@@ -8,7 +8,7 @@ const source=readFileSync(new URL('../apps/pwa/src/services/retained-media-cache
 const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const base='https://worker.example';
 const media={kind:'audio',key:'test-track',size:256,mime:'audio/mpeg',url:base+'/api/audio/media/'+'a'.repeat(32)};
-function setup(){
+function setup(type='audio/mpeg'){
  const index=new Map(),payload=new Map();let calls=0,partial=false;
  // Small asynchronous IndexedDB model for transaction completion and exact row isolation.
  function transaction(){
@@ -36,7 +36,7 @@ function setup(){
  const indexedDB={open(){const r={result:db};queueMicrotask(()=>r.onsuccess?.());return r;}};
  const exports={};
  runInNewContext(compiled,{exports,require:()=>({HAVANA_V2_DEV_API_BASE_URL:base}),URL,Date,Number,Map,Set,Promise,Error,TextEncoder,Blob,Uint8Array,ArrayBuffer,crypto:webcrypto,indexedDB,
-  fetch:async()=>{calls++;return new Response(new Uint8Array(partial?255:256).fill(42),{headers:{'content-type':'audio/mpeg','content-length':'256'}});}});
+  fetch:async()=>{calls++;return new Response(new Uint8Array(partial?255:256).fill(42),{headers:{'content-type':type,'content-length':'256'}});}});
  return {api:exports,index,payload,requests:()=>calls,partial:()=>{partial=true;}};
 }
 test('Complete private media is encrypted, reused across renewed grants and never shared across sessions',async()=>{
@@ -81,3 +81,30 @@ test('Reject untrusted URLs, oversize files, incomplete downloads and cancellati
  await api.clearRetainedMedia('member-one');
  assert.equal(await api.readRetainedMediaByIdentity('member-one',identity),null);
  });
+
+test('Video cache only accepts complete member Chat bytes with a matching asset grant',async()=>{
+ const {api,index,payload,requests}=setup('video/mp4'),signal=new AbortController().signal,key='a'.repeat(32);
+ const identity={kind:'video',key,size:256,mime:'video/mp4'};
+ const video={...identity,url:base+'/api/chat/media/'+key+'/file?token=temporary'};
+ for(const bad of [{...video,url:base+'/api/chat/media/'+'b'.repeat(32)+'/file?token=temporary'},{...video,url:video.url+'&other=1'},{...video,size:17*1024*1024},{...video,url:video.url.replace('/file?','/poster?')}])
+  assert.equal(await api.retainPrivateMedia('member',bad,signal),false);
+ assert.equal(requests(),0);
+ assert.equal(await api.retainPrivateMedia('member',video,signal),true);
+ assert.ok(await api.readRetainedMediaByIdentity('member',identity));
+ assert.equal(await api.readRetainedMediaByIdentity('other',identity),null);
+ assert.doesNotMatch(JSON.stringify([...index.values()]),/temporary|https:/);
+ assert.equal(payload.size,1);
+ assert.equal(await api.retainPrivateMedia('member',{...video,url:video.url.replace('temporary','renewed')},signal),true);
+ assert.equal(requests(),1);
+});
+test('PWA only retains completed member video playback; direct path and Admin remain independent',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const gallery=read('apps/pwa/src/features/chat/ChatMediaGallery.tsx');
+ assert.match(gallery,/retainVideo=false/);
+ assert.match(gallery,/onPlay=\{cancelSave\} onEnded=\{retainFinished\}/);
+ assert.match(gallery,/video\.current\?\.ended/);
+ assert.match(gallery,/if\(ready&&identity\)showLocal\(ready\);else setUrl\(signed\)/);
+ assert.match(gallery,/if\(identity&&!navigator\.onLine\)/);
+ assert.match(read('apps/pwa/src/features/chat/ChatTimeline.tsx'),/token=\{token\} retainVideo/);
+ assert.doesNotMatch(read('apps/pwa/src/features/chat/AdminChatGeneral.tsx'),/retainVideo/);
+});

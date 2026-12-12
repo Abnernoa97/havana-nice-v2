@@ -265,7 +265,8 @@ test('iPhone Audio starts on the real user gesture and never shows a false red a
  assert.match(pwa,/void recoverMedia\(track\.id\)/);
  assert.match(pwa,/if\(ref\.current\?\.src!==failedUrl\)return/);
  assert.doesNotMatch(pwa,/Toca reproducir para escuchar el audio/);
- assert.match(pwa,/\{!!error&&!current&&<p className="hn-audio-error"/);
+ assert.match(pwa,/\{!!error&&\(!current\|\|offline\)&&<p className="hn-audio-error"/);
+ assert.match(pwa,/\{offline\?<p role="status">Sin conexión/);
  assert.match(pwa,/aria-busy=\{isBuffering\}/);
  assert.match(pwa,/onClick=\{\(\)=>\{if\(i!==selected\)playTrack\(i\);else toggle\(\);\}\}/);
  assert.match(pwa,/preload="metadata"/);

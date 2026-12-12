@@ -300,7 +300,7 @@ function ChatTimeline({
            </div>
           </div>}
           {gallery&&<ChatMediaGallery items={gallery.items} initial={gallery.index}
-           token={token} onClose={()=>setGallery(null)}/>}
+           token={token} retainVideo onClose={()=>setGallery(null)}/>}
          </>
  );
 }

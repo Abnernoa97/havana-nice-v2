@@ -1,24 +1,27 @@
 // Disposable private media cache. No persisted bearer tokens or signed URLs.
 // The UI never waits for a write and uses its established remote source on a miss.
 import {HAVANA_V2_DEV_API_BASE_URL as API} from '@havana/shared';
-export type RetainedMediaIdentity={kind:'audio'|'book';key:string;size:number;mime:string};
+export type RetainedMediaIdentity={kind:'audio'|'book'|'video';key:string;size:number;mime:string};
 export type RetainedMedia=RetainedMediaIdentity&{url:string};
 type Meta={id:string;scope:string;kind:RetainedMedia['kind'];bytes:number;at:number;until:number};
 type Payload={iv:Uint8Array<ArrayBuffer>;bytes:ArrayBuffer;mime:string};
 const DB='hn-v2-retained-media-v1',META='index',DATA='payload';
-const limits={audio:{bytes:128*1024*1024,items:24,max:30*1024*1024,age:7*86400000},book:{bytes:96*1024*1024,items:40,max:5*1024*1024,age:48*3600000}};
-const mime={audio:new Set(['audio/mpeg','audio/mp4','audio/aac','audio/x-m4a','audio/wav','audio/wave']),book:new Set(['image/jpeg','image/png','image/webp','image/heic','image/heif'])};
+const limits={audio:{bytes:128*1024*1024,items:24,max:30*1024*1024,age:7*86400000},book:{bytes:96*1024*1024,items:40,max:5*1024*1024,age:48*3600000},video:{bytes:96*1024*1024,items:8,max:16*1024*1024,age:48*3600000}};
+const mime={audio:new Set(['audio/mpeg','audio/mp4','audio/aac','audio/x-m4a','audio/wav','audio/wave']),book:new Set(['image/jpeg','image/png','image/webp','image/heic','image/heif']),video:new Set(['video/mp4','video/quicktime','video/webm'])};
 let writing=false;
 const epochs=new Map<string,number>();
 const epoch=(token:string)=>epochs.get(token)||0;
 function validIdentity(p:RetainedMediaIdentity):boolean{
  const limit=limits[p.kind];
- return !!limit&&/^[a-z0-9:-]{1,160}$/i.test(p.key)&&Number.isSafeInteger(p.size)&&p.size>0&&p.size<=limit.max&&mime[p.kind].has(p.mime);
+ return !!limit&&(p.kind==='video'?/^[a-f0-9]{32}$/i.test(p.key):/^[a-z0-9:-]{1,160}$/i.test(p.key))&&Number.isSafeInteger(p.size)&&p.size>0&&p.size<=limit.max&&mime[p.kind].has(p.mime);
 }
 export function validRetainedMedia(p:RetainedMedia):boolean{
  try{
   const url=new URL(p.url),base=new URL(API);
-  return validIdentity(p)&&url.origin===base.origin&&url.protocol==='https:'&&!url.search&&!url.hash&&
+  if(!validIdentity(p)||url.origin!==base.origin||url.protocol!=='https:'||url.hash||url.username||url.password)return false;
+  if(p.kind==='video')return /^[a-f0-9]{32}$/i.test(p.key)&&url.pathname==='/api/chat/media/'+p.key+'/file'&&
+   [...url.searchParams.keys()].length===1&&!!url.searchParams.get('token');
+  return !url.search&&
    (p.kind==='audio'?/^\/api\/audio\/media\/[a-f0-9]{32}$/:/^\/api\/book\/media\/[a-f0-9]{32}$/).test(url.pathname);
  }catch{return false;}
 }
