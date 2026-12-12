@@ -13,13 +13,13 @@ const epochs=new Map<string,number>();
 const epoch=(token:string)=>epochs.get(token)||0;
 function validIdentity(p:RetainedMediaIdentity):boolean{
  const limit=limits[p.kind];
- return !!limit&&(p.kind==='video'?/^[a-f0-9]{32}$/i.test(p.key):/^[a-z0-9:-]{1,160}$/i.test(p.key))&&Number.isSafeInteger(p.size)&&p.size>0&&p.size<=limit.max&&mime[p.kind].has(p.mime);
+ return !!limit&&(p.kind==='video'?/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(p.key):/^[a-z0-9:-]{1,160}$/i.test(p.key))&&Number.isSafeInteger(p.size)&&p.size>0&&p.size<=limit.max&&mime[p.kind].has(p.mime);
 }
 export function validRetainedMedia(p:RetainedMedia):boolean{
  try{
   const url=new URL(p.url),base=new URL(API);
   if(!validIdentity(p)||url.origin!==base.origin||url.protocol!=='https:'||url.hash||url.username||url.password)return false;
-  if(p.kind==='video')return /^[a-f0-9]{32}$/i.test(p.key)&&url.pathname==='/api/chat/media/'+p.key+'/file'&&
+  if(p.kind==='video')return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(p.key)&&url.pathname==='/api/chat/media/'+p.key+'/file'&&
    [...url.searchParams.keys()].length===1&&!!url.searchParams.get('token');
   return !url.search&&
    (p.kind==='audio'?/^\/api\/audio\/media\/[a-f0-9]{32}$/:/^\/api\/book\/media\/[a-f0-9]{32}$/).test(url.pathname);

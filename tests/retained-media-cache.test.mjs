@@ -83,10 +83,10 @@ test('Reject untrusted URLs, oversize files, incomplete downloads and cancellati
  });
 
 test('Video cache only accepts complete member Chat bytes with a matching asset grant',async()=>{
- const {api,index,payload,requests}=setup('video/mp4'),signal=new AbortController().signal,key='a'.repeat(32);
+ const {api,index,payload,requests}=setup('video/mp4'),signal=new AbortController().signal,key='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
  const identity={kind:'video',key,size:256,mime:'video/mp4'};
  const video={...identity,url:base+'/api/chat/media/'+key+'/file?token=temporary'};
- for(const bad of [{...video,url:base+'/api/chat/media/'+'b'.repeat(32)+'/file?token=temporary'},{...video,url:video.url+'&other=1'},{...video,size:17*1024*1024},{...video,url:video.url.replace('/file?','/poster?')}])
+ for(const bad of [{...video,url:base+'/api/chat/media/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/file?token=temporary'},{...video,url:video.url+'&other=1'},{...video,size:17*1024*1024},{...video,url:video.url.replace('/file?','/poster?')}])
   assert.equal(await api.retainPrivateMedia('member',bad,signal),false);
  assert.equal(requests(),0);
  assert.equal(await api.retainPrivateMedia('member',video,signal),true);
