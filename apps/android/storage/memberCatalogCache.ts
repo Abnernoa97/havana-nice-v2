@@ -1,16 +1,16 @@
-import Storage from 'expo-sqlite/kv-store';
+import {readPrivateNativeRecord,writePrivateNativeRecord} from './privateStorage';
 import {MemberCatalogCache,type CatalogLoader,type FamilyDirectory} from '@havana/shared';
 const KEY='havana-v2-member-catalogs-v1';
 // One private sandbox record. Exact authorized session ownership; no data shared
 // between musicians. The existing Chat session remains the only access owner.
 export const nativeCatalogCache=new MemberCatalogCache({
  async read(token){
-  const raw=await Storage.getItem(KEY);if(!raw||raw.length>1_100_000)return null;
+  const raw=await readPrivateNativeRecord(KEY);if(!raw||raw.length>1_100_000)return null;
   const row=JSON.parse(raw);return row?.owner===token?row.entries:null;
  },
  async write(token,value){
-  if(value===null){await Storage.removeItem(KEY);return;}
-  await Storage.setItem(KEY,JSON.stringify({owner:token,entries:value}));
+  if(value===null){const raw=await readPrivateNativeRecord(KEY);if(raw&&JSON.parse(raw)?.owner===token)await writePrivateNativeRecord(KEY,null);return;}
+  await writePrivateNativeRecord(KEY,JSON.stringify({owner:token,entries:value}));
  }
 });
 
@@ -20,16 +20,16 @@ export const nativeCatalogCache=new MemberCatalogCache({
 const FAMILY_KEY='havana-v2-family-directory-v1';
 const familyDisk=new MemberCatalogCache({
  async read(token){
-  const raw=await Storage.getItem(FAMILY_KEY);if(!raw||raw.length>1_100_000)return null;
+  const raw=await readPrivateNativeRecord(FAMILY_KEY);if(!raw||raw.length>1_100_000)return null;
   const row=JSON.parse(raw);return row?.owner===token?row.entries:null;
  },
  async write(token,value){
   if(value===null){
-   const raw=await Storage.getItem(FAMILY_KEY);
-   if(raw&&JSON.parse(raw)?.owner===token)await Storage.removeItem(FAMILY_KEY);
+   const raw=await readPrivateNativeRecord(FAMILY_KEY);
+   if(raw&&JSON.parse(raw)?.owner===token)await writePrivateNativeRecord(FAMILY_KEY,null);
    return;
   }
-  await Storage.setItem(FAMILY_KEY,JSON.stringify({owner:token,entries:value}));
+  await writePrivateNativeRecord(FAMILY_KEY,JSON.stringify({owner:token,entries:value}));
  }
 });
 export function nativeFamilyDirectoryLoader(token:string):CatalogLoader<FamilyDirectory>{

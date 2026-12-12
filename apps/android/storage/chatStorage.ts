@@ -1,4 +1,4 @@
-import Storage from 'expo-sqlite/kv-store';
+import {readPrivateNativeRecord,writePrivateNativeRecord} from './privateStorage';
 import {type ChatMessage,type ChatSession,type LocalChatHistory} from '@havana/shared';
 
 // Private app sandbox in the isolated V2 Android package.
@@ -17,7 +17,7 @@ export interface NativeLocalChat {
 const KEY = 'havana-v2-chat-local-v1';
 
 export async function loadNativeLocalChat(): Promise<NativeLocalChat | null> {
-  const raw = await Storage.getItem(KEY);
+  const raw = await readPrivateNativeRecord(KEY);
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as NativeLocalChat;
@@ -26,19 +26,19 @@ export async function loadNativeLocalChat(): Promise<NativeLocalChat | null> {
   } catch { return null; }
 }
 export async function saveNativeLocalChat(value: NativeLocalChat | null): Promise<void> {
-  if (!value) await Storage.removeItem(KEY);
-  else await Storage.setItem(KEY, JSON.stringify(value));
+  if (!value) await writePrivateNativeRecord(KEY,null);
+  else await writePrivateNativeRecord(KEY, JSON.stringify(value));
 }
 
 
 // Separate disposable key; never rewrite the outgoing queue for a history update.
 const HISTORY_KEY='havana-v2-chat-confirmed-history-v1';
 export async function loadNativeChatHistory():Promise<unknown>{
- try{const raw=await Storage.getItem(HISTORY_KEY);return raw?JSON.parse(raw):null;}catch{return null;}
+ try{const raw=await readPrivateNativeRecord(HISTORY_KEY);return raw?JSON.parse(raw):null;}catch{return null;}
 }
 export async function saveNativeChatHistory(value:LocalChatHistory|null):Promise<void>{
  try{
-  if(value)await Storage.setItem(HISTORY_KEY,JSON.stringify(value));
-  else await Storage.removeItem(HISTORY_KEY);
+  if(value)await writePrivateNativeRecord(HISTORY_KEY,JSON.stringify(value));
+  else await writePrivateNativeRecord(HISTORY_KEY,null);
  }catch{/* A cache failure never blocks sending or session persistence. */}
 }

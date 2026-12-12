@@ -133,6 +133,7 @@ jobs:
           npx --no-install expo-modules-autolinking resolve --platform android > "$RUNNER_TEMP/hn-expo-modules.json"
           grep -F 'expo.modules.havanavideo.HavanaVideoCompressionModule' "$RUNNER_TEMP/hn-expo-modules.json"
           grep -F 'expo.modules.havanaupdate.HavanaAppUpdateModule' "$RUNNER_TEMP/hn-expo-modules.json"
+          grep -F 'expo.modules.havanaprivate.HavanaPrivateStorageModule' "$RUNNER_TEMP/hn-expo-modules.json"
 
       - name: Export the actual production Android JS and images before Gradle
         run: npm run export -w @havana/android
@@ -207,6 +208,7 @@ jobs:
           "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F "expo.modules.havanaupdate.HavanaUpdateProvider"
           "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'com.google.firebase.messaging.default_notification_icon'
           "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'expo.modules.notifications.default_notification_icon'
+          "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -E 'android:allowBackup.*0x0'
           "$SDK_BUILD_TOOLS/aapt" dump resources "$APK" | grep -F 'drawable/notification_icon'
           echo "H01 Android APK package/versionCode/notification-permission check PASS (code $EXPECTED_CODE)"
           sha256sum "$APK"

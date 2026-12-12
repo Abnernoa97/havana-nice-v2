@@ -7,6 +7,7 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.havananice.v2",
+      "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "versionCode": 49,
       "adaptiveIcon": {

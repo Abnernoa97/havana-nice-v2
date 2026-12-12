@@ -77,7 +77,7 @@ assert.doesNotMatch(pwaView,/startNamedChatSession|restoreNamedChatSession|openC
 assert.deepEqual(children('apps/android'),
  ['App.tsx','app','app.json','features','google-services.json','hooks','modules','package.json','services','storage','styles','tsconfig.json'],
  'Android must keep one Expo entry and grouped modules');
-assert.deepEqual(children('apps/android/modules'),['havana-app-update','havana-video-compression']);
+assert.deepEqual(children('apps/android/modules'),['havana-app-update','havana-private-storage','havana-video-compression']);
 const compressorConfig=JSON.parse(readFileSync(join(rootDir,'apps/android/modules/havana-video-compression/expo-module.config.json'),'utf8'));
 assert.deepEqual(compressorConfig.android.modules,['expo.modules.havanavideo.HavanaVideoCompressionModule']);
 // Android must retain exactly one Expo entry, one navigation owner, and one
@@ -87,7 +87,7 @@ assert.deepEqual(children('apps/android/features'),
  ['audio','book','calendar','chat','family','musicians','notices','profile','repertoire','shared','stories','updates']);
 assert.deepEqual(children('apps/android/features/updates'),['NativeUpdateBanner.tsx','android-update-policy.ts']);
 assert.deepEqual(children('apps/android/hooks'),['useNativeKeyboardVisibility.ts','useNativeMemberNavigation.ts']);
-assert.deepEqual(children('apps/android/storage'),['chatPendingMedia.ts','chatPhotoCache.ts','chatStorage.ts','memberAudioCache.ts','memberCatalogCache.ts','memberJpegCache.ts','storyPhotoCache.ts']);
+assert.deepEqual(children('apps/android/storage'),['chatPendingMedia.ts','chatPhotoCache.ts','chatStorage.ts','memberAudioCache.ts','memberCatalogCache.ts','memberJpegCache.ts','privateStorage.ts','storyPhotoCache.ts']);
 assert.deepEqual(children('apps/android/styles'),['chat-styles.ts']);
 assert.deepEqual(children('apps/android/services'),
  ['native-calendar-live.ts','native-chat-binary-upload.ts','native-chat-r2-upload.ts','native-chat-socket.ts','native-chat-video-poster.ts']);

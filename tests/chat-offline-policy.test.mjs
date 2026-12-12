@@ -3,6 +3,8 @@ import {readNativeSource} from './helpers/native-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import ts from 'typescript';
 import {captureChatOfflineSnapshot,restoreChatOfflineOutbox,enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS} from '../packages/shared/src/chat-offline.ts';
 
 const session={token:'private-token',actorId:'member:fer',displayName:'Fer',expiresAt:'2100-01-01T00:00:00.000Z'};
@@ -44,7 +46,8 @@ test('compatibility: no new IndexedDB or Android SQLite storage keys are introdu
  assert.match(pwa,/const KEY = 'offline-outbox-v1'/);
  assert.match(android,/const KEY = 'havana-v2-chat-local-v1'/);
  assert.match(pwa,/indexedDB\.open\(DB, 1\)/);
- assert.match(android,/expo-sqlite\/kv-store/);
+ assert.match(android,/from '\.\/privateStorage'/);
+ assert.match(readFileSync(new URL('../apps/android/storage/privateStorage.ts',import.meta.url),'utf8'),/expo-sqlite\/kv-store/);
  const helper=readFileSync(new URL('../packages/shared/src/chat-offline.ts',import.meta.url),'utf8');
  assert.doesNotMatch(helper,/indexedDB|Storage\.setItem|saveLocalChat|AsyncStorage|WebSocket/);
 });
@@ -149,4 +152,24 @@ test('ABC: Android reads 300 recent confirmed rows without altering iPhone histo
  assert.deepEqual(restoreLocalChatHistory(web,session,1001,NATIVE_CHAT_HISTORY_POLICY),web);
  assert.equal(restoreLocalChatHistory(native,{...session,actorId:'other'},1001,NATIVE_CHAT_HISTORY_POLICY),null);
  assert.equal(restoreLocalChatHistory(native,session,1000+8*86400000,NATIVE_CHAT_HISTORY_POLICY),null);
+});
+
+test('G: vault migration verifies before replacing the same SQLite key; failures retain original and revoke is serialized',async()=>{
+ const source=readFileSync(new URL('../apps/android/storage/privateStorage.ts',import.meta.url),'utf8');
+ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const key='havana-v2-chat-local-v1',original=JSON.stringify({session,outbox:[message('preserve')],draft:'keep'}),rows=new Map([[key,original]]),writes=[];
+ let fail=false;
+ const vault={seal:async(k,v)=>{if(fail)throw Error('key unavailable');return Buffer.from(k+'\\n'+v).toString('base64');},
+ open:async(k,v)=>{const clear=Buffer.from(v,'base64').toString();if(!clear.startsWith(k+'\\n'))throw Error('wrong record');return clear.slice(k.length+1);}};
+ const storage={getItem:async k=>rows.get(k)??null,setItem:async(k,v)=>{writes.push('write');rows.set(k,v);},removeItem:async k=>{writes.push('remove');rows.delete(k);}};
+ const exports={};runInNewContext(code,{exports,Map,Promise,Error,require:n=>n==='expo'?{requireOptionalNativeModule:()=>vault}:{__esModule:true,default:storage}});
+ fail=true;await assert.rejects(exports.readPrivateNativeRecord(key));assert.equal(rows.get(key),original);assert.equal(writes.length,0);
+ fail=false;assert.equal(await exports.readPrivateNativeRecord(key),original);assert.match(rows.get(key),/^HNKS1:/);assert.doesNotMatch(rows.get(key),/private-token/);
+ assert.equal(await exports.readPrivateNativeRecord(key),original);assert.equal(writes.length,1);
+ const w=exports.writePrivateNativeRecord(key,original),clear=exports.writePrivateNativeRecord(key,null);await Promise.all([w,clear]);
+ assert.equal(rows.has(key),false);assert.equal(writes.at(-1),'remove');
+ const native=readFileSync(new URL('../apps/android/modules/havana-private-storage/android/src/main/java/expo/modules/havanaprivate/HavanaPrivateStorageModule.kt',import.meta.url),'utf8');
+ assert.match(native,/AndroidKeyStore/);assert.match(native,/AES\/GCM\/NoPadding/);assert.match(native,/cipher\.updateAAD\(record.toByteArray/);
+ assert.match(native,/setRandomizedEncryptionRequired\(true\)/);
+ assert.equal(JSON.parse(readFileSync(new URL('../apps/android/app.json',import.meta.url),'utf8')).expo.android.allowBackup,false);
 });

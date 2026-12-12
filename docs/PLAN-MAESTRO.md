@@ -12,7 +12,7 @@
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
 - **Local First:** #449 90/90; Android Audio 256 MiB; iPhone Audio 128, BOOK 96, video 96 MiB. APK 0.0.46 firmada (#60:25/25), push Estados y Admin confirmados. Lote 0.0.47 A–E #455 90/90: avisos leídos por ID, gesto perfil iPhone, BOOK Android, adjuntos privados, asignación masiva Calendario/Repertorio. Pages `2878cd9` publicada. QA físico pendiente; preservar Chat, caché y APK 0.0.46.
 - **ABC/HN:** 0.0.49 publicada CI 48944091026 26/26; respaldo 48. CI 48943525497 90/90, Worker v116 9758d7c0, diez bindings. Historial 300, originales/voz, Audio/Familia offline, R2 recuperable; QA físico pendiente.
-- **DEF inicial:** avisos Android 50+ con release verificada, versión instalada y dedupe; migración aditiva 0045 pendiente. Buzón sin timer en fondo y playlist estable. CI/QA pendientes.
+- **DEF inicial:** CI 48945523829 90/90; 0045/Worker pendientes. G: AES-GCM AndroidKeyStore en sesión, historial y catálogos, mismas claves SQLite, migración verificada; respaldo Android desactivado. QA físico pendiente; no altera autorización remota.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 

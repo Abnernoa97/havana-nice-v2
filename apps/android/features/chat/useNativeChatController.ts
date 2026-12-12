@@ -486,7 +486,7 @@ export function useNativeChatController(){
       // The validated session can render HOME before starting the socket/history.
       // No extra validation, no new session or offline-policy change.
       startupConnect.current=approved;
-    }).catch(() => {outcome='storage-error';}).finally(() => {
+    }).catch(() => {outcome='storage-error';if(!disposed.current&&!activeSession.current)setError('No se pudo abrir el almacenamiento privado. Los datos guardados se conservaron.');}).finally(() => {
       if(disposed.current)return;
       restoredStorage.current=true;setRestoringAccess(false);
       // Local diagnostic only: no token, names, message content or network telemetry.
