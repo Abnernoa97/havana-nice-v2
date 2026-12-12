@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {AdminMember,AdminMemberHistory,AdminMemberHistoryQuery,AdminDeletionPreview} from '../../services/admin-api';
 
 // Render-only musician directory. Authentication, deletion, D1/R2 calls, realtime
@@ -9,6 +9,7 @@ type Props={
  expanded:string;
  history:Record<string,AdminMemberHistory>;
  historyLoading:string;
+ activityRevision:number;
  historyErrors:Record<string,string>;
  impact:Record<string,AdminDeletionPreview>;
  impactLoading:string;
@@ -72,14 +73,22 @@ function actionLabel(item:AdminMemberHistory['events'][number]):string{
  return 'Desconectó del Chat';
 }
 
-function ActivityHistory({person,value,loading,error,load}:{person:AdminMember;value:AdminMemberHistory|undefined;loading:boolean;error:string|undefined;load:Props['onLoadHistory']}){
+function ActivityHistory({person,value,loading,error,load,revision}:{person:AdminMember;value:AdminMemberHistory|undefined;loading:boolean;error:string|undefined;load:Props['onLoadHistory'];revision:number}){
  const [kind,setKind]=useState<NonNullable<AdminMemberHistoryQuery['kind']>>('all');
  const [platform,setPlatform]=useState<NonNullable<AdminMemberHistoryQuery['platform']>>('all');
  const [from,setFrom]=useState(''),[to,setTo]=useState('');
  const [applied,setApplied]=useState<AdminMemberHistoryQuery>({});
+ const lastRevision=useRef(revision),latest=useRef({person,load,applied});latest.current={person,load,applied};
+ const [newActivity,setNewActivity]=useState(false);
+ useEffect(()=>{
+  if(loading||lastRevision.current===revision)return;
+  if((value?.events.length||0)>60){lastRevision.current=revision;setNewActivity(true);return;}
+  const timer=setTimeout(()=>{if(document.hidden||!navigator.onLine)return;lastRevision.current=revision;const x=latest.current;void x.load(x.person,x.applied);},1500);
+  return()=>clearTimeout(timer);
+ },[revision,loading,value?.events.length]);
  const filters=()=>({kind,platform,...(from?{from:new Date(from+'T00:00:00').getTime()}:{}),
   ...(to?{to:new Date(to+'T00:00:00').setDate(new Date(to+'T00:00:00').getDate()+1)}:{})});
- const apply=()=>{const query=filters();setApplied(query);void load(person,query);};
+ const apply=()=>{const query=filters();setApplied(query);setNewActivity(false);lastRevision.current=revision;void load(person,query);};
  const format=(date:string|number|null)=>date===null?'Sin registro':new Date(date).toLocaleString('es-MX');
  return <>
   <h3>Actividad registrada</h3>
@@ -94,6 +103,7 @@ function ActivityHistory({person,value,loading,error,load}:{person:AdminMember;v
    <label>Hasta<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
    <button type="submit" disabled={loading}>Consultar / actualizar</button>
   </form>
+  {newActivity&&<button type="button" disabled={loading} onClick={apply}>Nueva actividad disponible · actualizar</button>}
   {loading&&<p role="status">Consultando Cloudflare…</p>}
   {error&&<p className="a-admin-error" role="alert">{error}</p>}
   {value&&<>
@@ -119,7 +129,7 @@ function ActivityHistory({person,value,loading,error,load}:{person:AdminMember;v
 }
 
 export default function AdminMemberDirectory({
- members,loaded,expanded,history,historyLoading,historyErrors,impact,impactLoading,
+ members,loaded,expanded,history,historyLoading,historyErrors,activityRevision,impact,impactLoading,
  impactErrors,removing,busy,releaseBusy,onToggleMember,onLoadHistory,onRemoveMember,
  onReleaseInstallation,onInspectMemberData,
 }:Props){
@@ -150,7 +160,7 @@ export default function AdminMemberDirectory({
          </div>
          {expanded===person.actor_id&&<div className="a-member-history">
            <ActivityHistory key={person.actor_id} person={person} value={history[person.actor_id]}
-            loading={historyLoading===person.actor_id} error={historyErrors[person.actor_id]} load={onLoadHistory}/>
+            loading={historyLoading===person.actor_id} error={historyErrors[person.actor_id]} load={onLoadHistory} revision={activityRevision}/>
            <div className="a-member-impact">
                <div className="a-member-installation">
                  <strong>{person.installation_bound===1?'Dispositivo único vinculado':'Dispositivo aún sin vincular'}</strong>

@@ -363,7 +363,7 @@ test('Admin login form accepts normal 8+ character passwords and agrees with Wor
 
 test('O3.1 session lifetime and real-time ownership are separate, with one mounted controller',()=>{
  assert.equal((accessController.match(/useAdminHeartbeat\(session,setSession\)/g)||[]).length,1);
- assert.equal((accessController.match(/useAdminRealtime\(\{session,refreshMembers,refreshDuplicateAlerts,setSession,setError,setRealtime,setChatEvent\}\)/g)||[]).length,1);
+ assert.equal((accessController.match(/useAdminRealtime\(\{session,refreshMembers,refreshDuplicateAlerts,setSession,setError,setRealtime,setChatEvent,onActivity\}\)/g)||[]).length,1);
  assert.doesNotMatch(accessController,/openAdminRealtime\(|adminHeartbeat\(|adminCloseOnExit\(|setInterval\(/);
  assert.equal((realtimeOwner.match(/openAdminRealtime\(session.token,/g)||[]).length,1);
  assert.match(realtimeOwner,/retry=Math.min\(15000,retry\*2\)/);
@@ -391,4 +391,11 @@ test('O3.2 directory, member operations, and session owner are isolated without 
  assert.match(remove,/if\(!preview.canDelete\)/);
  assert.match(remove,/if\(!approved\)return;/);
  assert.match(memberOperations,/if\(!session\|\|releaseBusy\|\|person.installation_bound!==1\)return/);
+});
+
+test('activity invalidations refresh only the open history with a bounded delay',()=>{
+ assert.match(realtimeOwner,/event\.type==='admin\.invalidate'\|\|event\.type==='admin\.chat\.read'/);
+ assert.match(directory,/1500/);
+ assert.match(directory,/document\.hidden\|\|!navigator\.onLine/);
+ assert.match(directory,/events\.length\|\|0\)>60/);
 });

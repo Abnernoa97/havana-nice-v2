@@ -101,7 +101,9 @@ export default function AdminChatAccess({section}:{section:Section}){
      else setError('No se pudo verificar la conexión. Tu sesión permanece abierta para reintentar.');
    });
  },[session,refreshMembers,refreshDuplicateAlerts]);
- useAdminRealtime({session,refreshMembers,refreshDuplicateAlerts,setSession,setError,setRealtime,setChatEvent});
+ const [activityRevision,setActivityRevision]=useState(0);
+ const onActivity=useCallback(()=>setActivityRevision(value=>value+1),[]);
+ useAdminRealtime({session,refreshMembers,refreshDuplicateAlerts,setSession,setError,setRealtime,setChatEvent,onActivity});
  async function login(event:FormEvent){
    event.preventDefault();if(busy||!password)return;
    setBusy(true);setError('');
@@ -219,7 +221,7 @@ export default function AdminChatAccess({section}:{section:Section}){
    </section>
    <AdminMemberDirectory
      members={members} loaded={loaded} expanded={expanded}
-     history={history} historyLoading={historyLoading} historyErrors={historyErrors}
+     history={history} historyLoading={historyLoading} historyErrors={historyErrors} activityRevision={activityRevision}
      impact={impact} impactLoading={impactLoading} impactErrors={impactErrors}
      removing={removing} busy={busy} releaseBusy={releaseBusy}
      onToggleMember={toggleMember} onLoadHistory={loadHistory} onRemoveMember={removeMember}

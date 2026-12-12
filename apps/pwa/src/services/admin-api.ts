@@ -128,7 +128,7 @@ export type AdminChatStreamEvent=
  |{type:'admin.chat.presence';users:{actorId:string;displayName:string}[]}
  |{type:'admin.chat.typing';actorId:string;senderName:string;active:boolean;expiresAt:number}
  |{type:'admin.chat.read';actorId:string;displayName:string;seq:number};
-export type AdminRealtimeEvent={type:'admin.ready'}|{type:'admin.invalidate';topic:'members'}|AdminChatStreamEvent;
+export type AdminRealtimeEvent={type:'admin.ready'}|{type:'admin.invalidate';topic:'members'|'activity'}|AdminChatStreamEvent;
 export function openAdminRealtime(token:string,onEvent:(event:AdminRealtimeEvent)=>void):WebSocket{
  if(!/^[A-Za-z0-9_-]{40,128}$/.test(token))throw new Error('Sesión administrativa inválida');
  const url=API.replace(/^http/,'ws')+'/ws/admin';
@@ -137,7 +137,7 @@ export function openAdminRealtime(token:string,onEvent:(event:AdminRealtimeEvent
   try{
    const value=JSON.parse(String(event.data)) as Partial<AdminRealtimeEvent>;
    if(value.type==='admin.ready')onEvent({type:'admin.ready'});
-   if(value.type==='admin.invalidate'&&value.topic==='members')
+   if(value.type==='admin.invalidate'&&(value.topic==='members'||value.topic==='activity'))
      onEvent({type:'admin.invalidate',topic:value.topic});
    if(value.type==='admin.chat.message'||value.type==='admin.chat.updated'){
      const data=value as Partial<Extract<AdminChatStreamEvent,{type:'admin.chat.message'|'admin.chat.updated'}>>;

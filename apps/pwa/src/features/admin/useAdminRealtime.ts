@@ -12,8 +12,9 @@ type Options={
  setError:(message:string)=>void;
  setRealtime:(state:RealtimeState)=>void;
  setChatEvent:(event:AdminChatStreamEvent|null)=>void;
+ onActivity:()=>void;
 };
-export function useAdminRealtime({session,refreshMembers,refreshDuplicateAlerts,setSession,setError,setRealtime,setChatEvent}:Options):void{
+export function useAdminRealtime({session,refreshMembers,refreshDuplicateAlerts,setSession,setError,setRealtime,setChatEvent,onActivity}:Options):void{
  useEffect(()=>{
    if(!session){setRealtime('waiting');return;}
    let active=true,socket:WebSocket|null=null,timer:ReturnType<typeof setTimeout>|null=null;
@@ -37,6 +38,7 @@ export function useAdminRealtime({session,refreshMembers,refreshDuplicateAlerts,
          if(!active||socket!==opened)return;
          if(event.type==='admin.ready'){retry=1000;setRealtime('connected');void refreshMembers(session.token);void refreshDuplicateAlerts(session.token);}
          if(event.type==='admin.invalidate'&&event.topic==='members'){void refreshMembers(session.token);void refreshDuplicateAlerts(session.token);}
+         if(event.type==='admin.ready'||event.type==='admin.invalidate'||event.type==='admin.chat.read'||event.type==='admin.chat.message')onActivity();
          if(event.type.startsWith('admin.chat.'))setChatEvent(event as AdminChatStreamEvent);
        });
        socket=opened;
@@ -106,5 +108,5 @@ export function useAdminRealtime({session,refreshMembers,refreshDuplicateAlerts,
      window.removeEventListener('offline',resume);
      socket?.close();
    };
- },[session,refreshMembers,refreshDuplicateAlerts]);
+ },[session,refreshMembers,refreshDuplicateAlerts,onActivity]);
 }
