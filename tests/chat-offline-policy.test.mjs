@@ -159,8 +159,8 @@ test('G: vault migration verifies before replacing the same SQLite key; failures
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const key='havana-v2-chat-local-v1',original=JSON.stringify({session,outbox:[message('preserve')],draft:'keep'}),rows=new Map([[key,original]]),writes=[];
  let fail=false;
- const vault={seal:async(k,v)=>{if(fail)throw Error('key unavailable');return Buffer.from(k+'\\n'+v).toString('base64');},
- open:async(k,v)=>{const clear=Buffer.from(v,'base64').toString();if(!clear.startsWith(k+'\\n'))throw Error('wrong record');return clear.slice(k.length+1);}};
+ const vault={seal:async(k,v)=>{if(fail)throw Error('key unavailable');return Buffer.from(k+'|'+v).toString('base64');},
+ open:async(k,v)=>{const clear=Buffer.from(v,'base64').toString();if(!clear.startsWith(k+'|'))throw Error('wrong record');return clear.slice(k.length+1);}};
  const storage={getItem:async k=>rows.get(k)??null,setItem:async(k,v)=>{writes.push('write');rows.set(k,v);},removeItem:async k=>{writes.push('remove');rows.delete(k);}};
  const exports={};runInNewContext(code,{exports,Map,Promise,Error,require:n=>n==='expo'?{requireOptionalNativeModule:()=>vault}:{__esModule:true,default:storage}});
  fail=true;await assert.rejects(exports.readPrivateNativeRecord(key));assert.equal(rows.get(key),original);assert.equal(writes.length,0);

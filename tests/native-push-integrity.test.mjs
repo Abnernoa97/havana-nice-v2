@@ -112,3 +112,26 @@ test('The existing monogram is embedded as a white transparent 96px native notif
  assert.match(sw,/icon:'\/icons\/havana-nice-192.png'/);
  assert.doesNotMatch(sw,/havana-nice-notification\.png/);
 });
+
+test('H: adaptive launcher uses original artwork fitted within the circular safe zone, with unchanged iPhone and notification assets',()=>{
+ const cfg=JSON.parse(read('apps/android/app.json')).expo;
+ assert.equal(cfg.android.adaptiveIcon.foregroundImage,'../pwa/public/icons/havana-nice-android-adaptive.png');
+ assert.equal(cfg.android.icon,'../pwa/public/icons/havana-nice-512.png');
+ assert.equal(cfg.icon,'../pwa/public/icons/havana-nice-512.png');
+ const png=readFileSync(new URL('../apps/pwa/public/icons/havana-nice-android-adaptive.png',import.meta.url));
+ const size=432;
+ assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size);assert.equal(png[24],8);assert.equal(png[25],2);
+ const chunks=[];for(let pos=8;pos<png.length;){const n=png.readUInt32BE(pos);if(png.toString('ascii',pos+4,pos+8)==='IDAT')chunks.push(png.subarray(pos+8,pos+8+n));pos+=12+n;}
+ const bytes=inflateSync(Buffer.concat(chunks));const stride=1+size*3;
+ assert.equal(bytes.length,size*stride);
+ let gold=0,maxRadius=0;
+ for(let y=0;y<size;y++){assert.equal(bytes[y*stride],0);for(let x=0;x<size;x++){
+  const i=y*stride+1+x*3,R=bytes[i],B=bytes[i+2];
+  if(R>100&&R>B+45){gold++;maxRadius=Math.max(maxRadius,Math.hypot(x+.5-size/2,y+.5-size/2));}
+ }}
+ assert.ok(gold>1000);assert.ok(maxRadius<=size*33/108);
+ assert.doesNotMatch(read('apps/pwa/public/sw.js'),/havana-nice-android-adaptive/);
+ const chat=read('apps/android/features/chat/NativeChatSurface.tsx');
+ assert.match(chat,/accessibilityLabel="Entrar a HAVANA NICE" accessibilityState/);
+ assert.match(chat,/accessibilityLabel="Cancelar respuesta"/);
+});

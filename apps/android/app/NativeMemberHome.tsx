@@ -122,7 +122,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
       <Pressable accessibilityRole="button" onPress={()=>setProfileActivity(false)} style={styles.back}><Text style={styles.backLabel}>‹ Mi perfil</Text></Pressable>
       <NativeNotices activity={activity} push={push} scope="activity" token={token}/>
      </>:checking?<ActivityIndicator size="large" color="#153d31"/>:<>
-      {!mustAdd&&<Pressable onPress={closeProfile} accessibilityLabel="Cerrar perfil"
+      {!mustAdd&&<Pressable accessibilityRole="button" onPress={closeProfile} accessibilityLabel="Cerrar perfil"
        style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>}
       <View style={styles.bigAvatar}>{avatar(profile.own?.photoUrl,displayName,104)}</View>
       <Text style={styles.profileTitle}>{mustAdd?'Tu foto de perfil':'Mi perfil'}</Text>

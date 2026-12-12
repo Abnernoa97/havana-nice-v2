@@ -11,7 +11,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "versionCode": 49,
       "adaptiveIcon": {
-        "foregroundImage": "../pwa/public/icons/havana-nice-512.png",
+        "foregroundImage": "../pwa/public/icons/havana-nice-android-adaptive.png",
         "backgroundColor": "#0D2A23"
       },
       "icon": "../pwa/public/icons/havana-nice-512.png",

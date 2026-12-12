@@ -72,7 +72,8 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
               accessibilityLabel="Tu nombre" style={styles.input} value={name}
               onChangeText={setName} maxLength={28} autoCapitalize="none" autoCorrect={false} placeholder="Tu nombre"
             />
-            <Pressable onPress={() => void join()} disabled={joining || !name.trim()} style={styles.joinButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Entrar a HAVANA NICE" accessibilityState={{disabled:joining||!name.trim(),busy:joining}}
+              onPress={() => void join()} disabled={joining || !name.trim()} style={styles.joinButton}>
               <Text style={styles.joinText}>{joining ? 'Conectando…' : 'Entrar a HAVANA NICE'}</Text>
             </Pressable>
             {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -108,14 +109,14 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
               </Pressable>:null}
             {editing ? <View style={styles.replyPreview}>
               <Text style={styles.replyPreviewText}>Editando mensaje</Text>
-              <Pressable disabled={savingEdit} onPress={finishEditing}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Terminar edición" accessibilityState={{disabled:savingEdit}} disabled={savingEdit} onPress={finishEditing}>
                 <Text style={styles.replyCancel}>Cancelar</Text>
               </Pressable>
             </View>:null}
             {replyTo && !editing ? (
               <View style={styles.replyPreview}>
                 <Text style={styles.replyPreviewText}>Respondiendo: {replyTo.text.slice(0,65)}</Text>
-                <Pressable onPress={() => setReplyTo(null)}><Text style={styles.replyCancel}>Cancelar</Text></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Cancelar respuesta" onPress={() => setReplyTo(null)}><Text style={styles.replyCancel}>Cancelar</Text></Pressable>
               </View>
             ) : null}
             {typing ? <View style={styles.typingIndicator} accessibilityLiveRegion="polite">
