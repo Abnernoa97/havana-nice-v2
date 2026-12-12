@@ -64,17 +64,42 @@ export function createMemberNoticeInbox(read:Read,write:Mark,isDenied:(error:unk
   });
   return task.promise;
  };
- const mark=async(id?:string,scope?:MemberNoticeScope)=>{
-  if(!active||snapshot.marking)return;
-  publish({marking:true,error:''});
+ // Serialize distinct taps instead of dropping them while a read is pending.
+ type ReadJob={id?:string;scope?:MemberNoticeScope;key:string;done:()=>void;promise:Promise<void>};
+ const queued=new Map<string,ReadJob>();
+ let draining=false;
+ const drain=async()=>{
+  if(draining||!active)return;
+  draining=true;publish({marking:true,error:''});
   try{
-   await write(id,scope);
-   // No optimistic decrement: the server knows the exact unread total,
-   // including notices outside the latest 60 rows.
-   await refresh(true);
-  }catch(error){
-   report(error,'No se pudo marcar como leído.');
-  }finally{publish({marking:false});}
+   while(queued.size&&active){
+    const batch=[...queued.values()];
+    let failed:unknown=null,changed=false;
+    for(const job of batch){
+     if(!active)break;
+     try{await write(job.id,job.scope);changed=true;}
+     catch(error){failed=error;if(isDenied(error))break;}
+    }
+    // The server is the authority for counts and OS notification dismissal.
+    if(changed&&active&&(failed===null||!isDenied(failed)))await refresh(true);
+    if(failed!==null)report(failed,'No se pudo marcar como leído.');
+    for(const job of batch){queued.delete(job.key);job.done();}
+    if(failed!==null&&isDenied(failed))break;
+   }
+  }finally{
+   // Never retain unsent actions from a suspended or revoked session.
+   for(const job of queued.values())job.done();
+   queued.clear();draining=false;publish({marking:false});
+  }
+ };
+ const mark=(id?:string,scope?:MemberNoticeScope):Promise<void>=>{
+  if(!active){publish({error:'Sin conexión. Vuelve a tocar la notificación al recuperar internet.'});return Promise.resolve();}
+  const key=id?'id:'+id:'scope:'+(scope||'all');
+  const old=queued.get(key);if(old)return old.promise;
+  let done!:()=>void;
+  const promise=new Promise<void>(resolve=>{done=resolve;});
+  queued.set(key,{id,scope,key,done,promise});
+  void drain();return promise;
  };
  return {getSnapshot,subscribe,setActive,refresh,mark};
 }

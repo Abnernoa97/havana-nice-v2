@@ -25,7 +25,7 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
    </Text>:<FlatList style={s.list} data={section.items} keyExtractor={item=>item.id} extraData={visible}
     initialNumToRender={5} maxToRenderPerBatch={5} windowSize={5} removeClippedSubviews={false}
     onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={viewabilityConfig}
-    renderItem={({item,index})=><View style={[s.card,!item.readAt&&s.unread,item.attachment&&s.mediaCard]}>
+    renderItem={({item,index})=>{const Card=admin?View:Pressable;return <Card {...(!admin?{onPress:()=>{if(!item.readAt)void mark(item.id);},accessibilityRole:'button' as const,accessibilityLabel:memberNoticeMessage(item)+(item.readAt?', leída':', marcar como leída')}:{})} style={[s.card,!item.readAt&&s.unread,item.attachment&&s.mediaCard]}>
      {!item.readAt&&<Text style={[s.dot,item.attachment&&s.mediaDot]}>•</Text>}
      <View style={[s.copy,item.attachment&&s.mediaCopy]}>
       <Text style={s.name}>{memberNoticeMessage(item)}</Text>
@@ -37,12 +37,12 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
        </Pressable>}
       {!admin&&<Text style={s.time}>{new Date(item.createdAt).toLocaleString('es-MX')}</Text>}
      </View>
-     {!item.readAt&&<Pressable accessibilityRole="button"
+     {admin&&!item.readAt&&<Pressable accessibilityRole="button"
       accessibilityLabel={'Marcar leída la notificación de '+item.name}
       disabled={marking} onPress={()=>void mark(item.id)} style={[s.mark,item.attachment&&{alignSelf:'flex-end'}]}>
       <Text style={s.markLabel}>Leída</Text>
      </Pressable>}
-    </View>}/>}
+    </Card>;}}/>}
  </View>;
 }
 const s=StyleSheet.create({

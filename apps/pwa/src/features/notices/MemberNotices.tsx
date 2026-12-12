@@ -14,18 +14,23 @@ export default function MemberNotices({activity,scope,token}:{activity:MemberNot
    !items.length?<p className="hn-notices-empty">{admin?'Sin notificaciones.':'Sin actividad.'}</p>:
    <div className="hn-notices-list">
     {items.map(item=><article key={item.id}
+     {...(!admin?{onClick:()=>{if(!item.readAt)void mark(item.id);}}:{})}
      className={'hn-notice'+(item.readAt?'':' hn-notice-unread')+(item.attachment?' hn-notice-with-media':'')}>
      {!item.readAt&&<div className="hn-notice-dot" aria-hidden="true">•</div>}
      <div className="hn-notice-copy">
-      <strong>{memberNoticeMessage(item)}</strong>
-      {item.preview&&<p>{item.preview}</p>}
+      {!admin?<button type="button" className="hn-activity-tap"
+       aria-label={memberNoticeMessage(item)+(item.readAt?', leída':', marcar como leída')}
+       onClick={event=>{event.stopPropagation();if(!item.readAt)void mark(item.id);}}>
+       <strong>{memberNoticeMessage(item)}</strong>
+       {item.preview&&<span className="hn-activity-preview">{item.preview}</span>}
+       <small>{new Date(item.createdAt).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}</small>
+      </button>:<><strong>{memberNoticeMessage(item)}</strong>{item.preview&&<p>{item.preview}</p>}</>}
       {item.attachment&&<NoticeAttachment key={token+item.id} token={token} id={item.id} attachment={item.attachment}/>}
       {item.kind==='admin.announcement'&&item.targetId.startsWith('https://')&&
        <a href={item.targetId} target="_blank" rel="noopener noreferrer" className="hn-notice-external-link">Abrir enlace ↗</a>}
-      {!admin&&<small>{new Date(item.createdAt).toLocaleString('es-MX',
-       {dateStyle:'medium',timeStyle:'short'})}</small>}
+
      </div>
-     {!item.readAt&&<button type="button" aria-label={'Marcar como leída: '+item.name}
+     {admin&&!item.readAt&&<button type="button" aria-label={'Marcar como leída: '+item.name}
       disabled={marking} onClick={()=>void mark(item.id)}>Leída</button>}
     </article>)}
    </div>}

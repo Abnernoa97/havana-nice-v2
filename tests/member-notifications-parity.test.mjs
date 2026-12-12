@@ -114,12 +114,15 @@ test('Network failure retains known unread count but authorization error clears 
  mode=1;await store.refresh(true);assert.equal(store.getSnapshot().inbox.unread,5);
  mode=2;await store.refresh(true);assert.equal(store.getSnapshot().inbox,null);
 });
-test('Read buttons serialize writes and failed writes do not fabricate a new count',async()=>{
- let writes=0,resolve;
- const store=createNativeNoticeInbox(async()=>noticeData(6),()=>{writes++;return new Promise(r=>{resolve=r;});},()=>false);
+test('Read taps serialize distinct IDs, deduplicate repeated taps and preserve confirmed counts',async()=>{
+ const writes=[],resolvers=[];
+ const store=createNativeNoticeInbox(async()=>noticeData(6),id=>{writes.push(id);return new Promise(r=>{resolvers.push(r);});},()=>false);
  store.setActive(true);await store.refresh();
- const first=store.mark('one');await store.mark('two');assert.equal(writes,1);
- resolve();await first;assert.equal(store.getSnapshot().inbox.unread,6);
+ const first=store.mark('one'),second=store.mark('two');
+ assert.equal(store.mark('one'),first);assert.equal(writes.length,1);
+ resolvers.shift()();await first;
+ assert.equal(writes.length,2);assert.equal(writes[1],'two');
+ resolvers.shift()();await second;assert.equal(store.getSnapshot().inbox.unread,6);
  const failed=createNativeNoticeInbox(async()=>noticeData(7),async()=>{throw Error('no');},()=>false);
  failed.setActive(true);await failed.refresh();await failed.mark();
  assert.equal(failed.getSnapshot().inbox.unread,7);assert.equal(failed.getSnapshot().error,'no');
@@ -227,4 +230,13 @@ test('Notice photo pool shares a grant before viewability, reuses it until expir
  assert.match(phone,/photo\?photoPool.get\(id\):getNoticeAttachment\(token,id,abort.signal\)/);
  assert.match(phone,/cache:'force-cache'/);
  assert.match(phone,/photoPool.peek\(id\)/);
+});
+
+test('Profile activity reads on the row tap without navigating or touching administrator announcements',()=>{
+ const web=read('apps/pwa/src/features/notices/MemberNotices.tsx'),native=read('apps/android/features/notices/NativeNotices.tsx');
+ assert.match(web,/className="hn-activity-tap"/);
+ assert.match(web,/event\.stopPropagation\(\);if\(!item\.readAt\)void mark\(item\.id\)/);
+ assert.match(native,/const Card=admin\?View:Pressable/);
+ assert.match(native,/onPress:\(\)=>\{if\(!item\.readAt\)void mark\(item\.id\);\}/);
+ for(const ui of [web,native])assert.match(ui,/\{admin&&!item\.readAt&&</);
 });

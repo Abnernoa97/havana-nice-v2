@@ -41,3 +41,9 @@
 .hn-notice-full-media{width:100%;height:100%;display:grid;place-items:center}
 .hn-notice-full-media img,.hn-notice-full-media video{display:block;width:100%;height:100%;object-fit:contain}
 .hn-notice .hn-notice-viewer-close{position:absolute;z-index:2;top:calc(env(safe-area-inset-top,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);width:46px;height:46px;border-radius:50%;background:#333b;color:#fff;font-size:21px}
+
+/* Profile activity: the complete row is the read action, without a second button. */
+.hn-notices[aria-label="Actividad personal"] .hn-notice-unread{cursor:pointer}
+.hn-notice .hn-activity-tap{display:grid;gap:7px;width:100%;min-width:0;text-align:left;background:none;color:inherit;padding:0;border:0;border-radius:5px;font-weight:400}
+.hn-activity-preview{font-size:13px;line-height:1.45;color:#53665b;overflow-wrap:anywhere}
+.hn-notice .hn-activity-tap:focus-visible{outline:2px solid #476e57;outline-offset:4px}
