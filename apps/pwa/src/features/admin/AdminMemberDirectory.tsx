@@ -1,4 +1,5 @@
-import type {AdminMember,AdminMemberHistory,AdminDeletionPreview} from '../../services/admin-api';
+import {useState} from 'react';
+import type {AdminMember,AdminMemberHistory,AdminMemberHistoryQuery,AdminDeletionPreview} from '../../services/admin-api';
 
 // Render-only musician directory. Authentication, deletion, D1/R2 calls, realtime
 // socket and refresh handlers are owned exclusively by AdminChatAccess.
@@ -16,6 +17,7 @@ type Props={
  busy:boolean;
  releaseBusy:string;
  onToggleMember:(person:AdminMember)=>void|Promise<void>;
+ onLoadHistory:(person:AdminMember,query:AdminMemberHistoryQuery)=>void|Promise<void>;
  onRemoveMember:(person:AdminMember)=>void|Promise<void>;
  onReleaseInstallation:(person:AdminMember)=>void|Promise<void>;
  onInspectMemberData:(person:AdminMember)=>void|Promise<void>;
@@ -58,15 +60,61 @@ const modules:Record<string,string>={
 };
 function actionLabel(item:AdminMemberHistory['events'][number]):string{
  if(item.event_type==='module.open')return 'Abrió '+(modules[item.detail||'']||item.detail||'una sección');
- if(item.event_type==='audio.play')return 'Escuchó: '+(item.detail||'audio');
+ if(item.event_type==='audio.play')return 'Inició reproducción: '+(item.detail||'audio');
  if(item.event_type==='login')return 'Inició sesión';
  if(item.event_type==='connect')return 'Conectó al Chat';
  return 'Desconectó del Chat';
 }
 
+function ActivityHistory({person,value,loading,error,load}:{person:AdminMember;value?:AdminMemberHistory;loading:boolean;error?:string;load:Props['onLoadHistory']}){
+ const [kind,setKind]=useState<NonNullable<AdminMemberHistoryQuery['kind']>>('all');
+ const [platform,setPlatform]=useState<NonNullable<AdminMemberHistoryQuery['platform']>>('all');
+ const [from,setFrom]=useState(''),[to,setTo]=useState('');
+ const [applied,setApplied]=useState<AdminMemberHistoryQuery>({});
+ const filters=()=>({kind,platform,...(from?{from:new Date(from+'T00:00:00').getTime()}:{}),
+  ...(to?{to:new Date(to+'T00:00:00').setDate(new Date(to+'T00:00:00').getDate()+1)}:{})});
+ const apply=()=>{const query=filters();setApplied(query);void load(person,query);};
+ const format=(date:string|number|null)=>date===null?'Sin registro':new Date(date).toLocaleString('es-MX');
+ return <>
+  <h3>Actividad registrada</h3>
+  <form onSubmit={event=>{event.preventDefault();apply();}} style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end'}}>
+   <label>Acción<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
+    <option value="all">Todas</option><option value="access">Accesos y conexión</option><option value="module">Secciones</option><option value="audio">Reproducciones</option>
+   </select></label>
+   <label>Dispositivo<select value={platform} onChange={e=>setPlatform(e.target.value as typeof platform)}>
+    <option value="all">Todos</option><option value="android">Android nativo</option><option value="iphone">iPhone PWA</option>
+   </select></label>
+   <label>Desde<input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
+   <label>Hasta<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
+   <button type="submit" disabled={loading}>Consultar / actualizar</button>
+  </form>
+  {loading&&<p role="status">Consultando Cloudflare…</p>}
+  {error&&<p className="a-admin-error" role="alert">{error}</p>}
+  {value&&<>
+   <p className="a-member-count">Inicios de sesión registrados (total): <strong>{value.entries}</strong></p>
+   {value.summary&&<dl className="a-member-impact-summary">
+    <dt>Última confirmación de lectura del Chat</dt><dd>{format(value.summary.lastChatRead?.at??null)}</dd>
+    <dt>Último mensaje enviado (registro conservado)</dt><dd>{format(value.summary.lastChatSend)}</dd>
+    <dt>Última notificación marcada como leída</dt><dd>{format(value.summary.lastNoticeRead)}</dd>
+   </dl>}
+   {value.events.length===0?<p>Sin actividad registrada para esta consulta.</p>:
+    <div className="a-member-events">{groupedDays(value.events).map(([day,events])=>
+     <section key={day} className="a-member-day"><h4>{day}</h4>
+      {events.map((event,index)=><div className="a-member-event" key={event.event_id||event.occurred_at+'-'+index}>
+       <strong>{actionLabel(event)} · {new Date(event.occurred_at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</strong>
+       <span>{event.platform}{event.operating_system?' · '+event.operating_system:''}</span>
+       {event.device_name&&<span>{event.device_name}{event.device_model&&event.device_model!=='K'?' · '+event.device_model:''}</span>}
+      </div>)}
+     </section>)}</div>}
+   {value.nextCursor&&<button type="button" disabled={loading} onClick={()=>void load(person,{...applied,cursor:value.nextCursor!})}>Cargar actividad anterior</button>}
+   <small>{value.since}</small>
+  </>}
+ </>;
+}
+
 export default function AdminMemberDirectory({
  members,loaded,expanded,history,historyLoading,historyErrors,impact,impactLoading,
- impactErrors,removing,busy,releaseBusy,onToggleMember,onRemoveMember,
+ impactErrors,removing,busy,releaseBusy,onToggleMember,onLoadHistory,onRemoveMember,
  onReleaseInstallation,onInspectMemberData,
 }:Props){
  return (
@@ -95,28 +143,8 @@ export default function AdminMemberDirectory({
            </button>
          </div>
          {expanded===person.actor_id&&<div className="a-member-history">
-           <h3>Actividad registrada</h3>
-           {historyLoading===person.actor_id?<p>Cargando datos desde Cloudflare…</p>:
-             historyErrors[person.actor_id]?<p className="a-admin-error" role="alert">{historyErrors[person.actor_id]}</p>:
-             !history[person.actor_id]?<p>Sin datos de historial disponibles.</p>:
-             <>
-               <p className="a-member-count">Entradas registradas: <strong>{history[person.actor_id]?.entries ?? 0}</strong></p>
-               {history[person.actor_id]?.events.length===0?
-                 <p>Sin historial registrado. Las entradas anteriores a la activación de este registro no se pueden reconstruir.</p>:
-                 <div className="a-member-events">
-                  {groupedDays(history[person.actor_id]!.events).map(([day,events])=>
-                   <section key={day} className="a-member-day">
-                    <h4>{day}</h4>
-                    {events.map((event,index)=><div className="a-member-event"
-                     key={event.occurred_at+'-'+index}>
-                     <strong>{actionLabel(event)} · {new Date(event.occurred_at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</strong>
-                     <span>{event.platform}{event.operating_system?' · '+event.operating_system:''}</span>
-                     {event.device_name&&<span>{event.device_name}{event.device_model&&event.device_model!=='K'?' · '+event.device_model:''}</span>}
-                    </div>)}
-                   </section>)}
-                 </div>}
-               <small>{history[person.actor_id]?.since}</small>
-             </>}
+           <ActivityHistory key={person.actor_id} person={person} value={history[person.actor_id]}
+            loading={historyLoading===person.actor_id} error={historyErrors[person.actor_id]} load={onLoadHistory}/>
            <div className="a-member-impact">
                <div className="a-member-installation">
                  <strong>{person.installation_bound===1?'Dispositivo único vinculado':'Dispositivo aún sin vincular'}</strong>

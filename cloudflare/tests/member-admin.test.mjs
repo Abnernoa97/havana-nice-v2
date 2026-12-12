@@ -15,13 +15,16 @@ class FakeDB{
       if(sql.startsWith('SELECT actor_id,display_name FROM chat_members'))return this.members.get(args[0])||null;
       if(sql.startsWith('SELECT actor_id FROM chat_members'))return this.members.get(args[0])||null;
       if(sql.startsWith('SELECT COUNT(*) AS entries'))return {entries:2};
+      if(sql.startsWith('SELECT last_read_seq,updated_at'))return {last_read_seq:42,updated_at:'2026-12-12T10:00:00.000Z'};
+      if(sql.startsWith('SELECT created_at FROM chat_messages'))return null;
+      if(sql.startsWith('SELECT MAX(read_at) AS read_at FROM ('))return {read_at:null};
       if(sql.includes('AS historyEvents'))return {sessions:2,messages:3,reactions:1,receipts:1,historyEvents:4,chatMedia:2,familyMedia:1,pendingUploads:0,calendarAssignments:1};
       if(sql.startsWith('SELECT COUNT(*) AS remaining FROM r2_member_delete_queue'))return {remaining:0};
 
       throw Error('Unexpected first: '+sql);
     },
     all:async()=>{
-      if(sql.startsWith('SELECT event_type,occurred_at'))return {results:[]};
+      if(sql.includes('AS event_id,')&&sql.includes('ORDER BY occurred_at DESC,id DESC LIMIT ?'))return {results:this.historyRows?.filter(row=>row.event_id.startsWith(sql.startsWith("SELECT 'a:'")?'a:':'m:')).filter(row=>args.length<6||row.occurred_at<args[args.length-4]||(row.occurred_at===args[args.length-3]&&row.event_id<args[args.length-2])).slice(0,args[args.length-1])||[]};
       throw Error('Unexpected all: '+sql);
     },
     run:async()=>{
@@ -208,4 +211,23 @@ test('member deletion preview rejects invalid or absent members',async()=>{
  assert.equal(invalid.status,400);
  assert.equal(missing.status,404);
  assert.equal(e.DB.statements.length,0);
+});
+
+
+test('member history supports bounded stable cursors, validated filters and real last read marker',async()=>{
+ const e=await env();
+ e.DB.historyRows=Array.from({length:61},(_,i)=>({event_id:'a:'+String(100-i),event_type:'login',occurred_at:100000-i,platform:'Android nativo',operating_system:'',device_name:'',device_model:null,detail:''}));
+ const url='/api/chat/admin/member-history?actorId='+encodeURIComponent(actor);
+ const page=await handler(e,'GET',url);
+ assert.equal(page.status,200);assert.equal(page.body.events.length,60);
+ assert.equal(page.body.summary.lastChatRead.sequence,42);
+ assert.ok(page.body.nextCursor);
+ const next=await handler(e,'GET',url+'&cursor='+encodeURIComponent(page.body.nextCursor));
+ assert.equal(next.status,200);assert.equal(next.body.events.length,1);
+ assert.equal(next.body.events[0].event_id,'a:40');
+ assert.equal(next.body.nextCursor,null);
+ assert.equal(next.body.summary,undefined);
+ assert.equal((await handler(e,'GET',url+'&kind=unknown')).status,400);
+ assert.equal((await handler(e,'GET',url+'&from=20&to=10')).status,400);
+ assert.equal((await handler(e,'GET',url+'&cursor=bad')).status,400);
 });

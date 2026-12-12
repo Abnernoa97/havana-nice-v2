@@ -58,15 +58,19 @@ export function adminCreateMember(token:string,displayName:string){
  return api<{member:AdminMember}>('/api/chat/admin/members',authenticated(token,{method:'POST',body:JSON.stringify({displayName})}));
 }
 export type AdminMemberHistoryEvent={
- event_type:'login'|'connect'|'disconnect'|'module.open'|'audio.play';occurred_at:number;
+ event_id?:string;event_type:'login'|'connect'|'disconnect'|'module.open'|'audio.play';occurred_at:number;
  detail?:string;
  platform:string;operating_system:string;device_name:string;device_model:string|null;
 };
+export type AdminMemberHistoryQuery={kind?:'all'|'access'|'module'|'audio';platform?:'all'|'android'|'iphone';from?:number;to?:number;cursor?:string};
 export type AdminMemberHistory={
- entries:number;events:AdminMemberHistoryEvent[];since:string;
+ entries:number;events:AdminMemberHistoryEvent[];since:string;nextCursor?:string|null;
+ summary?:{lastChatRead:{sequence:number;at:string}|null;lastChatSend:string|null;lastNoticeRead:number|null};
 };
-export function adminMemberHistory(token:string,actorId:string){
- return api<AdminMemberHistory>('/api/chat/admin/member-history?actorId='+encodeURIComponent(actorId),authenticated(token));
+export function adminMemberHistory(token:string,actorId:string,query:AdminMemberHistoryQuery={}){
+ const params=new URLSearchParams({actorId});
+ for(const [key,value] of Object.entries(query))if(value!==undefined&&value!=='')params.set(key,String(value));
+ return api<AdminMemberHistory>('/api/chat/admin/member-history?'+params.toString(),authenticated(token));
 }
 export type AdminDeletionImpact={
  sessions:number;messages:number;reactions:number;receipts:number;

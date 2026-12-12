@@ -2,7 +2,7 @@
 // shared form feedback remain with the persistent Admin controller.
 import {useCallback,useRef,useState,type Dispatch,type SetStateAction,type FormEvent} from 'react';
 import {adminMembers,adminCreateMember,adminMemberHistory,adminDeletionPreview,adminRemoveMember,adminRetryMemberMediaCleanup,adminDuplicateLogins,adminReviewDuplicateLogin,adminReleaseInstallation,
- type AdminSession,type AdminMember,type AdminMemberHistory,type AdminDeletionPreview,type AdminDuplicateLoginAlert,isAdminUnauthorized} from '../../services/admin-api';
+ type AdminSession,type AdminMember,type AdminMemberHistory,type AdminMemberHistoryQuery,type AdminDeletionPreview,type AdminDuplicateLoginAlert,isAdminUnauthorized} from '../../services/admin-api';
 
 type Options={
  session:AdminSession|null;name:string;busy:boolean;
@@ -16,6 +16,8 @@ export function useAdminMemberOperations({session,name,busy,setName,setBusy,setS
  const [loaded,setLoaded]=useState(false);
  const [expanded,setExpanded]=useState('');
  const [history,setHistory]=useState<Record<string,AdminMemberHistory>>({});
+ const historyRequest=useRef(0);
+ const currentToken=useRef(session?.token);currentToken.current=session?.token;
  const [historyLoading,setHistoryLoading]=useState('');
  const [historyErrors,setHistoryErrors]=useState<Record<string,string>>({});
  const [impact,setImpact]=useState<Record<string,AdminDeletionPreview>>({});
@@ -55,19 +57,32 @@ export function useAdminMemberOperations({session,name,busy,setName,setBusy,setS
    }
  },[]);
 
- async function toggleMember(person:AdminMember){
-   if(expanded===person.actor_id){setExpanded('');return;}
-   setExpanded(person.actor_id);
+ async function loadHistory(person:AdminMember,query:AdminMemberHistoryQuery={}){
    if(!session)return;
-   setHistoryLoading(person.actor_id);
-   setHistory(previous=>{const next={...previous};delete next[person.actor_id];return next;});
-   setHistoryErrors(previous=>{const next={...previous};delete next[person.actor_id];return next;});
+   const id=person.actor_id,request=++historyRequest.current,token=session.token;
+   const current=()=>historyRequest.current===request&&currentToken.current===token;
+   setHistoryLoading(id);
+   setHistoryErrors(previous=>({...previous,[id]:''}));
    try{
-     const value=await adminMemberHistory(session.token,person.actor_id);
-     setHistory(previous=>({...previous,[person.actor_id]:value}));
-   }catch{
-     setHistoryErrors(previous=>({...previous,[person.actor_id]:'No se pudo consultar el historial en Cloudflare. Cierra y vuelve a abrir para reintentar.'}));
-   }finally{setHistoryLoading(current=>current===person.actor_id?'':current);}
+     const value=await adminMemberHistory(token,id,query);
+     if(!current())return;
+     setHistory(previous=>{
+      if(!query.cursor||!previous[id])return {...previous,[id]:value};
+      const old=previous[id],known=new Set(old.events.map(event=>event.event_id).filter(Boolean));
+      return {...previous,[id]:{...old,...value,summary:value.summary||old.summary,
+       events:[...old.events,...value.events.filter(event=>!event.event_id||!known.has(event.event_id))]}};
+     });
+   }catch(reason){
+     if(!current())return;
+     if(isAdminUnauthorized(reason)){setSession(null);setError('Tu sesión de Administrador expiró.');return;}
+     setHistoryErrors(previous=>({...previous,[id]:'No se pudo consultar el historial. Conservamos la última consulta; reintenta.'}));
+   }finally{if(current())setHistoryLoading('');}
+ }
+ async function toggleMember(person:AdminMember){
+   if(expanded===person.actor_id){historyRequest.current++;setHistoryLoading('');setExpanded('');return;}
+   setExpanded(person.actor_id);
+   setHistory(previous=>{const next={...previous};delete next[person.actor_id];return next;});
+   await loadHistory(person);
  }
  // A separate, strictly read-only audit: no trash action and no mutation.
  // The Administrator can inspect real D1 counts without taking any risk.
@@ -196,11 +211,12 @@ export function useAdminMemberOperations({session,name,busy,setName,setBusy,setS
  }
 
  function resetMemberData(){
+   historyRequest.current++;setHistoryLoading('');
    setMembers([]);setLoaded(false);
    setExpanded('');setHistory({});setHistoryErrors({});setImpact({});setImpactErrors({});setDuplicateAlerts([]);setCleanupRetry(null);
  }
  return {members,loaded,expanded,history,historyLoading,historyErrors,impact,impactLoading,impactErrors,
    removing,cleanupRetry,cleanupBusy,duplicateAlerts,duplicateBusy,releaseBusy,rosterRequest,
-   refreshMembers,refreshDuplicateAlerts,toggleMember,inspectMemberData,removeMember,retryMediaCleanup,
+   refreshMembers,refreshDuplicateAlerts,toggleMember,loadHistory,inspectMemberData,removeMember,retryMediaCleanup,
    reviewDuplicateAlert,releaseInstallation,addMember,resetMemberData};
 }

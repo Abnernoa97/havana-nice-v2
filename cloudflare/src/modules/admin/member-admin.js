@@ -2,6 +2,7 @@
 // irreversible database removal. No raw UA/IP, passwords or tokens in audit.
 import {verifyAdminSession} from './admin-auth.js';
 import {notifyAdminClients} from './admin-realtime.js';
+import {parseMemberHistoryQuery,readMemberHistory} from './member-history.js';
 import {cleanupMemberMedia,pendingMemberMedia} from '../../shared/member-media-cleanup.js';
 
 const ID=/^member:(?:[a-z0-9_-]{1,28}|[0-9a-f-]{36})$/i;
@@ -81,31 +82,11 @@ export async function handleAdminMemberManagement(request,env,url,origin,respond
    const member=await env.DB.prepare('SELECT actor_id FROM chat_members WHERE actor_id=?')
      .bind(actorId).first();
    if(!member)return reply(respond,origin,{error:'Miembro no encontrado'},404);
-   const [counts,events]=await Promise.all([
-     env.DB.prepare("SELECT COUNT(*) AS entries FROM chat_access_events WHERE actor_id=? AND event_type='login'")
-       .bind(actorId).first(),
-     env.DB.prepare(
-       'SELECT event_type,occurred_at,platform,'+
-       "CASE WHEN device_model='K' AND operating_system='Android 10' THEN 'Android (versión no disponible)' ELSE operating_system END AS operating_system,"+
-       "device_name,CASE WHEN device_model='K' THEN NULL ELSE device_model END AS device_model "+
-       'FROM chat_access_events WHERE actor_id=? ORDER BY occurred_at DESC LIMIT 100'
-     ).bind(actorId).all()
-   ]);
-   let activity=[];
-   try{
-    const recent=await env.DB.prepare(
-     'SELECT event_type,detail,occurred_at,platform FROM member_activity_events '+
-     'WHERE actor_id=? ORDER BY occurred_at DESC LIMIT 150'
-    ).bind(actorId).all();
-    activity=(recent.results||[]).map(row=>({
-     event_type:row.event_type,detail:row.detail,occurred_at:row.occurred_at,
-     platform:row.platform,operating_system:'',device_name:'',device_model:null
-    }));
-   }catch{/* Migration is additive: the existing access history stays available. */}
-   const combined=[...(events.results||[]),...activity]
-    .sort((a,b)=>b.occurred_at-a.occurred_at).slice(0,180);
-   return reply(respond,origin,{entries:Number(counts?.entries||0),events:combined,
-     since:'Solo actividad registrada desde su activación; no se inventan acciones anteriores.'});
+   const query=parseMemberHistoryQuery(url.searchParams);
+   if(!query)return reply(respond,origin,{error:'Filtro de actividad inválido'},400);
+   try{return reply(respond,origin,await readMemberHistory(env.DB,actorId,query));}
+   catch{return reply(respond,origin,{error:'Historial no disponible. Reintenta la consulta.'},503);}
+
  }
  if(url.pathname==='/api/chat/admin/member-delete-preview' && request.method==='GET'){
    const actorId=url.searchParams.get('actorId')||'';

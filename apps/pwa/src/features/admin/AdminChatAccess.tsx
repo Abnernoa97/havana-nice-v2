@@ -36,7 +36,7 @@ export default function AdminChatAccess({section}:{section:Section}){
  const [notice,setNotice]=useState('');
  const {members,loaded,expanded,history,historyLoading,historyErrors,impact,impactLoading,impactErrors,
    removing,cleanupRetry,cleanupBusy,duplicateAlerts,duplicateBusy,releaseBusy,rosterRequest,
-   refreshMembers,refreshDuplicateAlerts,toggleMember,inspectMemberData,removeMember,retryMediaCleanup,
+   refreshMembers,refreshDuplicateAlerts,toggleMember,loadHistory,inspectMemberData,removeMember,retryMediaCleanup,
    reviewDuplicateAlert,releaseInstallation,addMember,resetMemberData}=
    useAdminMemberOperations({session,name,busy,setName,setBusy,setSession,setError,setNotice});
  const [realtime,setRealtime]=useState<'waiting'|'connected'|'reconnecting'>('waiting');
@@ -222,7 +222,7 @@ export default function AdminChatAccess({section}:{section:Section}){
      history={history} historyLoading={historyLoading} historyErrors={historyErrors}
      impact={impact} impactLoading={impactLoading} impactErrors={impactErrors}
      removing={removing} busy={busy} releaseBusy={releaseBusy}
-     onToggleMember={toggleMember} onRemoveMember={removeMember}
+     onToggleMember={toggleMember} onLoadHistory={loadHistory} onRemoveMember={removeMember}
      onReleaseInstallation={releaseInstallation} onInspectMemberData={inspectMemberData}
    />
  </div>;
