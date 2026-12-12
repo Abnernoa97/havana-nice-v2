@@ -3,8 +3,8 @@
 // The encryption key is derived in memory from the existing authorized session.
 const DB_NAME='havana-v2-private-images-v1';
 const STORE='images';
-const MAX_ENTRIES=120;
-const MAX_BYTES=32*1024*1024;
+const MAX_ENTRIES=360;
+const MAX_BYTES=96*1024*1024;
 const MAX_ITEM_BYTES=1_500_000;
 type Row={id:string;iv:Uint8Array<ArrayBuffer>;payload:ArrayBuffer;mime:string;expiresAt:number;size:number;updatedAt:number};
 type Hot={blob:Blob;expiresAt:number;usedAt:number};
@@ -12,6 +12,9 @@ const hot=new Map<string,Hot>();
 const MAX_HOT=28;
 let dbPromise:Promise<IDBDatabase|null>|undefined;
 let writes=0;
+let pruning=false;
+const generations=new Map<string,number>();
+const generation=(token:string)=>generations.get(token)||0;
 const keys=new Map<string,Promise<{prefix:string;key:CryptoKey}>>();
 const available=()=>typeof indexedDB!=='undefined'&&typeof crypto!=='undefined'&&!!crypto.subtle;
 function open():Promise<IDBDatabase|null>{
@@ -57,6 +60,7 @@ function request<T>(db:IDBDatabase,mode:IDBTransactionMode,make:(store:IDBObject
 }
 export async function readPrivateImage(token:string|undefined,id:string):Promise<Blob|null>{
  if(!token||!id)return null;
+ const epoch=generation(token);
  const name=hotKey(token,id),now=Date.now(),warm=hot.get(name);
  if(warm){
   if(warm.expiresAt>now){warm.usedAt=now;return warm.blob;}
@@ -73,25 +77,39 @@ export async function readPrivateImage(token:string|undefined,id:string):Promise
   }
   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv},key,row.payload);
   const blob=new Blob([bytes],{type:row.mime});
+  if(generation(token)!==epoch||row.expiresAt<=Date.now()||!blob.size||blob.size>MAX_ITEM_BYTES)return null;
   remember(token,id,blob,row.expiresAt);
   return blob;
  }catch{return null;}
 }
 async function prune(db:IDBDatabase){
+ if(pruning)return;pruning=true;
  try{
-  const rows=await request<Row[]>(db,'readonly',s=>s.getAll());
-  if(!rows)return;
-  const sorted=rows.sort((a,b)=>a.updatedAt-b.updatedAt);
-  let total=sorted.reduce((n,x)=>n+x.size,0),count=sorted.length;
-  for(const row of sorted){
-   if(row.expiresAt>Date.now()&&count<=MAX_ENTRIES&&total<=MAX_BYTES)break;
-   await request(db,'readwrite',s=>s.delete(row.id));
-   total-=row.size;count--;
-  }
+  // Traverse one record at a time; never materialize a 96 MiB blob array.
+  const rows=await new Promise<Array<Pick<Row,'id'|'expiresAt'|'updatedAt'|'size'>>>(resolve=>{
+   const list:Array<Pick<Row,'id'|'expiresAt'|'updatedAt'|'size'>>=[];
+   const tx=db.transaction(STORE,'readonly'),cursor=tx.objectStore(STORE).openCursor();
+   cursor.onsuccess=()=>{const item=cursor.result;if(!item)return;
+    const r=item.value as Row;list.push({id:r.id,expiresAt:r.expiresAt,updatedAt:r.updatedAt,size:r.size});item.continue();};
+   tx.oncomplete=()=>resolve(list);tx.onerror=()=>resolve([]);tx.onabort=()=>resolve([]);
+  });
+  const expired=rows.filter(r=>r.expiresAt<=Date.now());
+  const live=rows.filter(r=>r.expiresAt>Date.now()).sort((a,b)=>a.updatedAt-b.updatedAt);
+  let bytes=live.reduce((n,r)=>n+r.size,0),count=live.length;
+  for(const row of live){if(count<=MAX_ENTRIES&&bytes<=MAX_BYTES)break;expired.push(row);count--;bytes-=row.size;}
+  // Re-check version inside the delete transaction: a newer write may have
+  // replaced the entry since this sweep began.
+  for(const row of expired)await new Promise<void>(resolve=>{
+   const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),get=store.get(row.id);
+   get.onsuccess=()=>{if(get.result?.updatedAt===row.updatedAt)store.delete(row.id);};
+   tx.oncomplete=()=>resolve();tx.onerror=()=>resolve();tx.onabort=()=>resolve();
+  });
  }catch{/* An unavailable or low-storage Safari DB must not block the image. */}
+ finally{pruning=false;}
 }
 export async function storePrivateImage(token:string|undefined,id:string,blob:Blob,expiresAt:number):Promise<void>{
  if(!token||!id||!blob.size||blob.size>MAX_ITEM_BYTES||!blob.type.startsWith('image/'))return;
+ const epoch=generation(token);
  const until=Math.min(expiresAt,Date.now()+48*60*60*1000);
  if(until<=Date.now())return;
  remember(token,id,blob,until);
@@ -100,6 +118,7 @@ export async function storePrivateImage(token:string|undefined,id:string,blob:Bl
   const db=await open();if(!db)return;
   const {prefix,key}=await material(token),iv=crypto.getRandomValues(new Uint8Array(12));
   const payload=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,await blob.arrayBuffer());
+  if(generation(token)!==epoch||until<=Date.now())return;
   await request(db,'readwrite',s=>s.put({
    id:prefix+':'+id,iv,payload,mime:blob.type,expiresAt:until,size:payload.byteLength,updatedAt:Date.now()
   } satisfies Row));
@@ -118,6 +137,7 @@ export async function deletePrivateImage(token:string|undefined,id:string):Promi
 }
 export async function clearPrivateImagesForToken(token:string|undefined):Promise<void>{
  if(!token)return;
+ generations.set(token,generation(token)+1);
  for(const k of hot.keys())if(k.startsWith(token+'\u0000'))hot.delete(k);
  if(!available())return;
  try{

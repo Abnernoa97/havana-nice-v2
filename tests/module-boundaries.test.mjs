@@ -210,7 +210,8 @@ test('M09: four-column Familia viewer accepts only authorized Worker file grants
  assert.match(ui,/className="hn-family-center-play"/);
  assert.match(ui,/className="hn-family-playing-pause"/);
  assert.match(ui,/<img src=\{item\.thumbnail\} alt="" loading=\{index<6\?\'eager\':\'lazy\'\}/);
- assert.doesNotMatch(ui,/PrivateThumbnail|readPrivateImage|storePrivateImage/);
+ assert.match(ui,/memberToken&&item\.kind==='photo'\?<PrivateThumbnail/);
+ assert.doesNotMatch(ui,/readPrivateImage|storePrivateImage|canvas/);
  assert.match(ui,/loading=\{index<6\?'eager':'lazy'\}/);
  assert.match(ui,/onKeyDown=\{handleKeys\}/);
  assert.doesNotMatch(ui,/durationLabel|durationSeconds/);

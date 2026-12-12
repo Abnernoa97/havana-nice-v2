@@ -128,7 +128,7 @@ export default function MemberFamily({token}:{token:string}){
      <p>{familyAlbumCount(album)}</p></div>
    </div>
    {mediaLoading&&!readyItems?.length?<p className="hn-family-empty">Cargando archivos privados…</p>:
-    readyItems?.length?<FamilyMediaGallery items={readyItems}/>:
+    readyItems?.length?<FamilyMediaGallery items={readyItems} memberToken={token}/>:
     <p className="hn-family-empty">{album.mediaReady?'Todavía no hay fotos ni videos en este álbum.':'El almacenamiento privado de Familia HAVANA NICE aún no está disponible.'}</p>}
   </>:<>
    {directory?.albums.length?<div className="hn-family-grid">

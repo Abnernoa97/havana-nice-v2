@@ -1,7 +1,8 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Animated,AppState,Image,Modal,Platform,Pressable,StatusBar,StyleSheet,Text,View} from 'react-native';
 import {STORY_PLAYBACK_MS,type MemberStory} from '@havana/shared';
 import NativeStoryPhoto from './NativeStoryPhoto';
+import {retainedStoryPhoto,warmRetainedStoryPhoto,discardRetainedStoryPhoto} from '../../storage/storyPhotoCache';
 import NativeStoryConversation from './NativeStoryConversation';
 import NativeStoryReactionShower,{type NativeStoryBurst} from './NativeStoryReactionShower';
 
@@ -23,7 +24,14 @@ export default function NativeStoryViewer({stories,actorId,token,version,
  const elapsed=useRef(0),lastId=useRef('');
  const viewed=useRef(new Set<string>());
  const current=stories[Math.min(position,stories.length-1)];
- const photoFailed=useCallback(()=>{if(current)onPhotoError(current.id);},[current?.id,onPhotoError]);
+ const local=useMemo(()=>current?retainedStoryPhoto(current,actorId):null,[current?.id,current?.createdAt,current?.expiresAt,actorId]);
+ const [badLocal,setBadLocal]=useState<string|null>(null);
+ const photoUri=local&&badLocal!==local?local:current?.photoUrl||'';
+ const photoFailed=useCallback(()=>{
+  if(!current)return;
+  if(local&&photoUri===local){discardRetainedStoryPhoto(current,actorId);setBadLocal(local);return;}
+  onPhotoError(current.id);
+ },[current,local,photoUri,actorId,onPhotoError]);
  const photoReady=()=>{
   if(!current)return;
   setReadyStoryId(current.id);
@@ -59,9 +67,16 @@ export default function NativeStoryViewer({stories,actorId,token,version,
  },[current?.id,paused,foreground,deleting,progress,readyStoryId]);
  useEffect(()=>{
   if(!current||current.expiresAt<=Date.now()){onClose();return;}
+  if(!foreground||readyStoryId!==current.id)return;
+  let alive=true;
   const future=stories.slice(position+1,position+3);
-  for(const photo of future)void Image.prefetch(photo.photoUrl).catch(()=>{});
- },[current?.id,position,stories,onClose]);
+  void (async()=>{for(const photo of future){
+   if(!alive)return;
+   const kept=await warmRetainedStoryPhoto(photo,actorId);
+   if(alive&&!kept&&photo.expiresAt>Date.now())await Image.prefetch(photo.photoUrl).catch(()=>{});
+  }})();
+  return()=>{alive=false;};
+ },[current?.id,position,stories,onClose,foreground,readyStoryId,actorId]);
  const previous=()=>{if(position>0)setPosition(v=>v-1);};
  const remove=async()=>{
   if(!current||deleting)return;
@@ -77,7 +92,7 @@ export default function NativeStoryViewer({stories,actorId,token,version,
   transparent statusBarTranslucent>
   <View style={s.screen}>
    {!!current&&<View style={s.frame}>
-    <NativeStoryPhoto key={current.id} uri={current.photoUrl} onError={photoFailed}
+    <NativeStoryPhoto key={current.id} uri={photoUri} onError={photoFailed}
      onReady={photoReady}/>
     <Image pointerEvents="none" source={{uri:TOP_FADE}} resizeMode="stretch" style={s.topShade}/>
     <View style={s.progressRow} accessibilityLabel={'Estado '+(position+1)+' de '+stories.length}>

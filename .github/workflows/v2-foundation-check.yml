@@ -288,7 +288,7 @@ jobs:
 
       - name: Verify Familia Android virtualized gallery and non-nested HOME viewport
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
-        run: node --test tests/native-family-virtualization.test.mjs
+        run: node --test tests/native-family-virtualization.test.mjs tests/pwa-private-thumbnail-cache.test.mjs tests/native-retained-story.test.mjs
 
       - name: Verify visual media UI remains compatible
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}

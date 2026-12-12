@@ -8,8 +8,8 @@ test('iPhone PWA stores only session-encrypted bounded local thumbnails',()=>{
  assert.match(cache,/crypto\.subtle\.decrypt\(/);
  assert.match(cache,/AES-GCM/);
  assert.match(cache,/new TextEncoder\(\)\.encode\('havana-private-photo-v1:'\+token\)/);
- assert.match(cache,/const MAX_ENTRIES=120/);
- assert.match(cache,/const MAX_BYTES=32\*1024\*1024/);
+ assert.match(cache,/const MAX_ENTRIES=360/);
+ assert.match(cache,/const MAX_BYTES=96\*1024\*1024/);
  assert.match(cache,/expiresAt<=Date\.now\(\)/);
  assert.doesNotMatch(cache,/localStorage|sessionStorage|new WebSocket|authorization.*Bearer|CACHE_NAME/);
 });
@@ -23,7 +23,12 @@ test('Family uses the direct proven JPEG path; private thumbnail reducer cannot 
  assert.match(gallery,/<img src=\{item\.thumbnail\}/);
  assert.match(gallery,/loading=\{index<6\?'eager':'lazy'\}/);
  assert.doesNotMatch(family,/predecoded|warmThumbnails/);
- assert.doesNotMatch(gallery,/PrivateThumbnail|canvas|IndexedDB/);
+ assert.match(gallery,/memberToken&&item\.kind==='photo'\?<PrivateThumbnail/);
+ assert.match(gallery,/cacheKey=\{'family-photo:'\+item\.id\}/);
+ assert.match(gallery,/<img src=\{current\.file\}/);
+ assert.doesNotMatch(gallery,/canvas|IndexedDB/);
+ assert.match(cacheSource(),/const MAX_HOT=28/);
+ assert.doesNotMatch(cacheSource(),/\.getAll\(\)/);
 });
 test('Header avatar, story fallbacks and Audio use the same cache without merging data owners',()=>{
  const avatar=read('apps/pwa/src/features/profile/PrivateProfileAvatar.tsx');
@@ -45,3 +50,5 @@ test('Revoked/moved PWA session purges encrypted local cache while Android remai
  const avatar=read('apps/pwa/src/features/profile/usePwaMemberProfiles.ts');
  assert.match(avatar,/await deletePrivateImage\(token,'profile:'\+actorId\)/);
 });
+
+function cacheSource(){return read('apps/pwa/src/services/private-image-cache.ts');}

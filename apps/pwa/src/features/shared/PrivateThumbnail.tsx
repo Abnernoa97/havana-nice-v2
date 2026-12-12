@@ -75,7 +75,7 @@ export default function PrivateThumbnail({token,cacheKey,src,alt,className,
    if(blobUrl)URL.revokeObjectURL(blobUrl);
   };
  },[identity]);
- const local=!!cached&&cached.identity===identity&&rejected!==identity;
+ const local=!!src&&!!cached&&cached.identity===identity&&rejected!==identity;
  const remote=src||'';
  // The remote URL is usable immediately: never await a cache miss to mount it.
  const shown=local&&cached?cached.url:remote;
