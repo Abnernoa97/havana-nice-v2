@@ -5,13 +5,13 @@
 ## 1. Estado comprobado
 
 - **Nomenclatura permanente:** iPhone = PWA instalable (única opción iOS del proyecto); Android = aplicación nativa APK; Admin = panel web independiente. En solicitudes del propietario, «iPhone» significa exclusivamente PWA, no iOS nativo. Mantener paridad funcional sin forzar motores idénticos.
-- **Git:** única rama main, cero PR abiertos. Fuente funcional auditada `fce4d8b`, #417 del 11/12: 90/90 etapas, cero fallos/omisiones. #416 falló por arranque de Chrome en QA BOOK; #417 pasó sin cambiar código.
-- **Android:** 0.0.45 firmada (#58), respaldo 0.0.44; #423 aprobada. Perfil: formatos decodificables a JPEG 512 px. QA físico pendiente.
+- **Git:** main única, sin PR. O0 `c5a6734`, CI 48932359537: 90/90, cero fallos/omisiones.
+- **Android:** 0.0.47 firmada (CI 48929813243: 25/25), respaldo 0.0.46. QA físico O0 pendiente.
 - **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `cf497ee` confirmada por API; despliegue 11/12 exitoso. Chat visual sin marcos, mosaicos completos. Nueva autorización inicial de Web Push en el acceso autorizado; gesto explícito requerido por iOS. QA Safari físico pendiente.
 - **Worker:** `aa4603f4-f23c-496d-8c0b-4a527ff1fc03` activo 100 %, 10 bindings y SQLite DO intactos; respaldo `7ca4d9a4-eaa2-4ad4-a1f6-20c8d15fbd64`. Migración 0044: dos tablas añadidas, ninguna eliminada. SHA256 `081dd223f8414b11a2c17892e8981efd669621a78ed9e5d56e22df3e303a8d74`. QA vivo en lote APK.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
 - **Local First:** #449 90/90; Android Audio 256 MiB; iPhone Audio 128, BOOK 96, video 96 MiB. APK 0.0.46 firmada (#60:25/25), push Estados y Admin confirmados. Lote 0.0.47 A–E #455 90/90: avisos leídos por ID, gesto perfil iPhone, BOOK Android, adjuntos privados, asignación masiva Calendario/Repertorio. Pages `2878cd9` publicada. QA físico pendiente; preservar Chat, caché y APK 0.0.46.
-- **Organización y blindaje O0–O5:** base firmada 0.0.47 (25/25). O0: multimedia Admin centrada sin fechas, visor completo y cierre Web Push por ID; cabecera PWA radial como Android. O1 publicaciones, O2 Chat, O3 Admin, O4 caché, O5 auditoría. Un solo lote posterior; QA físico pendiente.
+- **Organización y blindaje O0–O5:** base firmada 0.0.47 (25/25). O0: multimedia Admin centrada sin fechas, visor completo y cierre Web Push por ID; cabecera PWA radial como Android. O0 CI 90/90. O1.1 audita todo cambio ejecutable, verifica ancestro y diferencias de versión antes de APK, no cancela publicación en curso. O1.2 Pages y respaldo inmutable pendientes. O2 Chat, O3 Admin, O4 caché, O5 auditoría. Un lote posterior; QA físico pendiente.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 

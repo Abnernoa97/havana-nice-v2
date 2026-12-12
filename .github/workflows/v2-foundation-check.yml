@@ -1,22 +1,22 @@
 name: HAVANA NICE V2 foundation check
 
-# Cost control: ordinary feature commits do not start the full suite.
-# Audit/test maintenance commits validate themselves; scheduled and manual
-# checks remain available. This workflow never publishes an APK.
+# Every executable source/config change requires the full audit.
+# Documentation-only commits need no build. This workflow never publishes an APK.
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/v2-foundation-check.yml'
+      - '.github/workflows/**'
+      - 'apps/**'
+      - 'packages/**'
+      - 'cloudflare/**'
+      - 'functions/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'scripts/check-structure.mjs'
-      - 'scripts/book-browser-qa.mjs'
-      - 'scripts/worker-release-preflight.mjs'
+      - 'tsconfig.base.json'
+      - 'scripts/**'
       - 'tests/**'
-      - 'cloudflare/tests/**'
-      - 'apps/pwa/tests/**'
   schedule:
     - cron: '0 15 * * 1,4'
 

@@ -17,13 +17,16 @@ permissions:
 
 concurrency:
   group: havana-nice-v2-build-and-publish
-  cancel-in-progress: true
+  # Never interrupt an APK while it is replacing verified release assets.
+  cancel-in-progress: false
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v5
         with:
@@ -68,6 +71,7 @@ jobs:
           SHA="$(jq -r '.foundationCommit' "$M")"
           [[ "$RUN" =~ ^[0-9]+$ && "$SHA" =~ ^[a-f0-9]{40}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg sha "$SHA" '.conclusion=="success" and .head_sha==$sha and .head_branch=="main" and .name=="HAVANA NICE V2 foundation check"'
+          node scripts/android-release-source-gate.mjs "$SHA" "$GITHUB_SHA"
           BASE="https://havana-nice-v2-dev.soloaplicaciones97.workers.dev"
           curl --fail --silent --show-error --retry 3 --max-time 15 "$BASE/health" | jq -e '.ok==true and .database=="ok" and .app=="havana-nice-v2"'
           curl --fail --silent --show-error --retry 3 --max-time 15 "$BASE/realtime/health" >/dev/null
