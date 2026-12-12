@@ -35,7 +35,7 @@ test('Family stays private, modal video is only mounted on demand, BOOK unchange
  assert.match(f,/url\.pathname\.startsWith\('\/api\/family\/media\/'\)/);
  assert.match(f,/<NativeBook token=\{token\} refreshKey=\{bookTick\} embedded/);
  assert.match(f,/chosen\?\.kind==='video'\?<NativeMediaFilm key=\{chosen\.id\} url=\{chosen\.file\}/);
- assert.match(film,/useVideoPlayer\(\{uri:url\}/);
+ assert.match(film,/useVideoPlayer\(\{uri:url,useCaching:cacheVideo\}/);
  assert.match(film,/surfaceType="surfaceView"/);
  assert.match(book,/<WebView<object>/);
  assert.match(book,/bookContextDeliveryScript\(nativeContext\)/);

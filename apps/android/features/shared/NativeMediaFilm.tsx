@@ -6,14 +6,15 @@ const time=(n:number)=>{
  if(!Number.isFinite(n)||n<0)return '0:00';
  const s=Math.floor(n);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 };
-export default function NativeMediaFilm({url,posterUrl,onControlsChange}:{url:string;posterUrl?:string|null;onControlsChange?:(visible:boolean)=>void}){
- const player=useVideoPlayer({uri:url},p=>{p.loop=false;p.timeUpdateEventInterval=.2;});
+export default function NativeMediaFilm({url,posterUrl,onControlsChange,cacheVideo=false}:{url:string;posterUrl?:string|null;onControlsChange?:(visible:boolean)=>void;cacheVideo?:boolean}){
+ const player=useVideoPlayer({uri:url,useCaching:cacheVideo},p=>{p.loop=false;p.timeUpdateEventInterval=.2;});
  const [playing,setPlaying]=useState(false),[at,setAt]=useState(0),[duration,setDuration]=useState(0);
  const [bar,setBar]=useState(0);
  const [controlsVisible,setControlsVisible]=useState(true);
  useEffect(()=>{onControlsChange?.(controlsVisible);},[controlsVisible,onControlsChange]);
  const tapStart=useRef<{x:number;y:number}|null>(null);
  const tapMoved=useRef(false);
+ const fallbackTried=useRef(false);
  const [ready,setReady]=useState(false),[error,setError]=useState(false),[posterOk,setPosterOk]=useState(true);
  useEffect(()=>{
   const a=player.addListener('playingChange',e=>setPlaying(e.isPlaying));
@@ -21,11 +22,18 @@ export default function NativeMediaFilm({url,posterUrl,onControlsChange}:{url:st
   const c=player.addListener('sourceLoad',()=>{setDuration(player.duration);setReady(true);});
   const d=player.addListener('statusChange',event=>{
    if(event.status==='readyToPlay'){setReady(true);setDuration(player.duration);}
-   if(event.status==='error'){setError(true);setReady(false);setControlsVisible(true);}
+   if(event.status==='error'){
+    if(cacheVideo&&!fallbackTried.current){
+     fallbackTried.current=true;setReady(false);
+     // One decoder, same URL: recover without cache if its data source fails.
+     void player.replaceAsync({uri:url,useCaching:false}).catch(()=>{setError(true);setControlsVisible(true);});return;
+    }
+    setError(true);setReady(false);setControlsVisible(true);
+   }
   });
   const e=player.addListener('playToEnd',()=>{setPlaying(false);setControlsVisible(true);});
   return()=>{player.pause();a.remove();b.remove();c.remove();d.remove();e.remove();};
- },[player]);
+ },[player,cacheVideo,url]);
  const poster=posterUrl===undefined?(()=>{
   try{
    const link=new URL(url);

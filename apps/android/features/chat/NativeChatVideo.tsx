@@ -4,7 +4,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Image,Modal,Pressable,StyleSheet,Text,View} from 'react-native';
 import NativeMediaFilm from '../shared/NativeMediaFilm';
 import type {ChatMessage,ChatSession} from '@havana/shared';
-import {requestNativeChatMediaUrl} from './native-chat-media-grant';
+import {requestNativeChatMediaUrl,requestNativeChatVideoUrl} from './native-chat-media-grant';
 import {publishNativeVideoPoster} from '../../services/native-chat-video-poster';
 type Media=NonNullable<ChatMessage['media']>;
 
@@ -59,7 +59,7 @@ export default function NativeChatVideo({media,session,width,compact=false,onOpe
   if(!opened)return;
   const abort=new AbortController();let live=true;
   setSigned('');setError('');
-  void requestNativeChatMediaUrl(media.assetId,session.token,abort.signal)
+  void requestNativeChatVideoUrl(media.assetId,session.token,abort.signal)
    .then(url=>{if(live)setSigned(url);})
    .catch(()=>{if(live&&!abort.signal.aborted)setError('Video no disponible.');});
   return()=>{live=false;abort.abort();};
@@ -76,7 +76,7 @@ export default function NativeChatVideo({media,session,width,compact=false,onOpe
   <Modal visible={!onOpen&&opened} animationType="fade" statusBarTranslucent
    onRequestClose={()=>setOpened(false)}>
    {signed?<View style={s.fullscreen}>
-    <NativeMediaFilm key={signed} url={signed} onControlsChange={setFilmChrome}/>
+    <NativeMediaFilm key={signed} url={signed} cacheVideo onControlsChange={setFilmChrome}/>
     {filmChrome&&<Pressable accessibilityRole="button" accessibilityLabel="Cerrar video"
      onPress={()=>setOpened(false)} style={s.close}><Text style={s.closeText}>×</Text></Pressable>}
    </View>:<View style={s.fullscreen}>

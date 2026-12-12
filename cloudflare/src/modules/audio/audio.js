@@ -47,8 +47,10 @@ async function issue(env,rows){
  }
  await env.DB.batch(statements);
  let cursor=0;
- return rows.map(row=>({
+ const coverVersions=await Promise.all(rows.map(row=>row.cover_key?sha256Hex(row.cover_key):null));
+ return rows.map((row,index)=>({
   id:row.id,title:row.title,artist:row.artist,album:row.album,position:row.position,
+  coverVersion:coverVersions[index],
   sizeBytes:row.size_bytes,hasCover:!!row.cover_key,
   audioUrl:'/api/audio/media/'+tokens[cursor++],
   coverUrl:row.cover_key?'/api/audio/media/'+tokens[cursor++]:null

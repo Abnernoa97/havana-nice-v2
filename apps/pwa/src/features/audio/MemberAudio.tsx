@@ -200,7 +200,7 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
      <div className="hn-audio-record-wrap">
       <div className={playing?'hn-audio-vinyl is-playing':'hn-audio-vinyl'}
        role="img" aria-label={`Vinilo con la portada de ${current.title}`}>
-       {cover&&current?<PrivateThumbnail token={token} cacheKey={"audio-cover:"+current.id}
+       {cover&&current?<PrivateThumbnail token={current.coverVersion?token:undefined} cacheKey={"audio-cover:"+current.id+":"+(current.coverVersion||"direct")}
         src={cover} alt="" loading="eager"/>:
         <span className="hn-audio-monogram">HN</span>}
        <span className="hn-audio-vinyl-spindle" aria-hidden="true"/>
@@ -233,7 +233,7 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
      {tracks.map((track,i)=><button key={track.id} type="button"
       className={i===selected?'hn-audio-track selected':'hn-audio-track'}
       onClick={()=>{if(i!==selected)playTrack(i);else toggle();}}>
-      {art(track.coverUrl)?<PrivateThumbnail token={token} cacheKey={"audio-cover:"+track.id}
+      {art(track.coverUrl)?<PrivateThumbnail token={track.coverVersion?token:undefined} cacheKey={"audio-cover:"+track.id+":"+(track.coverVersion||"direct")}
         src={art(track.coverUrl)} alt="" loading="lazy"/>:
        <span className="hn-audio-track-fallback">♫</span>}
       <span><strong>{track.title}</strong><small>{track.artist}</small></span>

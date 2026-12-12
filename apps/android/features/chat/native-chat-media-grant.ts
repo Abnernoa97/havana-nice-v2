@@ -13,3 +13,24 @@ export async function requestNativeChatMediaUrl(
  if(!url.startsWith(API+'/api/chat/media/'))throw Error('Archivo no disponible.');
  return url;
 }
+
+// Reuse a playback grant briefly within its authorized session, so the
+// native decoder can reuse its own downloaded ranges. Never persist a grant
+// in our application storage. The regular photo, poster and upload paths stay intact.
+const VIDEO_GRANT_MS=2*60*1000,VIDEO_GRANT_LIMIT=24;
+const videoGrants=new Map<string,{url:string;at:number}>();
+let videoOwner:string|undefined;
+export function keepNativeVideoGrantOwner(token:string|undefined){
+ if(videoOwner!==token){videoOwner=token;videoGrants.clear();}
+}
+export async function requestNativeChatVideoUrl(assetId:string,token:string,signal:AbortSignal):Promise<string>{
+ if(signal.aborted)throw Error('Consulta cancelada');
+ keepNativeVideoGrantOwner(token);
+ const prior=videoGrants.get(assetId);
+ if(prior&&Date.now()-prior.at<VIDEO_GRANT_MS)return prior.url;
+ const url=await requestNativeChatMediaUrl(assetId,token,signal);
+ if(signal.aborted||videoOwner!==token)throw Error('Consulta cancelada');
+ videoGrants.delete(assetId);videoGrants.set(assetId,{url,at:Date.now()});
+ while(videoGrants.size>VIDEO_GRANT_LIMIT)videoGrants.delete(videoGrants.keys().next().value!);
+ return url;
+}

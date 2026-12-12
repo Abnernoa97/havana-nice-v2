@@ -433,3 +433,33 @@ test('Android never admits a partial photo into either completed cache',async()=
  await assert.rejects(mock.api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:one'),/No se recibió/);
  assert.equal(mock.files.size,0);
 });
+
+test('Only Chat video playback opts into native range caching, with direct fallback and short session-scoped grants',()=>{
+ const film=read('apps/android/features/shared/NativeMediaFilm.tsx');
+ const grant=read('apps/android/features/chat/native-chat-media-grant.ts');
+ const gallery=read('apps/android/features/chat/NativeChatGallery.tsx');
+ assert.match(film,/cacheVideo=false/);
+ assert.match(film,/useVideoPlayer\(\{uri:url,useCaching:cacheVideo\}/);
+ assert.match(film,/player\.replaceAsync\(\{uri:url,useCaching:false\}\)/);
+ assert.match(gallery,/<NativeMediaFilm key=\{url\} url=\{url\} cacheVideo/);
+ assert.match(grant,/VIDEO_GRANT_MS=2\*60\*1000,VIDEO_GRANT_LIMIT=24/);
+ assert.match(grant,/videoOwner!==token\)\{videoOwner=token;videoGrants\.clear\(\)/);
+ assert.match(grant,/signal\.aborted\|\|videoOwner!==token/);
+ assert.doesNotMatch(grant,/localStorage|Storage\.setItem|File\.downloadFileAsync/);
+ assert.doesNotMatch(read('apps/android/features/family/NativeFamily.tsx'),/cacheVideo/);
+});
+test('Native video playback grants do not outlive their member or short reuse period',async()=>{
+ const source=read('apps/android/features/chat/native-chat-media-grant.ts').replace("import {HAVANA_V2_DEV_API_BASE_URL as API} from '@havana/shared';","const API='https://worker.example';");
+ let now=1000,calls=0;
+ const exports={};
+ runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Map,Error,Date:{now:()=>now},encodeURIComponent,fetch:async()=>({ok:true,json:async()=>({url:'https://worker.example/api/chat/media/a/file?token='+(++calls)})})});
+ const signal=new AbortController().signal;
+ const a=await exports.requestNativeChatVideoUrl('a','one',signal);
+ assert.equal(await exports.requestNativeChatVideoUrl('a','one',signal),a);assert.equal(calls,1);
+ now+=120001;
+ const b=await exports.requestNativeChatVideoUrl('a','one',signal);assert.notEqual(a,b);
+ exports.keepNativeVideoGrantOwner('two');
+ assert.notEqual(await exports.requestNativeChatVideoUrl('a','two',signal),b);assert.equal(calls,3);
+ const stopped=new AbortController();stopped.abort();
+ await assert.rejects(exports.requestNativeChatVideoUrl('a','two',stopped.signal),/cancelada/);
+});

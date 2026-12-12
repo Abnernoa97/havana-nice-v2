@@ -5,7 +5,7 @@ import {ActivityIndicator,Image,Modal,Pressable,StyleSheet,Text,View,useWindowDi
 import NativeMediaFilm from '../shared/NativeMediaFilm';
 import type {ChatMessage,ChatSession} from '@havana/shared';
 import {photoPath} from '../../storage/chatPhotoCache';
-import {requestNativeChatMediaUrl} from './native-chat-media-grant';
+import {requestNativeChatMediaUrl,requestNativeChatVideoUrl} from './native-chat-media-grant';
 type Media=NonNullable<ChatMessage['media']>;
 // First render the verified local original. On a cold hit render the R2
 // image directly instead of blocking on a complete original-file download.
@@ -20,7 +20,7 @@ function Frame({media,session,warmUrl,onControlsChange}:{media:Media;session:Cha
     const cached=photoPath(media,session.actorId);
     if(cached.exists&&cached.size===media.sizeBytes)return cached.uri;
    }
-   return warmUrl||await requestNativeChatMediaUrl(media.assetId,session.token,abort.signal);
+   return warmUrl||await (media.kind==='video'?requestNativeChatVideoUrl:requestNativeChatMediaUrl)(media.assetId,session.token,abort.signal);
   })().then(uri=>{if(live)setUrl(uri);}).catch(()=>{
    if(live&&!abort.signal.aborted)setError('Archivo no disponible');
   });
@@ -30,7 +30,7 @@ function Frame({media,session,warmUrl,onControlsChange}:{media:Media;session:Cha
  if(!url)return <ActivityIndicator size="large" color="#fff"/>;
  if(media.kind==='photo')return <Image source={{uri:url}} resizeMode="contain" fadeDuration={0}
   style={{width,height:Math.max(200,height-100)}}/>;
- return <NativeMediaFilm key={url} url={url} onControlsChange={onControlsChange}/>;
+ return <NativeMediaFilm key={url} url={url} cacheVideo onControlsChange={onControlsChange}/>;
 }
 export default function NativeChatGallery({items,initial,session,onClose}:{
  items:Media[];initial:number;session:ChatSession;onClose:()=>void;
@@ -48,7 +48,7 @@ export default function NativeChatGallery({items,initial,session,onClose}:{
    const item=items[pos];if(!item)continue;
    const cached=grants.current.get(item.assetId);
    if(cached&&Date.now()-cached.at<8*60*1000)continue;
-   void requestNativeChatMediaUrl(item.assetId,session.token,abort.signal).then(url=>{
+   void (item.kind==='video'?requestNativeChatVideoUrl:requestNativeChatMediaUrl)(item.assetId,session.token,abort.signal).then(url=>{
     if(abort.signal.aborted)return;
     grants.current.set(item.assetId,{url,at:Date.now()});setRevision(n=>n+1);
    }).catch(()=>{});

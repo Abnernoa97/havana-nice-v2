@@ -1,3 +1,4 @@
+import {keepNativeVideoGrantOwner} from './native-chat-media-grant';
 // Presentation only: all callbacks are supplied by the one native Chat controller.
 import React from 'react';
 import {
@@ -37,6 +38,7 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
   },[chatOffline]);
   const calendarSignals=useNativeCalendarSignals(session?.token);
   const push=useNativePush(session?.token??null,navigateTo);
+  React.useEffect(()=>{keepNativeVideoGrantOwner(session?.token);return()=>keepNativeVideoGrantOwner(undefined);},[session?.token]);
   const reactWithEffect=(message:ChatMessage,emoji:ChatEmoji,origin:{x:number;y:number})=>{
     setReactionBurst({id:++reactionBurstId.current,emoji,...origin});
     react(message.seq,emoji);

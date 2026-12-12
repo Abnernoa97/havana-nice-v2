@@ -3,7 +3,7 @@
 import {HAVANA_V2_DEV_API_BASE_URL as API} from './api-base';
 export interface AudioTrack {
  id:string;title:string;artist:string;album:string;position:number;
- sizeBytes:number;hasCover:boolean;audioUrl:string;coverUrl:string|null;
+ sizeBytes:number;hasCover:boolean;audioUrl:string;coverUrl:string|null;coverVersion?:string|null;
 }
 export class AudioApiError extends Error{
  constructor(message:string,readonly status:number){super(message);this.name='AudioApiError';}
@@ -39,7 +39,7 @@ export async function getAudioTracks(token:string,admin=false,force=false):Promi
   });
   const data=await result.json().catch(()=>({})) as {tracks?:AudioTrack[];error?:string};
   if(!result.ok)throw new AudioApiError(data.error||'Biblioteca de audio no disponible',result.status);
-  return (data.tracks||[]).filter(t=>privateAudioUrl(t.audioUrl));
+  return (data.tracks||[]).filter(t=>privateAudioUrl(t.audioUrl)).map(t=>({...t,coverVersion:typeof t.coverVersion==='string'&&/^[a-f0-9]{64}$/.test(t.coverVersion)?t.coverVersion:null}));
  })();
  // Admin always reads live data. A member's manual refresh passes force=true.
  if(admin)return request;

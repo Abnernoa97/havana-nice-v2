@@ -40,8 +40,8 @@ test('Header avatar, story fallbacks and Audio use the same cache without mergin
  assert.match(familySource(),/album\.coverVersion\?<PrivateThumbnail/);
  assert.match(main,/photoVersion=\{own\?\.photoVersion\}/);
  assert.match(member,/profiles=\{profiles\} token=\{token\}/);
- assert.match(audio,/cacheKey=\{"audio-cover:"\+current\.id\}/);
- assert.match(audio,/cacheKey=\{"audio-cover:"\+track\.id\}/);
+ assert.match(audio,/cacheKey=\{"audio-cover:"\+current\.id\+":"\+\(current\.coverVersion\|\|"direct"\)\}/);
+ assert.match(audio,/cacheKey=\{"audio-cover:"\+track\.id\+":"\+\(track\.coverVersion\|\|"direct"\)\}/);
  assert.match(main,/const CalendarAccordion=lazy/);
  assert.match(main,/const MemberRepertoire=lazy/);
  assert.doesNotMatch(audio,/setPreparedCovers|prepareAudioCover|new WebSocket|localStorage|document\.createElement\('canvas'\)/);
