@@ -59,7 +59,7 @@ test('Admin member directory is presentation-only and preserves every action in 
  const source=readAdminAccess();
  assert.match(source,/import AdminMemberDirectory from '\.\/AdminMemberDirectory'/);
  assert.match(source,/<AdminMemberDirectory[\s\S]*onToggleMember=\{toggleMember\}[\s\S]*onRemoveMember=\{removeMember\}[\s\S]*onReleaseInstallation=\{releaseInstallation\}[\s\S]*onInspectMemberData=\{inspectMemberData\}/);
- for(const label of ['Músicos autorizados','Actividad registrada','Liberar dispositivo','Ver datos asociados','Eliminar definitivamente a']){
+ for(const label of ['Músicos autorizados','Actividad registrada','Cambiar de teléfono','Ver datos asociados','Eliminar definitivamente a']){
   assert.ok(directory.includes(label),'Lost roster presentation: '+label);
  }
  assert.doesNotMatch(directory,/new WebSocket|openAdminRealtime\(|adminRemoveMember\(|adminReleaseInstallation\(|adminMemberHistory\(|fetch\(/);
@@ -312,8 +312,8 @@ test('one-musician one-installation alerts never display bearer tokens and relea
  assert.match(panel,/adminReviewDuplicateLogin\(session\.token,id\)/);
  assert.match(panel,/async function releaseInstallation\(person:AdminMember\)/);
  assert.match(panel,/adminReleaseInstallation\(session\.token,person\.actor_id,person\.display_name\)/);
- assert.match(panel,/Liberar dispositivo/);
- assert.match(panel,/No se borrarán sus mensajes/);
+ assert.match(panel,/Cambiar de teléfono/);
+ assert.match(panel,/No se eliminará al músico ni se borrará su información/);
  assert.match(api,/adminDuplicateLogins\(token:string\)/);
  assert.match(api,/authenticated\(token\)/);
  assert.doesNotMatch(worker,/single_device_mode/);
@@ -332,7 +332,7 @@ test('legacy device approval endpoints and UIs are permanently removed',()=>{
  assert.match(worker,/claimFirstInstallation/);
  assert.match(worker,/name_already_bound/);
  assert.match(access,/Intentos de acceso duplicado/);
- assert.match(directory,/Liberar dispositivo/);
+ assert.match(directory,/Cambiar de teléfono/);
 });
 
 test('Administrator Chat uses the existing authenticated session, not a musician login',()=>{
@@ -398,4 +398,19 @@ test('activity invalidations refresh only the open history with a bounded delay'
  assert.match(directory,/1500/);
  assert.match(directory,/document\.hidden\|\|!navigator\.onLine/);
  assert.match(directory,/events\.length\|\|0\)>60/);
+});
+
+
+test('admin activity is an open icon timeline and notices use an exclusive focus surface',()=>{
+ const notices=read('../src/features/notices/AdminAnnouncements.tsx');
+ const css=read('../src/styles/admin/admin-editorial.css');
+ assert.match(directory,/ActivityIcon item=\{event\}/);
+ assert.match(directory,/a-activity-filters/);
+ assert.doesNotMatch(directory,/<small>\{value\.since\}<\/small>/);
+ assert.match(notices,/Crear notificación/);
+ assert.match(notices,/adminEditAnnouncement\(token,mode\.item\.broadcast_id/);
+ assert.match(notices,/adminDeleteAnnouncement\(token,mode\.item\.broadcast_id/);
+ assert.match(notices,/showModal\(\)/);
+ assert.match(notices,/hn-notice hn-admin-sent-item/);
+ assert.match(css,/\.hn-admin-notice-dialog::backdrop/);
 });
