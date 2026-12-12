@@ -1,7 +1,7 @@
 // Optional, cancellable retention of an already listened-to track.
 // The playlist remains the only player. Never persist expiring capability URLs.
 import {File,Paths} from 'expo-file-system';
-import {privateAudioUrl,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,type AudioTrack} from '@havana/shared';
+import {privateAudioUrl,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,hasExactCacheFile,type AudioTrack} from '@havana/shared';
 const PREFIX='hn-v2-audio-retained-v1-';
 const {budget:MAX_BYTES,max:MAX_TRACK,items:MAX_FILES,age:MAX_AGE}=NATIVE_CACHE_POLICY.audio;
 const MIN_FREE=NATIVE_CACHE_FREE_RESERVE;
@@ -16,7 +16,7 @@ function destination(track:AudioTrack,owner:string):File|null{
 export function retainedAudio(track:AudioTrack,owner:string):string|null{
  try{
   const file=destination(track,owner);
-  return file?.exists&&file.size===track.sizeBytes?file.uri:null;
+  return hasExactCacheFile(file,track.sizeBytes)?file.uri:null;
  }catch{return null;}
 }
 // Only at initial catalog load, before the player has opened a local source.
@@ -43,10 +43,10 @@ export async function retainListenedAudio(track:AudioTrack,owner:string,signal:A
   part=new File(Paths.cache,'hn-v2-audio-transfer-'+Date.now()+'-'+(++stamp)+'.part');
   const task=File.createDownloadTask(url,part,{signal});
   const complete=await task.downloadAsync();
-  if(signal.aborted||!complete?.exists||complete.size!==track.sizeBytes)return false;
+  if(signal.aborted||!hasExactCacheFile(complete,track.sizeBytes))return false;
   if(dest.exists)return dest.size===track.sizeBytes;
   await complete.move(dest);
-  return dest.exists&&dest.size===track.sizeBytes;
+  return hasExactCacheFile(dest,track.sizeBytes);
  }catch{return false;}
  finally{
   try{if(part?.exists&&part.name.startsWith('hn-v2-audio-transfer-'))part.delete();}catch{}

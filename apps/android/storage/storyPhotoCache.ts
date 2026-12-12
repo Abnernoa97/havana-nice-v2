@@ -1,7 +1,7 @@
 // A separate cache for the viewer's EXISTING look-ahead downloads.
 // No changes to story upload, visible first-frame request, Chat or video.
 import {File,Paths} from 'expo-file-system';
-import {HAVANA_V2_DEV_API_BASE_URL as API,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,type MemberStory} from '@havana/shared';
+import {HAVANA_V2_DEV_API_BASE_URL as API,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,hasJpegBoundaryMarkers,type MemberStory} from '@havana/shared';
 const PREFIX='hn-v2-retained-story-v1-';
 const {budget:MAX_BYTES,items:MAX_ITEMS,max:MAX_JPEG}=NATIVE_CACHE_POLICY.story;
 const FREE_RESERVE=NATIVE_CACHE_FREE_RESERVE;
@@ -48,7 +48,7 @@ export async function warmRetainedStoryPhoto(story:MemberStory,actorId:string):P
    const result=await File.downloadFileAsync(story.photoUrl,part,{idempotent:true});
    if(!result.exists||result.size<4||result.size>MAX_JPEG||story.expiresAt<=Date.now())return false;
    const bytes=await result.bytes();
-   if(bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)return false;
+   if(!hasJpegBoundaryMarkers(bytes))return false;
    if(file!.exists)return retainedStoryPhoto(story,actorId)!==null;
    await result.move(file!);
    return retainedStoryPhoto(story,actorId)!==null;

@@ -1,6 +1,6 @@
 // Disposable private media cache. No persisted bearer tokens or signed URLs.
 // The UI never waits for a write and uses its established remote source on a miss.
-import {HAVANA_V2_DEV_API_BASE_URL as API,PWA_RETAINED_MEDIA_POLICY} from '@havana/shared';
+import {HAVANA_V2_DEV_API_BASE_URL as API,PWA_RETAINED_MEDIA_POLICY,CACHE_GCM_TAG_BYTES,CACHE_GCM_IV_BYTES,hasRetainedMediaEnvelope} from '@havana/shared';
 export type RetainedMediaIdentity={kind:'audio'|'book'|'video';key:string;size:number;mime:string};
 export type RetainedMedia=RetainedMediaIdentity&{url:string};
 type Meta={id:string;scope:string;kind:RetainedMedia['kind'];bytes:number;at:number;until:number};
@@ -63,8 +63,8 @@ export async function readRetainedMediaByIdentity(token:string,p:RetainedMediaId
    const tx=db.transaction([META,DATA],'readonly');
    [row,payload]=await Promise.all([req<Meta|undefined>(tx.objectStore(META).get(id)),req<Payload|undefined>(tx.objectStore(DATA).get(id))]);
   }finally{db.close();}
-  if(!row||row.scope!==scope||row.until<=Date.now()||row.bytes!==p.size+16||
-   !payload||payload.mime!==p.mime||payload.iv?.byteLength!==12||payload.bytes?.byteLength!==row.bytes||
+  if(!row||row.scope!==scope||row.until<=Date.now()||!payload||payload.mime!==p.mime||
+   !hasRetainedMediaEnvelope(p.size,row.bytes,payload.iv?.byteLength,payload.bytes?.byteLength)||
    signal?.aborted||generation!==epoch(token))return null;
   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.iv,additionalData:new TextEncoder().encode(id)},key,payload.bytes);
   if(bytes.byteLength!==p.size||signal?.aborted||generation!==epoch(token))return null;
@@ -81,7 +81,7 @@ export async function retainPrivateMedia(token:string,p:RetainedMedia,signal:Abo
   const db=await open();
   try{
    const existing=await req<Meta|undefined>(db.transaction(META,'readonly').objectStore(META).get(id));
-   if(existing&&existing.until>Date.now()&&existing.bytes===p.size+16)return true;
+   if(existing&&existing.until>Date.now()&&existing.bytes===p.size+CACHE_GCM_TAG_BYTES)return true;
    if(!current())return false;
    // No range, no second player; only explicit optional work after the direct view.
    const response=await fetch(p.url,{signal,cache:'no-store',redirect:'error',credentials:'omit'});
@@ -89,7 +89,7 @@ export async function retainPrivateMedia(token:string,p:RetainedMedia,signal:Abo
       Number(response.headers.get('content-length'))!==p.size){void response.body?.cancel().catch(()=>{});return false;}
    const bytes=await response.arrayBuffer();
    if(!current()||bytes.byteLength!==p.size)return false;
-   const iv=crypto.getRandomValues(new Uint8Array(12));
+   const iv=crypto.getRandomValues(new Uint8Array(CACHE_GCM_IV_BYTES));
    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(id)},key,bytes);
    if(!current())return false;
    const tx=db.transaction([META,DATA],'readwrite'),meta=tx.objectStore(META),data=tx.objectStore(DATA),finished=done(tx);

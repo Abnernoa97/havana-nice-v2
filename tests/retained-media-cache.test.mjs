@@ -142,3 +142,21 @@ test('O4 original cache budgets remain platform-specific, no transfer or storage
  assert.deepEqual(p,{items:360,bytes:96*m,max:1500000,hot:28,age:2*d});
  assert.deepEqual(w,{audio:{bytes:128*m,items:24,max:30*m,age:7*d},book:{bytes:96*m,items:40,max:5*m,age:2*d},video:{bytes:96*m,items:8,max:16*m,age:2*d}});
 });
+
+test('O4.2 damaged encrypted media is never exposed, never fetched by a local-only read, and valid rows remain reusable',async()=>{
+ const {api,index,payload,requests}=setup(),signal=new AbortController().signal;
+ assert.equal(await api.retainPrivateMedia('member-one',media,signal),true);
+ const [id,row]=[...index.entries()][0],original=payload.get(id);
+ const {url,...identity}=media;
+ for(const bad of [{...original,iv:new Uint8Array(11)},{...original,bytes:original.bytes.slice(0,-1)},{...original,mime:'text/html'},{...original,bytes:new Uint8Array(original.bytes.byteLength).buffer}]){
+  payload.set(id,bad);
+  assert.equal(await api.readRetainedMediaByIdentity('member-one',identity),null);
+ }
+ payload.set(id,original);index.set(id,{...row,bytes:row.bytes-1});
+ assert.equal(await api.readRetainedMediaByIdentity('member-one',identity),null);
+ index.set(id,row);
+ assert.equal((await api.readRetainedMediaByIdentity('member-one',identity))?.size,256);
+ assert.equal(requests(),1);
+ assert.equal(cachePolicy.CACHE_GCM_TAG_BYTES,16);
+ assert.equal(cachePolicy.CACHE_GCM_IV_BYTES,12);
+});

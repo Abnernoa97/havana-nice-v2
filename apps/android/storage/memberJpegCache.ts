@@ -1,6 +1,6 @@
 // Optional native disk path for small, versioned JPEGs from an authorized list.
 import {File,Paths} from 'expo-file-system';
-import {HAVANA_V2_DEV_API_BASE_URL as API,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE} from '@havana/shared';
+import {HAVANA_V2_DEV_API_BASE_URL as API,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,hasJpegBoundaryMarkers,hasExactCacheFile} from '@havana/shared';
 const PREFIX='hn-v2-member-jpeg-v1-';
 const {max:MAX_ITEM,budget:MAX_DISK,items:MAX_FILES,age:MAX_AGE}=NATIVE_CACHE_POLICY.memberJpeg;
 const MIN_FREE=NATIVE_CACHE_FREE_RESERVE;
@@ -17,7 +17,7 @@ function fileFor(p:RetainedJpeg):File|null{
  return new File(Paths.document,PREFIX+p.owner.replace(':','_')+'--'+p.kind+'-'+p.version+'-'+p.size+'.jpg');
 }
 export function retainedJpeg(p:RetainedJpeg):string|null{
- try{const f=fileFor(p);return f?.exists&&f.size===p.size&&f.modificationTime!==null&&Date.now()-f.modificationTime<=MAX_AGE?f.uri:null;}catch{return null;}
+ try{const f=fileFor(p);return hasExactCacheFile(f,p.size)&&f.modificationTime!==null&&Date.now()-f.modificationTime<=MAX_AGE?f.uri:null;}catch{return null;}
 }
 export function discardRetainedJpeg(p:RetainedJpeg){
  try{const f=fileFor(p);if(f?.exists)f.delete();}catch{}
@@ -47,9 +47,9 @@ export async function fetchRetainedJpeg(p:RetainedJpeg):Promise<string|null>{
    if(dest!.exists)dest!.delete();
    part=new File(Paths.cache,'hn-v2-member-jpeg-transfer-'+Date.now()+'-'+(++serial)+'.part');
    const result=await File.downloadFileAsync(p.url,part,{idempotent:true});
-   if(!result.exists||result.size!==p.size)return null;
+   if(!hasExactCacheFile(result,p.size))return null;
    const bytes=await result.bytes();
-   if(bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)return null;
+   if(!hasJpegBoundaryMarkers(bytes))return null;
    await result.move(dest!);
    return retainedJpeg(p);
   }catch{return null;}

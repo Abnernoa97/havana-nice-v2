@@ -19,3 +19,22 @@ export const PWA_RETAINED_MEDIA_POLICY={
  book:{bytes:96*CACHE_MIB,items:40,max:5*CACHE_MIB,age:MEMBER_IMAGE_MAX_AGE_MS},
  video:{bytes:96*CACHE_MIB,items:8,max:16*CACHE_MIB,age:MEMBER_IMAGE_MAX_AGE_MS},
 } as const;
+
+// Pure integrity predicates for disposable retained files. No I/O, no extra
+// decoding, no changes to the pending-upload store or its recovery lifecycle.
+// JPEG markers are the original boundary check, not a full image decoder.
+export function hasJpegBoundaryMarkers(bytes:ArrayLike<number>):boolean{
+ return bytes[0]===255&&bytes[1]===216&&bytes[bytes.length-2]===255&&bytes[bytes.length-1]===217;
+}
+export function hasExactCacheFile<T extends {exists:boolean;size:number|null}>(
+ file:T|null|undefined,expected:number|null|undefined,
+):file is T{
+ return !!file?.exists&&file.size===expected;
+}
+export const CACHE_GCM_TAG_BYTES=16;
+export const CACHE_GCM_IV_BYTES=12;
+export function hasRetainedMediaEnvelope(
+ expectedBytes:number,storedBytes:number,ivBytes:number|undefined,cipherBytes:number|undefined,
+):boolean{
+ return storedBytes===expectedBytes+CACHE_GCM_TAG_BYTES&&ivBytes===CACHE_GCM_IV_BYTES&&cipherBytes===storedBytes;
+}

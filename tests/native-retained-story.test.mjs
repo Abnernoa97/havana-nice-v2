@@ -34,7 +34,7 @@ test('look-ahead stores verified JPEG once, scopes by member and respects expiry
  assert.equal(files.size,1);
 });
 test('invalid JPEG, unauthorized URL or low storage cannot be admitted',async()=>{
- for(const opts of [{bytes:[1,2,3,4]},{free:1024}]){
+ for(const opts of [{bytes:[1,2,3,4]},{bytes:[255,216,1,255,0]},{bytes:[0,216,1,255,217]},{free:1024}]){
   const {api,files}=setup(opts);
   assert.equal(await api.warmRetainedStoryPhoto(story(),'member:one'),false);assert.equal(files.size,0);
  }

@@ -277,3 +277,5 @@ export {createMemberNoticeInbox} from './member-notice-inbox';
 export type {MemberNoticeActivity} from './member-notice-inbox';
 
 export {NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,PWA_PRIVATE_IMAGE_POLICY,PWA_RETAINED_MEDIA_POLICY} from './cache-policy';
+
+export {hasJpegBoundaryMarkers,hasExactCacheFile,CACHE_GCM_TAG_BYTES,CACHE_GCM_IV_BYTES,hasRetainedMediaEnvelope} from './cache-policy';

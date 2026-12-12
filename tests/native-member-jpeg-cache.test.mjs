@@ -41,3 +41,11 @@ test('Malformed, incomplete, large or low-storage images fall back without writi
  for(const patch of [{url:'https://outside.example/photo'},{size:1_500_001},{version:null}])assert.equal(await api.fetchRetainedJpeg({...photo,...patch}),null);
  assert.equal(requests(),0);
 });
+
+test('O4.2 retained file verification rejects missing, short and oversized files without I/O',()=>{
+ const {hasExactCacheFile,hasJpegBoundaryMarkers}=cachePolicy;
+ for(const file of [null,undefined,{exists:false,size:5},{exists:true,size:4},{exists:true,size:6}])assert.equal(hasExactCacheFile(file,5),false);
+ assert.equal(hasExactCacheFile({exists:true,size:5},5),true);
+ for(const bytes of [[],[255],[255,216],[255,216,3,255],[0,216,3,255,217],[255,216,3,255,0]])assert.equal(hasJpegBoundaryMarkers(Uint8Array.from(bytes)),false);
+ assert.equal(hasJpegBoundaryMarkers(Uint8Array.from([255,216,3,255,217])),true);
+});

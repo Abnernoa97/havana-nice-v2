@@ -72,7 +72,8 @@ test('Versioned native photos are bounded, scoped and optional; original upload 
  assert.match(cache,/const \{max:MAX_ITEM,budget:MAX_DISK,items:MAX_FILES,age:MAX_AGE\}=NATIVE_CACHE_POLICY\.memberJpeg/);
  assert.deepEqual(cachePolicy.NATIVE_CACHE_POLICY.memberJpeg,{max:1_500_000,budget:64*1024*1024,items:80,age:48*60*60*1000});
  assert.match(cache,/jobs\.size>=2/);
- assert.match(cache,/result\.size!==p\.size/);
+ assert.match(cache,/if\(!hasExactCacheFile\(result,p\.size\)\)return null/);
+ assert.match(cache,/if\(!hasJpegBoundaryMarkers\(bytes\)\)return null/);
  assert.match(cache,/remote\.origin!==base\.origin/);
  assert.match(cache,/p\.owner\.replace\(':','_'\)/);
  assert.match(ui,/local\|\|photo\.url/);

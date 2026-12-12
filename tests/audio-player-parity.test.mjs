@@ -334,7 +334,7 @@ test('Native audio retains complete listened tracks without rebuilding the activ
  assert.match(cache,/budget:MAX_BYTES[\s\S]*NATIVE_CACHE_POLICY\.audio/);
  assert.equal(cachePolicy.NATIVE_CACHE_POLICY.audio.budget,256*1024*1024);
  assert.match(cache,/File\.createDownloadTask\(url,part,\{signal\}\)/);
- assert.match(cache,/complete\.size!==track\.sizeBytes/);
+ assert.match(cache,/if\(signal.aborted\|\|!hasExactCacheFile\(complete,track.sizeBytes\)\)return false/);
  assert.match(cache,/owner\.replace\(':','_'\)/);
  assert.match(native,/if\(!visible\|\|!foreground\|\|!current\|\|!listened\.current\.has\(current\.id\)\)return/);
  assert.match(native,/controller\.abort\(\)/);
