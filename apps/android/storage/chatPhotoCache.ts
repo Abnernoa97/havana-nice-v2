@@ -28,6 +28,11 @@ function releasePersistentReservation(bytes:number){
 }
 const PARTIAL_TRANSFER_TTL=24*60*60*1000;
 let lastPartialTransferSweep=0;
+let lastTransferStamp=0;
+function nextTransferStamp(){
+ lastTransferStamp=Math.max(Date.now(),lastTransferStamp+1);
+ return lastTransferStamp;
+}
 
 // Only remove incomplete V2 photo downloads that are at least a day old.
 // Do not evict verified original photographs, drafts or other app caches.
@@ -98,7 +103,7 @@ export async function cacheWholePhoto(media:Media,remoteUrl:string,actorId=''){
   if(cached.exists&&cached.size===media.sizeBytes)return cached.uri;
   if(cached.exists)cached.delete();
   pruneAbandonedPhotoTransfers();
-  const temporary=new File(Paths.cache,'hn-v2-photo-transfer-'+identifier(media.assetId)+'-'+Date.now()+'.part');
+  const temporary=new File(Paths.cache,'hn-v2-photo-transfer-'+identifier(media.assetId)+'-'+nextTransferStamp()+'.part');
   try{
    const finished=await File.downloadFileAsync(remoteUrl,temporary,{idempotent:true});
    if(!finished.exists||finished.size!==media.sizeBytes)
@@ -126,7 +131,7 @@ export async function seedConfirmedNativePhoto(media:Media,uri:string,actorId=''
   if(cached.exists)cached.delete();
   const source=new File(uri);
   if(!source.exists||source.size!==media.sizeBytes)throw Error('Original no disponible');
-  const temporary=new File(Paths.cache,'hn-v2-photo-transfer-'+identifier(media.assetId)+'-'+Date.now()+'.part');
+  const temporary=new File(Paths.cache,'hn-v2-photo-transfer-'+identifier(media.assetId)+'-'+nextTransferStamp()+'.part');
   try{
    await source.copy(temporary);
    if(!temporary.exists||temporary.size!==media.sizeBytes)throw Error('Copia incompleta');

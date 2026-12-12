@@ -37,3 +37,39 @@ test('disk cache has bounded lifetime and storage, never saves full original',()
  rememberChatPhotoPreview('memory-test',photo('oversized'),huge);
  assert.equal(peekChatPhotoPreview('memory-test',photo('oversized')),null);
 });
+
+test('iPhone encrypted disk previews survive a cold cache and remain isolated by session',async()=>{
+ const rows=new Map(),prior=Object.getOwnPropertyDescriptor(globalThis,'indexedDB');
+ const db={
+  transaction(){
+   const tx={objectStore:()=>({
+    get(key){const request={result:rows.get(key)};queueMicrotask(()=>request.onsuccess?.());return request;},
+    put(value,key){rows.set(key,value);queueMicrotask(()=>tx.oncomplete?.());return {};},
+   })};
+   return tx;
+  }
+ };
+ Object.defineProperty(globalThis,'indexedDB',{configurable:true,value:{
+  open(){const request={result:db};queueMicrotask(()=>request.onsuccess?.());return request;}
+ }});
+ try{
+  const first=await import('../apps/pwa/src/features/chat/chat-photo-thumbnail-cache.ts?disk-write');
+  const cold=await import('../apps/pwa/src/features/chat/chat-photo-thumbnail-cache.ts?disk-read');
+  const media=photo('persistent-preview'),original=new Blob(['private preview'],{type:'image/jpeg'});
+  await first.storeChatPhotoPreview('authorized-session',media,original);
+  assert.equal(rows.size,1);
+  const row=[...rows.values()][0];
+  assert.equal(row.blob,undefined);
+  assert.ok(row.payload instanceof ArrayBuffer);
+  assert.equal(row.iv.byteLength,12);
+  assert.notEqual(new TextDecoder().decode(row.payload),'private preview');
+  assert.equal(cold.peekChatPhotoPreview('authorized-session',media),null);
+  assert.equal(await cold.loadChatPhotoPreview('other-session',media),null);
+  const restored=await cold.loadChatPhotoPreview('authorized-session',media);
+  assert.ok(restored);assert.equal(restored.type,'image/jpeg');
+  assert.equal(await restored.text(),'private preview');
+ }finally{
+  if(prior)Object.defineProperty(globalThis,'indexedDB',prior);
+  else delete globalThis.indexedDB;
+ }
+});

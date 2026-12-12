@@ -1,3 +1,5 @@
+import ts from 'typescript';
+import {runInNewContext} from 'node:vm';
 import {readPwaSource} from './helpers/pwa-source.mjs';
 import {readNativeSource} from './helpers/native-source.mjs';
 import test from 'node:test';
@@ -363,4 +365,71 @@ test('Native verified originals may persist without changing transport, quality 
  assert.match(gallery,/photoPath\(media,session\.actorId\)/);
  assert.match(upload,/seedConfirmedNativePhoto\(media,item\.uri,session\.actorId\)/);
  assert.doesNotMatch(cache,/Paths\.document\.delete|Paths\.cache\.delete|new WebSocket/);
+});
+
+function mockNativePhotoStorage({freeBytes=1024*1024*1024,failRetainedMove=false,downloadBytes=4096}={}){
+ const files=new Map();let downloads=0,copies=0;
+ class MockFile {
+  constructor(base,name){this.uri=name===undefined?base:(base.uri+'/'+name);}
+  get name(){return this.uri.split('/').at(-1);}
+  get exists(){return files.has(this.uri);}
+  get size(){return files.get(this.uri)??0;}
+  get modificationTime(){return Date.now();}
+  delete(){files.delete(this.uri);}
+  move(target){
+   if(failRetainedMove&&target.uri.startsWith('file:///document/'))throw Error('Private disk unavailable');
+   if(!this.exists)throw Error('Missing source');
+   files.set(target.uri,this.size);files.delete(this.uri);this.uri=target.uri;
+  }
+  copy(target){if(!this.exists)throw Error('Missing source');copies++;files.set(target.uri,this.size);}
+  static async downloadFileAsync(_url,target){downloads++;files.set(target.uri,downloadBytes);return target;}
+ }
+ const directory=uri=>({uri,list:()=>[...files.keys()].filter(key=>key.startsWith(uri+'/')).map(key=>new MockFile(key))});
+ const Paths={cache:directory('file:///cache'),document:directory('file:///document'),availableDiskSpace:freeBytes};
+ const exports={};
+ runInNewContext(ts.transpileModule(read('apps/android/storage/chatPhotoCache.ts'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+ }).outputText,{exports,require:name=>{if(name==='expo-file-system')return {File:MockFile,Paths};throw Error(name);},Date,Map,Number,Math,Error,Promise,Array});
+ return {api:exports,files,get downloads(){return downloads;},get copies(){return copies;}};
+}
+const retainedMedia={assetId:'0123456789abcdef0123456789abcdef',kind:'photo',mimeType:'image/jpeg',name:'photo.jpg',sizeBytes:4096};
+test('Android retained photo is verified once and immediately reused within its musician scope',async()=>{
+ const mock=mockNativePhotoStorage(),{api}=mock;
+ const [first,second]=await Promise.all([
+  api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:one'),
+  api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:one')
+ ]);
+ assert.equal(first,second);
+ assert.ok(first.startsWith('file:///document/'));
+ assert.equal(mock.downloads,1);
+ assert.equal(api.photoPath(retainedMedia,'member:one').uri,first);
+ assert.equal(await api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:one'),first);
+ assert.equal(mock.downloads,1);
+ assert.notEqual(api.photoPath(retainedMedia,'member:two').uri,first);
+ const other=await api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:two');
+ assert.notEqual(first,other);assert.equal(mock.downloads,2);
+});
+test('Android storage pressure and failed persistent moves preserve the old verified cache path',async()=>{
+ for(const opts of [{freeBytes:100*1024*1024},{failRetainedMove:true}]){
+  const mock=mockNativePhotoStorage(opts),{api}=mock;
+  const uri=await api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:one');
+  assert.ok(uri.startsWith('file:///cache/'));
+  assert.equal(api.photoPath(retainedMedia,'member:one').size,4096);
+  assert.equal(mock.downloads,1);
+ }
+});
+test('Android confirmed sender photo is copied only once and never removes the selected original',async()=>{
+ const mock=mockNativePhotoStorage(),{api,files}=mock;
+ const selected='file:///gallery/photo.jpg';files.set(selected,4096);
+ await api.seedConfirmedNativePhoto(retainedMedia,selected,'member:one');
+ assert.equal(mock.copies,1);assert.equal(mock.downloads,0);
+ assert.equal(files.get(selected),4096);
+ assert.ok(api.photoPath(retainedMedia,'member:one').uri.startsWith('file:///document/'));
+ assert.equal(await api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:one'),api.photoPath(retainedMedia,'member:one').uri);
+ assert.equal(mock.downloads,0);
+});
+test('Android never admits a partial photo into either completed cache',async()=>{
+ const mock=mockNativePhotoStorage({downloadBytes:4095});
+ await assert.rejects(mock.api.cacheWholePhoto(retainedMedia,'https://test.invalid/photo','member:one'),/No se recibió/);
+ assert.equal(mock.files.size,0);
 });
