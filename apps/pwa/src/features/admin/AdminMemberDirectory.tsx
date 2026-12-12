@@ -68,6 +68,11 @@ function actionLabel(item:AdminMemberHistory['events'][number]):string{
   return 'Abrió '+(modules[detail]||detail||'una sección');
  }
  if(item.event_type==='audio.play')return 'Inició reproducción: '+(item.detail||'audio');
+ if(item.event_type==='audio.listen'){
+  const seconds=Math.max(0,Math.floor(item.seconds||0));
+  return 'Reprodujo '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' · '+(item.detail||'audio');
+ }
+ if(item.event_type==='chat.read')return 'Confirmó lectura hasta el mensaje '+(item.detail||'registrado');
  if(item.event_type==='login')return 'Inició sesión';
  if(item.event_type==='connect')return 'Conectó al Chat';
  return 'Desconectó del Chat';
@@ -75,7 +80,7 @@ function actionLabel(item:AdminMemberHistory['events'][number]):string{
 
 function ActivityIcon({item}:{item:AdminMemberHistory['events'][number]}){
  const detail=item.detail||'';
- const key=item.event_type==='audio.play'?'audio':item.event_type!=='module.open'?(item.event_type==='login'?'login':'chat'):
+ const key=item.event_type==='audio.play'||item.event_type==='audio.listen'?'audio':item.event_type!=='module.open'?(item.event_type==='login'?'login':'chat'):
  detail.startsWith('calendar.event:')?'calendar':detail.startsWith('story.view:')?'story':detail.startsWith('family.album:')?'family':detail;
  const shapes:Record<string,string>={
  home:'M3 10l9-7 9 7v10h-6v-7H9v7H3z',
@@ -113,7 +118,7 @@ function ActivityHistory({person,value,loading,error,load,revision}:{person:Admi
   <h3>Actividad registrada</h3>
   <form onSubmit={event=>{event.preventDefault();apply();}} className="a-activity-filters">
    <label>Acción<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
-    <option value="all">Todas</option><option value="access">Accesos y conexión</option><option value="module">Secciones</option><option value="audio">Reproducciones</option>
+    <option value="all">Todas</option><option value="access">Accesos y conexión</option><option value="module">Secciones</option><option value="audio">Reproducciones</option><option value="chat">Lecturas de Chat</option>
    </select></label>
    <label>Dispositivo<select value={platform} onChange={e=>setPlatform(e.target.value as typeof platform)}>
     <option value="all">Todos</option><option value="android">Android nativo</option><option value="iphone">iPhone PWA</option>
@@ -138,7 +143,7 @@ function ActivityHistory({person,value,loading,error,load,revision}:{person:Admi
       {events.map((event,index)=><div className="a-member-event" key={event.event_id||event.occurred_at+'-'+index}>
        <ActivityIcon item={event}/>
        <div className="a-activity-copy"><strong>{actionLabel(event)}</strong>
-        <span>{event.platform}{event.operating_system?' · '+event.operating_system:''}</span>
+        <span>{event.platform||'Dispositivo no registrado'}{event.operating_system?' · '+event.operating_system:''}</span>
         {event.device_name&&<span>{event.device_name}{event.device_model&&event.device_model!=='K'?' · '+event.device_model:''}</span>}
        </div><time dateTime={new Date(event.occurred_at).toISOString()}>{new Date(event.occurred_at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</time>
       </div>)}

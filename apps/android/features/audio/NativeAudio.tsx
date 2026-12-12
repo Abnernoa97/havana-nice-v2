@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {AppState,Modal,Pressable,StatusBar,StyleSheet,Text,View} from 'react-native';
 import {setAudioModeAsync,useAudioPlaylist,useAudioPlaylistStatus} from 'expo-audio';
-import {getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,AudioApiError,type AudioTrack} from '@havana/shared';
+import {getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,createAudioActivityTracker,AudioApiError,type AudioTrack} from '@havana/shared';
 import NativeAudioEditorialView from './NativeAudioEditorialView';
 import {nativeCatalogCache} from '../../storage/memberCatalogCache';
 import {publishNativeAudio,registerNativeAudioHandlers,clearNativeAudio} from './nativeAudioStore';
@@ -20,6 +20,11 @@ export default function NativeAudio({token,owner,visible,onClose}:{
  const status=useAudioPlaylistStatus(player);
  const index=Math.max(0,status.currentIndex||0);
  const current=tracks[index]||null;
+ const observedPlayback=useRef(createAudioActivityTracker());
+ useEffect(()=>{
+  observedPlayback.current.sample(token,current?.id||'',!!status.playing,status.currentTime||0,Date.now(),
+   (owner,id,seconds)=>{void logMemberActivity(owner,'audio.listen',id,'android',seconds);});
+ },[token,current?.id,status.playing,status.currentTime]);
  const lastRecorded=useRef<{id:string;at:number}>({id:'',at:0});
  const listened=useRef(new Set<string>());
  const optionalDownload=useRef<AbortController|null>(null);

@@ -58,11 +58,11 @@ export function adminCreateMember(token:string,displayName:string){
  return api<{member:AdminMember}>('/api/chat/admin/members',authenticated(token,{method:'POST',body:JSON.stringify({displayName})}));
 }
 export type AdminMemberHistoryEvent={
- event_id?:string;event_type:'login'|'connect'|'disconnect'|'module.open'|'audio.play';occurred_at:number;
+ event_id?:string;event_type:'login'|'connect'|'disconnect'|'module.open'|'audio.play'|'audio.listen'|'chat.read';occurred_at:number;seconds?:number;
  detail?:string;
  platform:string;operating_system:string;device_name:string;device_model:string|null;
 };
-export type AdminMemberHistoryQuery={kind?:'all'|'access'|'module'|'audio';platform?:'all'|'android'|'iphone';from?:number;to?:number;cursor?:string};
+export type AdminMemberHistoryQuery={kind?:'all'|'access'|'module'|'audio'|'chat';platform?:'all'|'android'|'iphone';from?:number;to?:number;cursor?:string};
 export type AdminMemberHistory={
  entries:number;events:AdminMemberHistoryEvent[];since:string;nextCursor?:string|null;
  summary?:{lastChatRead:{sequence:number;at:string}|null;lastChatSend:string|null;lastNoticeRead:number|null};

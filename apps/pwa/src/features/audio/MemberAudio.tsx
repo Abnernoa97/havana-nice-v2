@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {AudioApiError,getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,type AudioTrack} from '@havana/shared';
+import {AudioApiError,getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,createAudioActivityTracker,type AudioTrack} from '@havana/shared';
 import PrivateThumbnail from '../shared/PrivateThumbnail';
 import './audio-player.css';
 import {useRetainedAudio} from './useRetainedAudio';
@@ -30,6 +30,11 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
  const current=tracks[selected]||null;
  const retained=useRetainedAudio(token,current,active,playing,buffering);
  const assignedTrack=useRef<string|null>(null);
+ const observedPlayback=useRef(createAudioActivityTracker());
+ useEffect(()=>{
+  observedPlayback.current.sample(token,current?.id||'',playing&&!buffering,elapsed,Date.now(),
+   (owner,id,seconds)=>{void logMemberActivity(owner,'audio.listen',id,'iphone',seconds);});
+ },[token,current?.id,playing,buffering,elapsed]);
  useEffect(()=>{
   if(!playing||!current)return;
   if(current.id===lastRecorded.current.id&&Date.now()-lastRecorded.current.at<30000)return;

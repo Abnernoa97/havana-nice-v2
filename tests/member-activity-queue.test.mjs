@@ -45,3 +45,19 @@ test('encrypted disk boundary retains pending activity across restart; acknowled
   globalThis.fetch=original;
  }
 });
+
+test('playback observer counts advancing media only and excludes seeks, pause and unknown background gaps',async()=>{
+ const mod=await import('data:text/javascript;base64,'+compiled+'#audio');
+ const tracker=mod.createAudioActivityTracker(),events=[];
+ const emit=(token,track,seconds)=>events.push({token,track,seconds});
+ for(let n=0;n<=30;n++)tracker.sample('alpha','track',true,n,n*1000,emit);
+ assert.deepEqual(events,[{token:'alpha',track:'track',seconds:30}]);
+ tracker.sample('alpha','track',true,1000,31000,emit);
+ tracker.sample('alpha','track',true,1001,32000,emit);
+ tracker.sample('alpha','track',true,1200,50000,emit);
+ tracker.sample('alpha','track',false,1200,51000,emit);
+ assert.deepEqual(events[1],{token:'alpha',track:'track',seconds:1});
+ tracker.sample('beta','track',true,1,52000,emit);
+ tracker.sample('beta','track',false,1,53000,emit);
+ assert.equal(events.length,2);
+});

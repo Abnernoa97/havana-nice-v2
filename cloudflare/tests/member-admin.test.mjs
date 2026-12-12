@@ -24,7 +24,7 @@ class FakeDB{
       throw Error('Unexpected first: '+sql);
     },
     all:async()=>{
-      if(sql.includes('AS event_id,')&&sql.includes('ORDER BY occurred_at DESC,id DESC LIMIT ?'))return {results:this.historyRows?.filter(row=>row.event_id.startsWith(sql.startsWith("SELECT 'a:'")?'a:':'m:')).filter(row=>args.length<6||row.occurred_at<args[args.length-4]||(row.occurred_at===args[args.length-3]&&row.event_id<args[args.length-2])).slice(0,args[args.length-1])||[]};
+      if(sql.includes('AS event_id,')&&sql.includes('ORDER BY occurred_at DESC,id DESC LIMIT ?'))return {results:this.historyRows?.filter(row=>row.event_id.startsWith(sql.startsWith("SELECT 'a:'")?'a:':sql.startsWith("SELECT 'o:'")?'o:':'m:')).filter(row=>args.length<6||row.occurred_at<args[args.length-4]||(row.occurred_at===args[args.length-3]&&row.event_id<args[args.length-2])).slice(0,args[args.length-1])||[]};
       throw Error('Unexpected all: '+sql);
     },
     run:async()=>{
@@ -263,4 +263,16 @@ test('activity batches authenticate once, validate size and preserve stable acto
  assert.equal([...rows.values()][0][5],event.at);
  assert.equal((await send(Array(17).fill(event))).status,400);
  assert.equal((await send([event,event])).status,400);
+});
+
+
+test('extended history has independent chat read and audio playback observations',async()=>{
+ const e=await env();
+ e.DB.historyRows=[
+  {event_id:'o:receipt',event_type:'chat.read',occurred_at:300000,detail:'42',platform:'',seconds:0},
+  {event_id:'o:playback',event_type:'audio.listen',occurred_at:200000,detail:'Canción',platform:'Android nativo',seconds:30}
+ ];
+ const r=await handler(e,'GET','/api/chat/admin/member-history?actorId='+encodeURIComponent(actor));
+ assert.equal(r.status,200);assert.equal(r.body.events.length,2);
+ assert.equal(r.body.events[0].event_type,'chat.read');assert.equal(r.body.events[1].seconds,30);
 });

@@ -2,7 +2,7 @@
 const allowed=new Set(['home','chat','calendar','repertoire','musicians','family','notices','audio','book','profile','profile.activity']);
 import {notifyAdminClients} from './admin-realtime.js';
 const MAX_AGE=48*60*60*1000,MAX_BATCH=16;
-function validAction(action,target){return ['module.open','audio.play'].includes(action)&&typeof target==='string'&&target.length>0&&target.length<=100;}
+function validAction(action,target){return ['module.open','audio.play','audio.listen'].includes(action)&&typeof target==='string'&&target.length>0&&target.length<=100;}
 async function resolveActivity(env,actor,action,target){
  let detail='';
  if(action==='module.open'){
@@ -37,14 +37,17 @@ async function batchActivity(env,actor,body,platform,respond,origin){
   if(!event||typeof event.id!=='string'||!/^[-a-z0-9]{20,80}$/i.test(event.id)||seen.has(event.id))
    return respond({error:'Identificador de actividad inválido'},400,origin);
   seen.add(event.id);
-  if(!validAction(event.type,event.target)||!Number.isSafeInteger(event.at)||event.at<now-MAX_AGE||event.at>now+60000){rejected.push(event.id);continue;}
+  if(!validAction(event.type,event.target)||(event.type==='audio.listen'&&(!Number.isSafeInteger(event.seconds)||event.seconds<1||event.seconds>60))||!Number.isSafeInteger(event.at)||event.at<now-MAX_AGE||event.at>now+60000){rejected.push(event.id);continue;}
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.actorId+':'+event.id));
   const id=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
   const key=event.type+':'+event.target;
   let result=resolved.get(key);
   if(!result){result=await resolveActivity(env,actor,event.type,event.target);resolved.set(key,result);}
   if(result.status!==200){rejected.push(event.id);continue;}
-  statements.push(env.DB.prepare('INSERT OR IGNORE INTO member_activity_events (id,actor_id,event_type,target_id,detail,occurred_at,platform) VALUES(?,?,?,?,?,?,?)')
+  if(event.type==='audio.listen'){
+   statements.push(env.DB.prepare('INSERT OR IGNORE INTO member_observation_events (id,actor_id,event_type,target_id,detail,occurred_at,platform,seconds) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(id,actor.actorId,event.type,event.target,result.detail,Math.min(event.at,now),platform,event.seconds));
+  }else statements.push(env.DB.prepare('INSERT OR IGNORE INTO member_activity_events (id,actor_id,event_type,target_id,detail,occurred_at,platform) VALUES(?,?,?,?,?,?,?)')
    .bind(id,actor.actorId,event.type,event.target,result.detail,Math.min(event.at,now),platform));
   accepted.push(event.id);
  }
@@ -66,7 +69,7 @@ export async function handleMemberActivity(request,env,url,origin,respond,verify
  try{
   if(body?.events!==undefined)return await batchActivity(env,actor,body,platform,respond,origin);
   const action=body?.type,target=body?.target;
-  if(!validAction(action,target))return respond({error:'Actividad inválida'},400,origin);
+  if(!validAction(action,target)||action==='audio.listen')return respond({error:'Actividad inválida'},400,origin);
   const result=await resolveActivity(env,actor,action,target);
   if(result.status!==200)return respond({error:result.error},result.status,origin);
   const now=Date.now();
