@@ -47,8 +47,8 @@ test('Both notification tabs use one authenticated contract and the existing Fam
  const contract=read('packages/shared/src/member-notifications.ts');
  const worker=read('cloudflare/src/index.ts');
  const handler=read('cloudflare/src/modules/notices/member-notifications.js');
- assert.match(read('apps/android/app/NativeMemberHome.tsx'),/<NativeNotices activity=\{activity\} push=\{push\} scope="admin"\/>/);
- assert.match(read('apps/pwa/src/app/VisualApp.tsx'),/<MemberNotices activity=\{activity\} scope="admin"\/>/);
+ assert.match(read('apps/android/app/NativeMemberHome.tsx'),/<NativeNotices activity=\{activity\} push=\{push\} scope="admin" token=\{token\}\/>/);
+ assert.match(read('apps/pwa/src/app/VisualApp.tsx'),/<MemberNotices activity=\{activity\} scope="admin" token=\{token\}\/>/);
  const inboxHook=read('apps/android/features/notices/useNativeUnreadNotices.ts');
  assert.match(inboxHook,/getMemberNotices\(token,API,signal\)/);
  assert.match(inboxHook,/markMemberNoticesRead\(token,id,API,scope\)/);
@@ -129,7 +129,7 @@ test('Native foreground inbox owns one polling loop, no push changes or screen f
  const view=read('apps/android/features/notices/NativeNotices.tsx');
  const home=read('apps/android/app/NativeMemberHome.tsx');
  assert.match(home,/memberNoticeSection\(activity\.inbox,'admin'\)/);
- assert.match(home,/<NativeNotices activity=\{activity\} push=\{push\} scope="admin"\/>/);
+ assert.match(home,/<NativeNotices activity=\{activity\} push=\{push\} scope="admin" token=\{token\}\/>/);
  assert.match(hook,/useMemo\(\(\)=>createNativeNoticeInbox/);
  assert.match(hook,/const update=\(state:string\|null\|undefined\)=>/);
  assert.match(hook,/store\.setActive\(state==='active'\)/);

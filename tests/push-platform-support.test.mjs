@@ -49,6 +49,6 @@ test('iPhone consent is presented on authorized entry, with one shared push owne
  assert.match(hook,/Notification\.permission==='granted'\?Promise\.resolve\('granted'\):Notification\.requestPermission\(\)/);
  assert.match(hook,/await bind\(token,restored\)/);
  assert.match(hook,/if\(currentToken\.current!==token\)return/);
- assert.match(visual,/<MemberNotices activity=\{activity\} scope="admin"\/>/);
+ assert.match(visual,/<MemberNotices activity=\{activity\} scope="admin" token=\{token\}\/>/);
  assert.doesNotMatch(ui,/usePwaPush\(|push\.disable\(|>Desactivar</);
 });

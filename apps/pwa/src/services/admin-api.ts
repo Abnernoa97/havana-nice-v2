@@ -206,7 +206,7 @@ export type AdminAnnouncement={broadcast_id:string;message:string;url:string;cre
 export function adminAnnouncements(token:string){
  return api<{items:AdminAnnouncement[]}>('/api/chat/admin/announcements',authenticated(token));
 }
-export function adminSendAnnouncement(token:string,data:{message:string;url:string;recipientIds:string[]}){
+export function adminSendAnnouncement(token:string,data:{message:string;url:string;recipientIds:string[];attachmentId?:string}){
  return api<{ok:boolean;recipients:number;broadcastId:string}>('/api/chat/admin/announcements',
   authenticated(token,{method:'POST',body:JSON.stringify(data)}));
 }
@@ -214,4 +214,8 @@ export function adminSendAnnouncement(token:string,data:{message:string;url:stri
 export type AdminBulkCalendarResult={processed:number;added:number;updated:number;nextCursor:string|null;until:string};
 export function adminAssignCalendarBatch(token:string,recipientIds:string[],cursor?:string,until?:string){
  return api<AdminBulkCalendarResult>('/api/calendar/admin/events/assign-all',authenticated(token,{method:'POST',body:JSON.stringify({recipientIds,cursor,until})}));
+}
+
+export function adminUploadAnnouncementMedia(token:string,file:File){
+ return api<{id:string;mimeType:string;sizeBytes:number}>('/api/chat/admin/announcements/media',authenticated(token,{method:'PUT',headers:{'Content-Type':file.type},body:file}));
 }

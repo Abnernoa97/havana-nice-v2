@@ -1,13 +1,17 @@
-import React from 'react';
-import {Linking,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import React,{useRef,useState} from 'react';
+import {Linking,Pressable,FlatList,StyleSheet,Text,View,type ViewToken} from 'react-native';
+import NativeNoticeAttachment from './NativeNoticeAttachment';
 import type {NativePushControl} from './useNativePush';
 import type {NativeNoticeActivity} from './useNativeUnreadNotices';
 import {memberNoticeMessage,memberNoticeSection,type MemberNoticeScope} from '@havana/shared';
 
 // Presentation only: the same authorized inbox drives the bottom badge.
-export default function NativeNotices({activity,scope}:{activity:NativeNoticeActivity;scope:MemberNoticeScope;push:NativePushControl}){
+export default function NativeNotices({activity,scope,token}:{activity:NativeNoticeActivity;scope:MemberNoticeScope;push:NativePushControl;token:string}){
  const {inbox,loading,error,marking,refresh,mark}=activity;
  const section=memberNoticeSection(inbox,scope),admin=scope==='admin';
+ const [visible,setVisible]=useState<Set<string>>(()=>new Set());
+ const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:ViewToken[]})=>setVisible(old=>new Set([...old,...viewableItems.map(v=>String(v.key))]))).current;
+ const viewabilityConfig=useRef({itemVisiblePercentThreshold:10}).current;
  return <View style={s.root}>
   {!admin&&<View style={s.head}><Text style={s.title}>Tu actividad</Text></View>}
   {inbox.sections&&section.unread>0&&<Pressable accessibilityRole="button"
@@ -18,12 +22,15 @@ export default function NativeNotices({activity,scope}:{activity:NativeNoticeAct
   {loading?<Text style={s.empty}>Cargando actividad…</Text>:
    !section.items.length?<Text style={s.empty}>
     {admin?'Sin notificaciones.':'Sin actividad.'}
-   </Text>:<ScrollView style={s.list} nestedScrollEnabled>
-    {section.items.map(item=><View key={item.id} style={[s.card,!item.readAt&&s.unread]}>
+   </Text>:<FlatList style={s.list} data={section.items} keyExtractor={item=>item.id} extraData={visible}
+    initialNumToRender={5} maxToRenderPerBatch={5} windowSize={5} removeClippedSubviews={false}
+    onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={viewabilityConfig}
+    renderItem={({item})=><View style={[s.card,!item.readAt&&s.unread]}>
      <Text style={s.dot}>{item.readAt?'':'•'}</Text>
      <View style={s.copy}>
       <Text style={s.name}>{memberNoticeMessage(item)}</Text>
       {!!item.preview&&<Text style={s.preview}>{item.preview}</Text>}
+      {item.attachment&&<NativeNoticeAttachment key={token+item.id} token={token} id={item.id} attachment={item.attachment} visible={visible.has(item.id)}/>}
       {item.kind==='admin.announcement'&&item.targetId.startsWith('https://')&&
        <Pressable accessibilityRole="link" style={s.externalButton} onPress={()=>{void Linking.openURL(item.targetId).catch(()=>{});}}>
         <Text style={s.externalLabel}>Abrir enlace ↗</Text>
@@ -35,8 +42,7 @@ export default function NativeNotices({activity,scope}:{activity:NativeNoticeAct
       disabled={marking} onPress={()=>void mark(item.id)} style={s.mark}>
       <Text style={s.markLabel}>Leída</Text>
      </Pressable>}
-    </View>)}
-   </ScrollView>}
+    </View>}/>}
  </View>;
 }
 const s=StyleSheet.create({

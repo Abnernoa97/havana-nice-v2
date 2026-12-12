@@ -1,6 +1,7 @@
 import {memberNoticeMessage,memberNoticeSection,type MemberNoticeScope,type MemberNoticeActivity} from '@havana/shared';
 import './member-notices.css';
-export default function MemberNotices({activity,scope}:{activity:MemberNoticeActivity;scope:MemberNoticeScope}){
+import NoticeAttachment from './NoticeAttachment';
+export default function MemberNotices({activity,scope,token}:{activity:MemberNoticeActivity;scope:MemberNoticeScope;token:string}){
  const {inbox,loading,error,marking,refresh,mark}=activity;
  const {items,unread}=memberNoticeSection(inbox,scope);
  const admin=scope==='admin';
@@ -18,6 +19,7 @@ export default function MemberNotices({activity,scope}:{activity:MemberNoticeAct
      <div className="hn-notice-copy">
       <strong>{memberNoticeMessage(item)}</strong>
       {item.preview&&<p>{item.preview}</p>}
+      {item.attachment&&<NoticeAttachment key={token+item.id} token={token} id={item.id} attachment={item.attachment}/>}
       {item.kind==='admin.announcement'&&item.targetId.startsWith('https://')&&
        <a href={item.targetId} target="_blank" rel="noopener noreferrer" className="hn-notice-external-link">Abrir enlace ↗</a>}
       <small>{new Date(item.createdAt).toLocaleString('es-MX',

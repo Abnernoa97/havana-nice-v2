@@ -14,6 +14,7 @@ const asJson=(value,status,origin)=>new Response(JSON.stringify(value),{
  status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private,no-store',
  'access-control-allow-origin':origin||'https://havana-nice-v2.pages.dev','vary':'Origin'}
 });
+import {announcementMediaMetadata} from './announcement-media.js';
 const UUID=/^[a-f0-9-]{36}$/i;
 
 // REST endpoint for the one authenticated private inbox.
@@ -86,7 +87,7 @@ export async function handleMemberNotices(request,env,url,origin,verifySession){
    let adminUnread=0,adminRows=[];
    try{
     const admin=(await env.DB.prepare(
-     "SELECT id,NULL AS actor_id,'HAVANA NICE' AS display_name,kind,target_id,'' AS emoji,preview,created_at,read_at "+
+     "SELECT id,broadcast_id,NULL AS actor_id,'HAVANA NICE' AS display_name,kind,target_id,'' AS emoji,preview,created_at,read_at "+
      'FROM admin_member_announcements WHERE recipient_id=? ORDER BY created_at DESC LIMIT 60'
     ).bind(actor.actorId).all()).results||[];
     const count=await env.DB.prepare('SELECT COUNT(*) AS total FROM admin_member_announcements WHERE recipient_id=? AND read_at IS NULL').bind(actor.actorId).first();
@@ -97,10 +98,12 @@ export async function handleMemberNotices(request,env,url,origin,verifySession){
     'SELECT COUNT(*) AS total FROM member_notifications '+
     'WHERE recipient_id=? AND read_at IS NULL'
    ).bind(actor.actorId).first();
+   const attachments=await announcementMediaMetadata(env,adminRows);
    const item=row=>({
     id:row.id,actorId:row.actor_id||'',name:row.display_name,
     kind:row.kind,targetId:row.target_id,emoji:row.emoji,preview:row.preview,
-    createdAt:row.created_at,readAt:row.read_at
+    createdAt:row.created_at,readAt:row.read_at,
+    ...(attachments.has(row.broadcast_id)?{attachment:attachments.get(row.broadcast_id)}:{})
    });
    const activityUnread=Number(unread?.total||0)+calendarUnread+systemUnread+bookUnread;
    return asJson({items:rows.map(item),unread:activityUnread+adminUnread,sections:{admin:{items:adminRows.map(item),unread:adminUnread},activity:{items:activityRows.map(item),unread:activityUnread}}},200,origin);

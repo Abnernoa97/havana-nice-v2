@@ -15,6 +15,7 @@ import {handleProfileApi} from './modules/profile/profile.js';
 import {handleStoriesApi,cleanupExpiredStories} from './modules/stories/stories.js';
 import {handleMemberNotices} from './modules/notices/member-notifications.js';
 import {handleAdminAnnouncements} from './modules/notices/admin-announcements.js';
+import {handleAnnouncementMedia,cleanupAnnouncementMedia} from './modules/notices/announcement-media.js';
 import {handleMemberActivity} from './modules/admin/member-activity.js';
 import {handleMemberPushApi} from './modules/notices/push-center.js';
 import {dispatchDuePush,prunePushHistory} from './modules/notices/push-delivery.js';
@@ -133,6 +134,7 @@ export default {
     if(url.pathname==='/api/member/activity')
       return handleMemberActivity(request,env,url,origin,respond,verifySession);
     // Authenticated, recipient-scoped notifications. Reuse the musician session.
+    if(url.pathname.startsWith('/api/notices/media/'))return handleAnnouncementMedia(request,env,url,origin,verifySession);
     if(url.pathname==='/api/notices'||url.pathname==='/api/notices/read'||url.pathname==='/api/notices/read/admin'||url.pathname==='/api/notices/read/activity')
       return handleMemberNotices(request,env,url,origin,verifySession);
     // ONE private device registry for native FCM and iPhone PWA Web Push.
@@ -164,7 +166,7 @@ export default {
       return handleChatMedia(request,env,url,origin,identity);
     }
     if (url.pathname === '/realtime/health') return env.CHAT_ROOMS.get(env.CHAT_ROOMS.idFromName('foundation-health')).fetch('https://internal/health');
-    if (url.pathname === '/api/chat/admin/announcements')
+    if (url.pathname === '/api/chat/admin/announcements'||url.pathname === '/api/chat/admin/announcements/media')
       return handleAdminAnnouncements(request,env,url,origin,respond);
     if (url.pathname === '/api/chat/admin/member-history' || url.pathname === '/api/chat/admin/member-delete-preview' || url.pathname === '/api/chat/admin/remove-member' || url.pathname === '/api/chat/admin/member-media-cleanup') {
       return handleAdminMemberManagement(request,env,url,origin,respond,ROOM);
@@ -308,6 +310,7 @@ export default {
     }
     // Reclaim expired stories independently of any musician opening HOME.
     ctx.waitUntil(prunePushHistory(env,150));
+    ctx.waitUntil(cleanupAnnouncementMedia(env));
     ctx.waitUntil(cleanupExpiredStories(env,80));
     // Keep Audio housekeeping outside musician requests and first playback.
     ctx.waitUntil(cleanupExpiredAudioGrants(env,2000));

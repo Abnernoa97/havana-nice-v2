@@ -76,7 +76,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
     active==='repertoire'?<NativeRepertoire token={token} calendarRevision={calendarRevision} list={lists.repertoire}/>:
     active==='musicians'?<NativeMusicians token={token}/>:
     active==='family'?<NativeFamily token={token} onBackHome={()=>onNavigate('home')} owner={actorId} lists={familyLists} bookTick={familyRevision}/>:
-    active==='notices'?<NativeNotices activity={activity} push={push} scope="admin"/>:
+    active==='notices'?<NativeNotices activity={activity} push={push} scope="admin" token={token}/>:
     active==='audio'?null:<View style={styles.pending}>
      <Text style={styles.pendingTitle}>Módulo en preparación</Text>
      <Text style={styles.pendingDescription}>Esta sección estará disponible próximamente.</Text>
@@ -96,7 +96,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
    <Image pointerEvents="none" source={{uri:STORIES_FADE}}
     resizeMode="stretch" style={styles.storiesFade}/>
   </View>
-  {active==='family'?<View style={[styles.root,styles.content,styles.familyViewport]}>{content}</View>:
+  {active==='family'||active==='notices'?<View style={[styles.root,styles.content,styles.familyViewport]}>{content}</View>:
    <ScrollView style={styles.root} contentContainerStyle={styles.content}
     keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{content}</ScrollView>}
   <View style={styles.bottomNav} accessibilityRole="tablist">
@@ -118,7 +118,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
     <View style={[styles.profileCard,profileActivity&&!mustAdd&&styles.activityCard]}>
      {profileActivity&&!mustAdd?<>
       <Pressable accessibilityRole="button" onPress={()=>setProfileActivity(false)} style={styles.back}><Text style={styles.backLabel}>‹ Mi perfil</Text></Pressable>
-      <NativeNotices activity={activity} push={push} scope="activity"/>
+      <NativeNotices activity={activity} push={push} scope="activity" token={token}/>
      </>:checking?<ActivityIndicator size="large" color="#153d31"/>:<>
       {!mustAdd&&<Pressable onPress={closeProfile} accessibilityLabel="Cerrar perfil"
        style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>}

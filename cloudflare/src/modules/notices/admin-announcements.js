@@ -3,10 +3,12 @@
 import {verifyAdminSession} from '../admin/admin-auth.js';
 import {queueNoticePush} from './push-center.js';
 import {notifyFamilyClients} from '../family/family-realtime.js';
+import {uploadAnnouncementMedia} from './announcement-media.js';
 
 export async function handleAdminAnnouncements(request,env,url,origin,respond){
  if(!await verifyAdminSession(request,env))
   return respond({error:'Acceso administrativo necesario.'},401,origin);
+ if(url.pathname==='/api/chat/admin/announcements/media'&&request.method==='PUT')return uploadAnnouncementMedia(request,env,origin);
  if(url.pathname!=='/api/chat/admin/announcements')
   return respond({error:'Ruta no encontrada'},404,origin);
  if(request.method==='GET'){
@@ -21,7 +23,10 @@ export async function handleAdminAnnouncements(request,env,url,origin,respond){
  if(request.method!=='POST')return respond({error:'Método no permitido'},405,origin);
  let data;
  try{data=await request.json();}catch{return respond({error:'Solicitud inválida'},400,origin);}
- const message=typeof data?.message==='string'?data.message.normalize('NFC').trim():'';
+ const attachmentId=data?.attachmentId;
+ if(attachmentId!==undefined&&attachmentId!==null&&(typeof attachmentId!=='string'||!/^[a-f0-9-]{36}$/i.test(attachmentId)))return respond({error:'Adjunto inválido.'},400,origin);
+ let message=typeof data?.message==='string'?data.message.normalize('NFC').trim():'';
+ if(attachmentId&&!message)message='Nuevo archivo de Administración';
  const urlValue=typeof data?.url==='string'?data.url.trim():'';
  let link='';
  if(urlValue){
@@ -44,15 +49,18 @@ export async function handleAdminAnnouncements(request,env,url,origin,respond){
  const permitted=new Set(members.map(m=>m.actor_id));
  if(targets.some(id=>!permitted.has(id)))
   return respond({error:'Hay integrantes que ya no están autorizados.'},409,origin);
- const id=crypto.randomUUID(),now=Date.now();
+ const id=attachmentId||crypto.randomUUID(),now=Date.now(),nonce=crypto.randomUUID();
  const ids=targets.map(()=>crypto.randomUUID());
  try{
-  const batch=targets.map((actorId,i)=>env.DB.prepare(
-   'INSERT INTO admin_member_announcements '+
-   '(id,broadcast_id,recipient_id,kind,target_id,preview,created_at) '+
-   "VALUES(?,?,?,'admin.announcement',?,?,?)"
+  const batch=targets.map((actorId,i)=>attachmentId?env.DB.prepare(
+   "INSERT INTO admin_member_announcements(id,broadcast_id,recipient_id,kind,target_id,preview,created_at) SELECT ?,?,?,'admin.announcement',?,?,? WHERE EXISTS (SELECT 1 FROM admin_announcement_media WHERE id=? AND publish_nonce=?)"
+  ).bind(ids[i],id,actorId,link,message,now,id,nonce):env.DB.prepare(
+   "INSERT INTO admin_member_announcements(id,broadcast_id,recipient_id,kind,target_id,preview,created_at) VALUES(?,?,?,'admin.announcement',?,?,?)"
   ).bind(ids[i],id,actorId,link,message,now));
-  await env.DB.batch(batch);
+  if(attachmentId){
+   const result=await env.DB.batch([env.DB.prepare('UPDATE admin_announcement_media SET publish_nonce=? WHERE id=? AND publish_nonce IS NULL AND expires_at>?').bind(nonce,id,now),...batch]);
+   if(Number(result[0]?.meta?.changes)!==1)return respond({error:'El adjunto ya se publicó o caducó. Revisa el historial antes de reenviar.'},409,origin);
+  }else await env.DB.batch(batch);
  }catch{return respond({error:'No se pudieron guardar los avisos.'},503,origin);}
  // Notification inbox is authoritative. Push may fail without losing the sent notice.
  await Promise.all(targets.map((recipientId,i)=>queueNoticePush(env,{

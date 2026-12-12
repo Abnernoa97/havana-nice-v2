@@ -140,7 +140,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
             screen==='repertoire'&&token?<MemberRepertoire token={token} calendarRevision={calendarRevision} catalogInvalidation={catalogInvalidation}/>:
             screen==='musicians'&&token?<MemberMusicians token={token}/>:
             screen==='family'&&token?<MemberFamily token={token}/>:
-            screen==='notices'&&token?<MemberNotices activity={activity} scope="admin"/>:
+            screen==='notices'&&token?<MemberNotices activity={activity} scope="admin" token={token}/>:
             screen==='audio'?null:
             <div className="visual-empty">
              <span className="visual-empty-icon" aria-hidden="true">◇</span>
@@ -176,7 +176,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
        required={profile.phase==='missing'} saving={profile.saving} error={profile.error}
        onUpload={profile.upload} onImageFailure={()=>profile.retryPhoto(own?.actorId||'')} onClose={closeProfile}
        activityUnread={unreadActivity} onOpenActivity={()=>setProfileActivity(true)} onBackActivity={()=>setProfileActivity(false)}
-       activityContent={profileActivity&&profile.phase!=='missing'?<Suspense fallback={<p>Cargando actividad…</p>}><MemberNotices activity={activity} scope="activity"/></Suspense>:null}/>}
+       activityContent={profileActivity&&profile.phase!=='missing'?<Suspense fallback={<p>Cargando actividad…</p>}><MemberNotices activity={activity} scope="activity" token={token}/></Suspense>:null}/>}
   </div>;
 }
 // Ignore background Chat deliveries when no HOME prop changed.

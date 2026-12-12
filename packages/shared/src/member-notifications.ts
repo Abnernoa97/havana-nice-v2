@@ -3,9 +3,10 @@ import {HAVANA_V2_DEV_API_BASE_URL as API} from './api-base';
 export type MemberNoticeKind=
  'story.created'|'story.reaction'|'story.comment'|'story.voice'|
  'chat.reaction'|'chat.message'|'calendar.event'|'family.media'|'repertoire.updated'|'profile.photo'|'book.updated'|'admin.announcement';
+export type MemberNoticeAttachment={kind:'photo'|'video';mimeType:string;sizeBytes:number};
 export interface MemberNotice {
  id:string;actorId:string;name:string;kind:MemberNoticeKind;
- targetId:string;emoji:string;preview:string;createdAt:number;readAt:number|null;
+ targetId:string;emoji:string;preview:string;createdAt:number;readAt:number|null;attachment?:MemberNoticeAttachment;
 }
 export type MemberNoticeScope='admin'|'activity';
 export interface MemberNoticeSection {items:MemberNotice[];unread:number}
@@ -84,4 +85,12 @@ export function presentedAndroidNoticeId(identifier:string,data:unknown):string|
  if(!match)return null;
  const tag=match[1]?.split('&').find(part=>part.startsWith('tag='))?.slice(4);
  return tag&&/^[a-f0-9-]{36}$/i.test(tag)?tag:null;
+}
+
+export async function getNoticeAttachment(token:string,id:string,signal?:AbortSignal):Promise<{url:string;expiresAt:number}>{
+ if(!/^[a-f0-9-]{36}$/i.test(id))throw Error('Adjunto inválido.');
+ const response=await fetch(API+'/api/notices/media/'+id,{method:'POST',cache:'no-store',headers:{Authorization:'Bearer '+token},...(signal?{signal}:{})});
+ const body=await response.json() as {url?:string;expiresAt?:number;error?:string};
+ if(!response.ok||typeof body.url!=='string'||!/^\/api\/notices\/media\/file\/[a-f0-9]{32}$/.test(body.url)||typeof body.expiresAt!=='number')throw new MemberNoticeApiError(body.error||'No se pudo abrir el adjunto.',response.status);
+ return {url:API+body.url,expiresAt:body.expiresAt};
 }
