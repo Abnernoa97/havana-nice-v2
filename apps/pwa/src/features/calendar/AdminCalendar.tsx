@@ -5,6 +5,7 @@ import './calendar-memories.css';
 import {adminCreateCalendarEvent,adminUpdateCalendarEvent,adminDeleteCalendarEvent,
  type AdminMember,isAdminUnauthorized} from '../../services/admin-api';
 import {watchCalendar} from '../../services/calendar-live';
+import AdminBulkAssignment from './AdminBulkAssignment';
 type Props={token:string;members:AdminMember[];onExpired:()=>void};
 const empty=():CalendarEventInput=>({
  date:'',timeZone:'America/Mexico_City',title:'',venue:'',city:'',callTime:'',soundcheckTime:'',
@@ -134,7 +135,7 @@ export default function AdminCalendar({token,members,onExpired}:Props){
  return <section className="a-panel a-calendar hn-calendar" aria-label="Calendario del Administrador">
   <div className="a-cal-toolbar">
    <div><h2>Calendario</h2></div>
-   <div className="a-cal-actions"><button type="button" onClick={startNew} disabled={busy}>+ Nueva fecha</button></div>
+   <div className="a-cal-actions"><button type="button" onClick={startNew} disabled={busy}>+ Nueva fecha</button><AdminBulkAssignment token={token} members={members} disabled={busy||draftOpen} onBusy={setBusy} onDone={refresh} onExpired={onExpired}/></div>
   </div>
   {notice&&<p className="a-cal-notice" role="status">{notice}</p>}
   {error&&<p className="a-admin-error" role="alert">{error}</p>}

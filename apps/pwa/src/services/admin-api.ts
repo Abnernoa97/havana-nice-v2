@@ -210,3 +210,8 @@ export function adminSendAnnouncement(token:string,data:{message:string;url:stri
  return api<{ok:boolean;recipients:number;broadcastId:string}>('/api/chat/admin/announcements',
   authenticated(token,{method:'POST',body:JSON.stringify(data)}));
 }
+
+export type AdminBulkCalendarResult={processed:number;added:number;updated:number;nextCursor:string|null;until:string};
+export function adminAssignCalendarBatch(token:string,recipientIds:string[],cursor?:string,until?:string){
+ return api<AdminBulkCalendarResult>('/api/calendar/admin/events/assign-all',authenticated(token,{method:'POST',body:JSON.stringify({recipientIds,cursor,until})}));
+}

@@ -255,3 +255,20 @@ test('Successful Admin creates, edits and deletes persist per-recipient Calendar
  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS total FROM calendar_events').get().total,0);
  assert.equal(e.DB.raw.prepare('SELECT COUNT(*) AS total FROM calendar_member_notifications').get().total,4);
 });
+
+test('Bulk assignment preserves prior recipients, blocks stale editing and is idempotent',async()=>{
+ const e=await env(),path='/api/calendar/admin/events/assign-all';
+ const created=await request(e,'/api/calendar/admin/events',{method:'POST',body:sample});
+ const id=created.data.event.id;
+ assert.equal((await request(e,'/api/calendar/admin/events',{method:'POST',body:{...sample,title:'Otra fecha',recipientIds:[M2]}})).status,201);
+ assert.equal((await request(e,path,{method:'POST',token:'musician',body:{recipientIds:[M2]}})).status,401);
+ assert.equal((await request(e,path,{method:'POST',body:{recipientIds:['member:inactive']}})).status,400);
+ const result=await request(e,path,{method:'POST',body:{recipientIds:[M2]}});
+ assert.equal(result.status,200);assert.equal(result.data.processed,2);assert.equal(result.data.added,1);assert.equal(result.data.updated,1);
+ assert.equal((await request(e,'/api/calendar/events',{token:'musician',actorId:M1})).data.events.length,1);
+ assert.equal((await request(e,'/api/calendar/events',{token:'musician',actorId:M2})).data.events.length,2);
+ assert.equal((await request(e,'/api/calendar/admin/events/'+id,{method:'POST',body:{...sample,version:1}})).status,409);
+ const repeated=await request(e,path,{method:'POST',body:{recipientIds:[M2]}});
+ assert.equal(repeated.data.added,0);assert.equal(repeated.data.updated,0);
+ assert.equal(e.DB.raw.prepare('SELECT title FROM calendar_events WHERE id=?').get(id).title,sample.title);
+});

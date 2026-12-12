@@ -136,6 +136,35 @@ export async function handleCalendarApi(request,env,url,origin,respond,verifyMus
   }catch{return reply({error:'Calendario no disponible'},503);}
  }
  if(!admin)return reply({error:'Ruta no encontrada'},404);
+ // Additive keyset assignment. The same recipient relationship controls event Repertoire.
+ if(path==='/api/calendar/admin/events/assign-all'&&request.method==='POST'){
+  let ids,cursor,until;
+  try{
+   const raw=await bodyOf(request);ids=raw?.recipientIds;
+   if(!Array.isArray(ids)||!ids.length||ids.length>100||!ids.every(id=>typeof id==='string'&&ACTOR_ID.test(id))||new Set(ids).size!==ids.length)throw Error('Selecciona músicos activos.');
+   cursor=raw.cursor??'';until=raw.until??new Date().toISOString();
+   if(typeof cursor!=='string'||(cursor&&!ID.test(cursor)))throw Error('Continuación inválida.');
+   if(typeof until!=='string'||!Number.isFinite(Date.parse(until))||new Date(until).toISOString()!==until||Date.parse(until)>Date.now())throw Error('Límite inválido.');
+   await authorizedRecipients(env.DB,ids);
+  }catch(e){return invalid(e,reply);}
+  const limit=Math.min(200,Math.max(1,Math.floor(1500/ids.length)));
+  try{
+   const rows=(await env.DB.prepare('SELECT id FROM calendar_events WHERE id>? AND created_at<=? ORDER BY id LIMIT ?').bind(cursor,until,limit+1).all()).results||[];
+   const page=rows.slice(0,limit),eventIds=JSON.stringify(page.map(r=>r.id)),members=JSON.stringify(ids);
+   const revision=crypto.randomUUID(),now=new Date().toISOString();
+   let added=0,updated=0;
+   if(page.length){
+    // Atomic revision and insert; stale single-event editors cannot erase this change.
+    const change=env.DB.prepare('UPDATE calendar_events SET version=version+1,revision_token=?,updated_at=? WHERE id IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM chat_members m JOIN json_each(?) x ON x.value=m.actor_id WHERE m.active=1 AND NOT EXISTS (SELECT 1 FROM calendar_event_recipients r WHERE r.event_id=calendar_events.id AND r.actor_id=m.actor_id))').bind(revision,now,eventIds,members);
+    const insert=env.DB.prepare('INSERT OR IGNORE INTO calendar_event_recipients(event_id,actor_id) SELECT e.id,m.actor_id FROM calendar_events e CROSS JOIN chat_members m WHERE e.id IN (SELECT value FROM json_each(?)) AND e.revision_token=? AND m.active=1 AND m.actor_id IN (SELECT value FROM json_each(?))').bind(eventIds,revision,members);
+    const results=await env.DB.batch([change,insert]);updated=Number(results[0]?.meta?.changes||0);added=Number(results[1]?.meta?.changes||0);
+   }
+   const nextCursor=rows.length>limit?page[page.length-1].id:null;
+   // Do not send thousands of push messages for historical assignments.
+   if(!nextCursor)await notifyCalendarClients(env,ids);
+   return reply({processed:page.length,added,updated,nextCursor,until});
+  }catch{return reply({error:'No se completó este lote. Puedes repetir sin duplicar destinatarios.'},503);}
+ }
  if(path==='/api/calendar/admin/events'&&request.method==='POST'){
   let payload;
   try{payload=fields(await bodyOf(request));await authorizedRecipients(env.DB,payload.recipientIds);}

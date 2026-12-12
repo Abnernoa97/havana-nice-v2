@@ -5,12 +5,13 @@ import {getCalendarEvents,calendarDate,CalendarHttpError,HAVANA_V2_DEV_API_BASE_
 import {watchRepertoire} from '../../services/calendar-live';
 import {adminCreateSong,adminEditSong,adminDeleteSong,adminAddEventSongs,
  adminAddEventSpecial,adminRemoveEventItem,adminCompleteEventItem,adminReorderEventItems,
- isAdminUnauthorized} from '../../services/admin-api';
+ isAdminUnauthorized,type AdminMember} from '../../services/admin-api';
+import AdminBulkAssignment from '../calendar/AdminBulkAssignment';
 
 const empty=():RepertoireSongInput=>({
  title:'',artist:'',category:'ENGLISH',referenceUrl:'',position:0,active:true
 });
-export default function AdminRepertoire({token,onExpired}:{token:string;onExpired:()=>void}){
+export default function AdminRepertoire({token,members,onExpired}:{token:string;members:AdminMember[];onExpired:()=>void}){
  const [songs,setSongs]=useState<RepertoireSong[]>([]);
  const [events,setEvents]=useState<CalendarEvent[]>([]);
  const [eventId,setEventId]=useState('');
@@ -132,6 +133,7 @@ export default function AdminRepertoire({token,onExpired}:{token:string;onExpire
  return <section className="a-panel a-repertoire hn-repertoire" aria-label="Repertorio Administrador">
   <div className="a-cal-toolbar hn-rep-toolbar">
    <div><h2>Repertorio</h2></div>
+   <div className="a-cal-actions"><AdminBulkAssignment token={token} members={members} disabled={busy||!!editing} onBusy={setBusy} onDone={refreshAll} onExpired={onExpired}/></div>
   </div>
   {!!error&&<p className="a-admin-error" role="alert">{error}</p>}
   {!!notice&&<p className="a-cal-notice" role="status">{notice}</p>}
