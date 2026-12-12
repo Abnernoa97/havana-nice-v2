@@ -195,7 +195,7 @@ jobs:
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
         run: |
           node --test tests/calendar-free-text-ui.test.mjs
-          node --experimental-strip-types --test tests/member-catalog-cache.test.mjs
+          node --experimental-strip-types --test tests/member-catalog-cache.test.mjs tests/member-activity-queue.test.mjs
 
       - name: Validate independent administrator authentication
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}

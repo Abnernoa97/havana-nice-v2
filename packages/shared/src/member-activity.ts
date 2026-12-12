@@ -58,9 +58,9 @@ export function flushMemberActivity():Promise<void>{
  const work=(async()=>{
   await ready;
   if(!current())return;
-  entries=entries.filter(valid);if(!entries.length)return;
+  const previousCount=entries.length;entries=entries.filter(valid);if(!entries.length){if(previousCount)await save(token,generation);return;}
   const batch=entries.slice(0,BATCH);
-  await save(token,generation);if(!current())return;
+  await save(token,generation);if(!current()||!foreground||revoked)return;
   const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),12000);
   try{
    const response=await fetch(API+'/api/member/activity',{method:'POST',cache:'no-store',signal:ctl.signal,
