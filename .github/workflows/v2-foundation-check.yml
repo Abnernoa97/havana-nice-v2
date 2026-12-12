@@ -722,3 +722,29 @@ jobs:
           test "$STATUS" = 403
           curl --fail --silent --show-error --retry 3 "$BASE/health" \
             | grep -q '"database":"ok"'
+
+  # Transfer the audited bundle to the connected Cloudflare operator without
+  # storing generated code in main, exporting secrets, or deploying from CI.
+  # The content-addressed Git object is not attached to any branch or commit.
+  worker-handoff:
+    needs: foundation
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: havana-v2-worker-preview
+          path: worker-handoff
+      - name: Register exact audited Worker blob for authorized release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s worker-handoff/index.js
+          sha256sum worker-handoff/index.js
+          base64 -w0 worker-handoff/index.js | jq -Rs '{content:.,encoding:"base64"}' |
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq '.sha'
