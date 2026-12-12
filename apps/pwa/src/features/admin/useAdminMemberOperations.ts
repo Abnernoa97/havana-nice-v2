@@ -179,18 +179,18 @@ export function useAdminMemberOperations({session,name,busy,setName,setBusy,setS
  async function releaseInstallation(person:AdminMember){
    if(!session||releaseBusy||person.installation_bound!==1)return;
    if(!window.confirm(
-     '¿Liberar el dispositivo vinculado a '+person.display_name+'?\n\n'+
-     'Se cerrarán sus sesiones actuales. El primer dispositivo que vuelva a entrar con este nombre podrá vincularse. '+
-     'No se borrarán sus mensajes, reacciones ni historial.'
+     '¿Permitir que cambie de teléfono '+person.display_name+'?\n\n'+
+     'Se cerrará su sesión en el teléfono actual. Podrá entrar desde otro teléfono. '+
+     'No se eliminará al músico ni se borrará su información.'
    ))return;
    setReleaseBusy(person.actor_id);setError('');setNotice('');
    try{
      const result=await adminReleaseInstallation(session.token,person.actor_id,person.display_name);
      rosterRequest.current++;
      setMembers(previous=>previous.map(m=>m.actor_id===person.actor_id?{...m,installation_bound:0,session_count:0}:m));
-     setNotice('Dispositivo de '+person.display_name+' liberado. Credenciales cerradas: '+result.revokedSessions+'.');
+     setNotice(person.display_name+' ya puede entrar desde otro teléfono. Sesiones cerradas: '+result.revokedSessions+'.');
      void refreshMembers(session.token);
-   }catch(reason){setError(reason instanceof Error?reason.message:'No se pudo liberar el dispositivo');}
+   }catch(reason){setError(reason instanceof Error?reason.message:'No se pudo desvincular el teléfono');}
    finally{setReleaseBusy('');}
  }
  async function addMember(event:FormEvent){

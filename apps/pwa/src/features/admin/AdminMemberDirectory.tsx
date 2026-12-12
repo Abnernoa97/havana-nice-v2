@@ -73,6 +73,25 @@ function actionLabel(item:AdminMemberHistory['events'][number]):string{
  return 'Desconectó del Chat';
 }
 
+function ActivityIcon({item}:{item:AdminMemberHistory['events'][number]}){
+ const detail=item.detail||'';
+ const key=item.event_type==='audio.play'?'audio':item.event_type!=='module.open'?(item.event_type==='login'?'login':'chat'):
+ detail.startsWith('calendar.event:')?'calendar':detail.startsWith('story.view:')?'story':detail.startsWith('family.album:')?'family':detail;
+ const shapes:Record<string,string>={
+ home:'M3 10l9-7 9 7v10h-6v-7H9v7H3z',
+ calendar:'M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2',
+ chat:'M21 11a8 8 0 0 1-8 8H5l2-4a8 8 0 1 1 14-4z M8 11h8',
+ story:'M12 3a9 9 0 1 0 9 9 M12 7v10 M7 12h10 M17 3v6 M14 6h6',
+ family:'M3 5h18v14H3z M3 16l5-5 4 4 4-5 5 6 M8 8h.1',
+ notices:'M3 5h18v14H3z M3 6l9 7 9-7',
+ audio:'M9 18V5l11-2v13 M9 18a3 2 0 1 1-6 0 3 2 0 0 1 6 0 M20 16a3 2 0 1 1-6 0 3 2 0 0 1 6 0',
+ book:'M12 6c-3-3-7-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2z M12 6v15',
+ profile:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a8 6 0 0 1 16 0v2',
+ login:'M13 4h7v16h-7 M3 12h12 M10 7l5 5-5 5'
+ };
+ const path=shapes[key==='repertoire'?'audio':key==='musicians'||key==='profile.activity'?'profile':key]||shapes.profile;
+ return <span className="a-activity-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg></span>;
+}
 function ActivityHistory({person,value,loading,error,load,revision}:{person:AdminMember;value:AdminMemberHistory|undefined;loading:boolean;error:string|undefined;load:Props['onLoadHistory'];revision:number}){
  const [kind,setKind]=useState<NonNullable<AdminMemberHistoryQuery['kind']>>('all');
  const [platform,setPlatform]=useState<NonNullable<AdminMemberHistoryQuery['platform']>>('all');
@@ -92,7 +111,7 @@ function ActivityHistory({person,value,loading,error,load,revision}:{person:Admi
  const format=(date:string|number|null)=>date===null?'Sin registro':new Date(date).toLocaleString('es-MX');
  return <>
   <h3>Actividad registrada</h3>
-  <form onSubmit={event=>{event.preventDefault();apply();}} style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'end'}}>
+  <form onSubmit={event=>{event.preventDefault();apply();}} className="a-activity-filters">
    <label>Acción<select value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
     <option value="all">Todas</option><option value="access">Accesos y conexión</option><option value="module">Secciones</option><option value="audio">Reproducciones</option>
    </select></label>
@@ -101,29 +120,31 @@ function ActivityHistory({person,value,loading,error,load,revision}:{person:Admi
    </select></label>
    <label>Desde<input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
    <label>Hasta<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
-   <button type="submit" disabled={loading}>Consultar / actualizar</button>
+   <button type="submit" disabled={loading}>Actualizar</button>
   </form>
   {newActivity&&<button type="button" disabled={loading} onClick={apply}>Nueva actividad disponible · actualizar</button>}
   {loading&&<p role="status">Consultando Cloudflare…</p>}
   {error&&<p className="a-admin-error" role="alert">{error}</p>}
   {value&&<>
    <p className="a-member-count">Inicios de sesión registrados (total): <strong>{value.entries}</strong></p>
-   {value.summary&&<dl className="a-member-impact-summary">
-    <dt>Última confirmación de lectura del Chat</dt><dd>{format(value.summary.lastChatRead?.at??null)}</dd>
-    <dt>Último mensaje enviado (registro conservado)</dt><dd>{format(value.summary.lastChatSend)}</dd>
-    <dt>Última notificación marcada como leída</dt><dd>{format(value.summary.lastNoticeRead)}</dd>
+   {value.summary&&<dl className="a-activity-summary">
+    <dt>Última lectura registrada del Chat</dt><dd>{format(value.summary.lastChatRead?.at??null)}</dd>
+    <dt>Último mensaje enviado</dt><dd>{format(value.summary.lastChatSend)}</dd>
+    <dt>Última notificación leída</dt><dd>{format(value.summary.lastNoticeRead)}</dd>
    </dl>}
    {value.events.length===0?<p>Sin actividad registrada para esta consulta.</p>:
     <div className="a-member-events">{groupedDays(value.events).map(([day,events])=>
      <section key={day} className="a-member-day"><h4>{day}</h4>
       {events.map((event,index)=><div className="a-member-event" key={event.event_id||event.occurred_at+'-'+index}>
-       <strong>{actionLabel(event)} · {new Date(event.occurred_at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</strong>
-       <span>{event.platform}{event.operating_system?' · '+event.operating_system:''}</span>
-       {event.device_name&&<span>{event.device_name}{event.device_model&&event.device_model!=='K'?' · '+event.device_model:''}</span>}
+       <ActivityIcon item={event}/>
+       <div className="a-activity-copy"><strong>{actionLabel(event)}</strong>
+        <span>{event.platform}{event.operating_system?' · '+event.operating_system:''}</span>
+        {event.device_name&&<span>{event.device_name}{event.device_model&&event.device_model!=='K'?' · '+event.device_model:''}</span>}
+       </div><time dateTime={new Date(event.occurred_at).toISOString()}>{new Date(event.occurred_at).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</time>
       </div>)}
      </section>)}</div>}
-   {value.nextCursor&&<button type="button" disabled={loading} onClick={()=>void load(person,{...applied,cursor:value.nextCursor!})}>Cargar actividad anterior</button>}
-   <small>{value.since}</small>
+   {value.nextCursor&&!error&&<button className="a-activity-more" type="button" disabled={loading} onClick={()=>void load(person,{...applied,cursor:value.nextCursor!})}>Cargar actividad anterior</button>}
+   
   </>}
  </>;
 }
@@ -163,13 +184,13 @@ export default function AdminMemberDirectory({
             loading={historyLoading===person.actor_id} error={historyErrors[person.actor_id]} load={onLoadHistory} revision={activityRevision}/>
            <div className="a-member-impact">
                <div className="a-member-installation">
-                 <strong>{person.installation_bound===1?'Dispositivo único vinculado':'Dispositivo aún sin vincular'}</strong>
+                 <strong>{person.installation_bound===1?'Teléfono vinculado':'Sin teléfono vinculado'}</strong>
                  <small>{person.installation_bound===1?
-                   'Este nombre no puede iniciar sesión desde otro dispositivo. Los intentos se notificarán aquí.':
-                   'El primer acceso a este nombre quedará vinculado a una sola instalación.'}</small>
+                   'Permite cambiar de teléfono sin borrar sus datos.':
+                   'Puede iniciar sesión desde un teléfono nuevo.'}</small>
                  {person.installation_bound===1&&<button type="button"
                    disabled={!!releaseBusy||!!removing} onClick={()=>void onReleaseInstallation(person)}>
-                   {releaseBusy===person.actor_id?'Liberando…':'Liberar dispositivo'}
+                   {releaseBusy===person.actor_id?'Desvinculando…':'Cambiar de teléfono'}
                  </button>}
                </div>
 

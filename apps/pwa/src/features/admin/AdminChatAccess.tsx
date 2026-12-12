@@ -188,7 +188,7 @@ export default function AdminChatAccess({section}:{section:Section}){
         }catch(e){setError(e instanceof Error?e.message:'No se pudo actualizar este dispositivo.');}
         finally{setDeviceBusy(false);}
        })();
-      }}>{deviceBusy?'Verificando…':devicePhase==='paired'?'Desvincular dispositivo':'Activar en este dispositivo'}</button>
+      }}>{deviceBusy?'Verificando…':devicePhase==='paired'?'Desactivar entrada automática':'Activar entrada automática'}</button>
      </div>
    </section>
    {duplicateAlerts.some(a=>a.reviewed_at===null)&&<section className="a-panel a-admin-duplicate-alerts" role="region" aria-label="Intentos de acceso duplicado">
