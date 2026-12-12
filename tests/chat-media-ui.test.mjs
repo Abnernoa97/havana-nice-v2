@@ -467,3 +467,17 @@ test('Native video playback grants do not outlive their member or short reuse pe
  const stopped=new AbortController();stopped.abort();
  await assert.rejects(exports.requestNativeChatVideoUrl('a','two',stopped.signal),/cancelada/);
 });
+
+test('iPhone composer popovers anchor above the actual writing dock rather than the viewport bottom',()=>{
+ const surface=read('apps/pwa/src/features/chat/PwaChatSurface.tsx');
+ const css=read('apps/pwa/src/styles/chat/chat.css');
+ const anchor=surface.indexOf('<div className="chat-composer-anchor">');
+ const attachments=surface.indexOf('className="chat-attachments-popover"');
+ const emojis=surface.indexOf('className="chat-emojis-popover"');
+ const form=surface.indexOf('<form className="chat-composer"');
+ assert.ok(anchor>surface.indexOf('<PwaChatMediaQueuePreview')&&anchor<attachments&&attachments<emojis&&emojis<form);
+ assert.match(surface,/<\/form>\s*<\/div>\s*<\/>/);
+ assert.match(css,/\.chat-composer-anchor\{position:relative;flex:0 0 auto;min-width:0\}/);
+ assert.match(css,/\.chat-attachments-popover,\.chat-emojis-popover\{position:absolute;bottom:calc\(100% \+ 12px\);left:15px/);
+ assert.doesNotMatch(css,/bottom:76px/);
+});

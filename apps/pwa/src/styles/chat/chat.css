@@ -125,7 +125,9 @@ h1 span { font-weight:400; }
 .chat-media-hidden-input{position:fixed!important;left:-100vw!important;top:0!important;width:1px!important;
  height:1px!important;opacity:0!important;pointer-events:none!important}
 .chat-panel-dismiss{position:fixed;inset:0;background:transparent;z-index:10}
-.chat-attachments-popover,.chat-emojis-popover{position:absolute;bottom:76px;left:15px;
+.chat-composer-anchor{position:relative;flex:0 0 auto;min-width:0}
+.chat-attachments-popover,.chat-emojis-popover{position:absolute;bottom:calc(100% + 12px);left:15px;
+  box-sizing:border-box;max-height:calc(100dvh - 180px);overflow-y:auto;overscroll-behavior:contain;
   z-index:11;background:#fff;border:1px solid #e9e3da;border-radius:20px;
   box-shadow:0 8px 28px #0002}
 .chat-attachments-popover{width:min(310px,calc(100% - 30px));display:grid;gap:2px;padding:9px}

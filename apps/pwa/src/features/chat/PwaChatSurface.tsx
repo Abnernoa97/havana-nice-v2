@@ -126,6 +126,25 @@ export default function PwaChatSurface({ui}:{ui:PwaChatUI}){
           {editing && <div className="reply-preview">Editando mensaje <button type="button" onClick={finishEditing} disabled={savingEdit}>Cancelar</button></div>}
           {replyTo && !editing && <div className="reply-preview">Respondiendo a: {replyTo.text.slice(0,65)} <button type="button" onClick={() => setReplyTo(null)}>Cancelar</button></div>}
           {typing && <div className="chat-typing-indicator" role="status" aria-live="polite">{typing}</div>}
+          <input className="chat-media-hidden-input" type="file" ref={photosPicker}
+            tabIndex={-1} aria-hidden="true" accept="image/*"
+            multiple onChange={e=>{chooseMedia('gallery','photo',Array.from(e.currentTarget.files||[]));e.currentTarget.value='';}}/>
+          <input className="chat-media-hidden-input" type="file" ref={videoPicker}
+            tabIndex={-1} aria-hidden="true" accept="video/*"
+            multiple onChange={e=>{chooseMedia('gallery','video',Array.from(e.currentTarget.files||[]));e.currentTarget.value='';}}/>
+          <input className="chat-media-hidden-input" type="file" ref={cameraPicker}
+            tabIndex={-1} aria-hidden="true" accept="image/*" capture="environment"
+            onChange={e=>{
+              chooseMedia('camera','photo',Array.from(e.currentTarget.files||[]));
+              e.currentTarget.value='';
+            }}/>
+          {selectedMedia.length>0&&<PwaChatMediaQueuePreview
+            selectedMedia={selectedMedia} mediaUploading={mediaUploading}
+            photoPreparing={photoPreparing} mediaProgress={mediaProgress} mediaReady={mediaReady}
+            onRemove={removeSelectedMedia}
+          />}
+          {mediaError&&<p className="chat-media-error" role="alert">{mediaError}</p>}
+          <div className="chat-composer-anchor">
           {composerPanel&&<div className="chat-panel-dismiss" aria-hidden="true"
             onClick={()=>setComposerPanel(null)}/>}
           {composerPanel==='attachments'&&<div className="chat-attachments-popover"
@@ -145,24 +164,6 @@ export default function PwaChatSurface({ui}:{ui:PwaChatUI}){
               <button type="button" key={emoji} onClick={()=>insertEmoji(emoji)}
                 aria-label={'Insertar '+emoji}>{emoji}</button>)}
           </div>}
-          <input className="chat-media-hidden-input" type="file" ref={photosPicker}
-            tabIndex={-1} aria-hidden="true" accept="image/*"
-            multiple onChange={e=>{chooseMedia('gallery','photo',Array.from(e.currentTarget.files||[]));e.currentTarget.value='';}}/>
-          <input className="chat-media-hidden-input" type="file" ref={videoPicker}
-            tabIndex={-1} aria-hidden="true" accept="video/*"
-            multiple onChange={e=>{chooseMedia('gallery','video',Array.from(e.currentTarget.files||[]));e.currentTarget.value='';}}/>
-          <input className="chat-media-hidden-input" type="file" ref={cameraPicker}
-            tabIndex={-1} aria-hidden="true" accept="image/*" capture="environment"
-            onChange={e=>{
-              chooseMedia('camera','photo',Array.from(e.currentTarget.files||[]));
-              e.currentTarget.value='';
-            }}/>
-          {selectedMedia.length>0&&<PwaChatMediaQueuePreview
-            selectedMedia={selectedMedia} mediaUploading={mediaUploading}
-            photoPreparing={photoPreparing} mediaProgress={mediaProgress} mediaReady={mediaReady}
-            onRemove={removeSelectedMedia}
-          />}
-          {mediaError&&<p className="chat-media-error" role="alert">{mediaError}</p>}
           <form className="chat-composer" onSubmit={event=>{event.preventDefault();if(selectedMedia.length&&!editing)void sendSelectedMedia();else send();}}>
             <div className="chat-input-pill">
               <button type="button" className="chat-icon-button chat-emoji-button"
@@ -193,6 +194,7 @@ export default function PwaChatSurface({ui}:{ui:PwaChatUI}){
               :<PwaChatVoiceRecorder disabled={!mediaReady||mediaUploading}
                   onSend={sendVoice}/>} 
           </form>
+          </div>
         </>
       )}
     </main>
