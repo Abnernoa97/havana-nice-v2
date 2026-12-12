@@ -276,3 +276,24 @@ test('extended history has independent chat read and audio playback observations
  assert.equal(r.status,200);assert.equal(r.body.events.length,2);
  assert.equal(r.body.events[0].event_type,'chat.read');assert.equal(r.body.events[1].seconds,30);
 });
+
+
+test('additive history migration records only real advances, keeps original receipts, and cascades observations',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const {readFileSync}=await import('node:fs');
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');
+ db.exec("CREATE TABLE chat_members(actor_id TEXT PRIMARY KEY,active INTEGER);CREATE TABLE chat_read_receipts(actor_id TEXT PRIMARY KEY,display_name TEXT,last_read_seq INTEGER,updated_at TEXT);CREATE TABLE admin_member_announcements(id TEXT PRIMARY KEY,created_at INTEGER,broadcast_id TEXT,recipient_id TEXT);");
+ db.prepare("INSERT INTO chat_members VALUES(?,1)").run(actor);
+ db.prepare("INSERT INTO chat_read_receipts VALUES(?,'Orly',5,?)").run(actor,'2026-12-12T10:00:00.000Z');
+ db.exec(readFileSync(new URL('../migrations/0046_member_observation_events.sql',import.meta.url),'utf8'));
+ const count=()=>db.prepare('SELECT COUNT(*) AS total FROM member_observation_events').get().total;
+ assert.equal(count(),0,'Migration never fabricates historical observations');
+ const advance=db.prepare('UPDATE chat_read_receipts SET last_read_seq=MAX(last_read_seq,?),updated_at=? WHERE actor_id=?');
+ advance.run(5,'2026-12-12T11:00:00.000Z',actor);assert.equal(count(),0);
+ advance.run(12,'2026-12-12T11:00:01.123Z',actor);assert.equal(count(),1);
+ advance.run(11,'2026-12-12T11:00:02.000Z',actor);assert.equal(count(),1);
+ assert.equal(db.prepare('SELECT detail FROM member_observation_events').get().detail,'12');
+ assert.equal(db.prepare('SELECT last_read_seq FROM chat_read_receipts').get().last_read_seq,12);
+ db.prepare('DELETE FROM chat_members WHERE actor_id=?').run(actor);assert.equal(count(),0);
+ db.close();
+});

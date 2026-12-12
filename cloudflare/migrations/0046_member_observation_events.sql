@@ -8,9 +8,10 @@ CREATE TABLE IF NOT EXISTS member_observation_events (
  detail TEXT NOT NULL DEFAULT '',
  occurred_at INTEGER NOT NULL,
  platform TEXT NOT NULL DEFAULT '',
- seconds INTEGER NOT NULL DEFAULT 0 CHECK(seconds BETWEEN 0 AND 60)
+ seconds INTEGER NOT NULL DEFAULT 0 CHECK(seconds BETWEEN 0 AND 86400)
 );
 CREATE INDEX IF NOT EXISTS idx_member_observation_by_actor ON member_observation_events(actor_id,occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_admin_announcements_page ON admin_member_announcements(created_at DESC,broadcast_id DESC,recipient_id);
 CREATE TRIGGER IF NOT EXISTS log_member_chat_read_first
 AFTER INSERT ON chat_read_receipts WHEN NEW.last_read_seq>0
 BEGIN

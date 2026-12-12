@@ -37,7 +37,7 @@ async function batchActivity(env,actor,body,platform,respond,origin){
   if(!event||typeof event.id!=='string'||!/^[-a-z0-9]{20,80}$/i.test(event.id)||seen.has(event.id))
    return respond({error:'Identificador de actividad inválido'},400,origin);
   seen.add(event.id);
-  if(!validAction(event.type,event.target)||(event.type==='audio.listen'&&(!Number.isSafeInteger(event.seconds)||event.seconds<1||event.seconds>60))||!Number.isSafeInteger(event.at)||event.at<now-MAX_AGE||event.at>now+60000){rejected.push(event.id);continue;}
+  if(!validAction(event.type,event.target)||(event.type==='audio.listen'&&(!Number.isSafeInteger(event.seconds)||event.seconds<1||event.seconds>86400||typeof event.playbackId!=='string'||!/^[-a-z0-9]{20,80}$/i.test(event.playbackId)||!Number.isSafeInteger(event.startedAt)||event.startedAt<now-MAX_AGE||event.startedAt>event.at))||!Number.isSafeInteger(event.at)||event.at<now-MAX_AGE||event.at>now+60000){rejected.push(event.id);continue;}
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.actorId+':'+event.id));
   const id=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
   const key=event.type+':'+event.target;
@@ -45,8 +45,10 @@ async function batchActivity(env,actor,body,platform,respond,origin){
   if(!result){result=await resolveActivity(env,actor,event.type,event.target);resolved.set(key,result);}
   if(result.status!==200){rejected.push(event.id);continue;}
   if(event.type==='audio.listen'){
-   statements.push(env.DB.prepare('INSERT OR IGNORE INTO member_observation_events (id,actor_id,event_type,target_id,detail,occurred_at,platform,seconds) VALUES(?,?,?,?,?,?,?,?)')
-    .bind(id,actor.actorId,event.type,event.target,result.detail,Math.min(event.at,now),platform,event.seconds));
+   const playbackBytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.actorId+':playback:'+event.playbackId));
+   const playbackId=Array.from(new Uint8Array(playbackBytes),v=>v.toString(16).padStart(2,'0')).join('');
+   statements.push(env.DB.prepare('INSERT INTO member_observation_events (id,actor_id,event_type,target_id,detail,occurred_at,platform,seconds) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET seconds=excluded.seconds WHERE member_observation_events.actor_id=excluded.actor_id AND member_observation_events.target_id=excluded.target_id AND member_observation_events.platform=excluded.platform AND member_observation_events.seconds<excluded.seconds')
+    .bind(playbackId,actor.actorId,event.type,event.target,result.detail,Math.min(event.startedAt,now),platform,event.seconds));
   }else statements.push(env.DB.prepare('INSERT OR IGNORE INTO member_activity_events (id,actor_id,event_type,target_id,detail,occurred_at,platform) VALUES(?,?,?,?,?,?,?)')
    .bind(id,actor.actorId,event.type,event.target,result.detail,Math.min(event.at,now),platform));
   accepted.push(event.id);

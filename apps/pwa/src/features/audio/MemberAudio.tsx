@@ -33,7 +33,7 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
  const observedPlayback=useRef(createAudioActivityTracker());
  useEffect(()=>{
   observedPlayback.current.sample(token,current?.id||'',playing&&!buffering,elapsed,Date.now(),
-   (owner,id,seconds)=>{void logMemberActivity(owner,'audio.listen',id,'iphone',seconds);});
+   (owner,id,observation)=>{void logMemberActivity(owner,'audio.listen',id,'iphone',observation);});
  },[token,current?.id,playing,buffering,elapsed]);
  useEffect(()=>{
   if(!playing||!current)return;
@@ -291,6 +291,7 @@ export default function MemberAudio({token,active=true}:{token:string;active?:bo
    onWaiting={()=>{setPlaying(false);setBuffering(true);}}
    onStalled={()=>{setPlaying(false);setBuffering(true);}}
    onPause={()=>{requestedPlay.current=false;setPlaying(false);setBuffering(false);}}
+   onSeeking={event=>observedPlayback.current.sample(token,current?.id||'',false,event.currentTarget.currentTime,Date.now(),(owner,id,observation)=>{void logMemberActivity(owner,'audio.listen',id,'iphone',observation);})}
    onTimeUpdate={event=>setElapsed(event.currentTarget.currentTime)}
    onDurationChange={event=>setDuration(event.currentTarget.duration||0)}
    onLoadedMetadata={event=>{

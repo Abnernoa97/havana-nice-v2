@@ -2,9 +2,16 @@ import {HAVANA_V2_DEV_API_BASE_URL as API} from './api-base';
 import type {MemberScreen} from './memberModules';
 export type MemberActivityType='module.open'|'audio.play'|'audio.listen';
 type Platform='android'|'iphone';
-export type ActivityEvent={id:string;type:MemberActivityType;target:string;at:number;seconds?:number};
+export type ActivityEvent={id:string;type:MemberActivityType;target:string;at:number;seconds?:number;playbackId?:string;startedAt?:number};
 export type ActivityDisk={read:(token:string)=>Promise<unknown>;write:(token:string,events:ActivityEvent[])=>Promise<void>};
 const MAX_AGE=48*60*60*1000,MAX_PENDING=256,BATCH=16;
+const eventId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+type PlaybackObservation={seconds:number;playbackId:string;startedAt:number};
+function validPlayback(e:Partial<PlaybackObservation>,at:number){
+ return Number.isSafeInteger(e.seconds)&&Number(e.seconds)>=1&&Number(e.seconds)<=86400&&
+ typeof e.playbackId==='string'&&/^[-a-z0-9]{20,80}$/i.test(e.playbackId)&&
+ Number.isSafeInteger(e.startedAt)&&Number(e.startedAt)>=at-MAX_AGE&&Number(e.startedAt)<=at;
+}
 let disk:ActivityDisk|undefined,owner='',platform:Platform='iphone',epoch=0;
 let entries:ActivityEvent[]=[],ready:Promise<void>=Promise.resolve(),writes:Promise<unknown>=Promise.resolve();
 let timer:ReturnType<typeof setTimeout>|undefined,flight:Promise<void>|undefined,attempt=0;
@@ -15,7 +22,7 @@ function valid(value:unknown):value is ActivityEvent{
  if(!value||typeof value!=='object')return false;
  const e=value as ActivityEvent;
  return typeof e.id==='string'&&/^[-a-z0-9]{20,80}$/i.test(e.id)&&
- (e.type==='module.open'||e.type==='audio.play'||(e.type==='audio.listen'&&Number.isSafeInteger(e.seconds)&&Number(e.seconds)>=1&&Number(e.seconds)<=60))&&typeof e.target==='string'&&e.target.length>0&&e.target.length<=100&&
+ (e.type==='module.open'||e.type==='audio.play'||(e.type==='audio.listen'&&validPlayback(e,e.at)))&&typeof e.target==='string'&&e.target.length>0&&e.target.length<=100&&
  Number.isSafeInteger(e.at)&&e.at>=Date.now()-MAX_AGE&&e.at<=Date.now()+60000;
 }
 function save(token:string,generation:number){
@@ -83,9 +90,9 @@ export function flushMemberActivity():Promise<void>{
  return work;
 }
 export async function logMemberActivity(token:string,type:MemberActivityType,
- target:MemberScreen|string,source:Platform,seconds?:number):Promise<boolean>{
+ target:MemberScreen|string,source:Platform,playback?:PlaybackObservation):Promise<boolean>{
  if(!token||!target||target.length>100)return false;
- if(type==='audio.listen'&&(!Number.isSafeInteger(seconds)||Number(seconds)<1||Number(seconds)>60))return false;
+ if(type==='audio.listen'&&(!playback||!validPlayback(playback,Date.now())))return false;
  // The isolated native BOOK WebView has no persistent storage. Keep the
  // previous direct endpoint there; normal Android/iPhone roots use the queue.
  if(!disk){
@@ -103,8 +110,8 @@ export async function logMemberActivity(token:string,type:MemberActivityType,
   if(recently.size>=256)recently.clear();
   recently.set(key,at);
  }
- const id=at.toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
- entries=[...entries,{id,type,target,at,...(type==='audio.listen'?{seconds:Number(seconds)}:{})}].slice(-MAX_PENDING);
+ const id=eventId();
+ entries=[...entries,{id,type,target,at,...(type==='audio.listen'&&playback?playback:{})}].slice(-MAX_PENDING);
  await save(token,generation);schedule(650);return true;
 }
 
@@ -113,21 +120,23 @@ export async function logMemberActivity(token:string,type:MemberActivityType,
  */
 export function createAudioActivityTracker(){
  let last:{token:string;track:string;playing:boolean;position:number;at:number}|null=null;
- let accumulated=0;
+ let session:{id:string;startedAt:number;total:number;reported:number}|null=null;
  return {sample(token:string,track:string,playing:boolean,position:number,at:number,
-  emit:(token:string,track:string,seconds:number)=>void){
+  emit:(token:string,track:string,observation:PlaybackObservation)=>void){
    if(!Number.isFinite(position)||!Number.isFinite(at))return;
    const flush=()=>{
-    const seconds=Math.floor(accumulated);
-    if(last&&seconds>0){emit(last.token,last.track,Math.min(60,seconds));accumulated-=seconds;}
+    if(!last||!session)return;
+    const seconds=Math.min(86400,Math.floor(session.total));
+    if(seconds>session.reported){emit(last.token,last.track,{seconds,playbackId:session.id,startedAt:session.startedAt});session.reported=seconds;}
    };
-   if(last&&last.token!==token){last=null;accumulated=0;}
-   if(last&&last.track===track&&last.playing&&playing&&track){
+   if(last&&last.token!==token){last=null;session=null;}
+   if(last&&session&&(last.track!==track||!playing)){flush();session=null;}
+   if(token&&track&&playing&&!session)session={id:eventId(),startedAt:at,total:0,reported:0};
+   if(last&&session&&last.track===track&&last.playing&&playing&&track){
     const wall=(at-last.at)/1000,advance=position-last.position;
-    if(wall>0&&wall<=5&&advance>0&&advance<=wall*1.35+.35)accumulated+=Math.min(wall,advance);
-    if(accumulated>=30)flush();
+    if(wall>0&&wall<=5&&advance>0&&advance<=wall*1.35+.35)session.total+=Math.min(wall,advance);
+    if(Math.floor(session.total)-session.reported>=30)flush();
    }
-   if(last&&(last.track!==track||!playing)){flush();accumulated=0;}
    last=token&&track?{token,track,playing,position,at}:null;
   }};
 }

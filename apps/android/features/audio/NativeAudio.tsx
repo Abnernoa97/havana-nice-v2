@@ -23,7 +23,7 @@ export default function NativeAudio({token,owner,visible,onClose}:{
  const observedPlayback=useRef(createAudioActivityTracker());
  useEffect(()=>{
   observedPlayback.current.sample(token,current?.id||'',!!status.playing,status.currentTime||0,Date.now(),
-   (owner,id,seconds)=>{void logMemberActivity(owner,'audio.listen',id,'android',seconds);});
+   (owner,id,observation)=>{void logMemberActivity(owner,'audio.listen',id,'android',observation);});
  },[token,current?.id,status.playing,status.currentTime]);
  const lastRecorded=useRef<{id:string;at:number}>({id:'',at:0});
  const listened=useRef(new Set<string>());
@@ -124,7 +124,7 @@ export default function NativeAudio({token,owner,visible,onClose}:{
   registerNativeAudioHandlers({
    play,next:()=>step(1),previous:()=>step(-1),
    suspendForChat:()=>{optionalDownload.current?.abort();player.pause();try{player.setActiveForLockScreen(false);}catch{}},
-   select,seek:time=>{void player.seekTo(time);},
+   select,seek:time=>{observedPlayback.current.sample(token,current?.id||'',false,status.currentTime||0,Date.now(),(owner,id,observation)=>{void logMemberActivity(owner,'audio.listen',id,'android',observation);});void player.seekTo(time);},
    refresh:()=>{void refresh(true);}
   });
   return()=>registerNativeAudioHandlers(null);
