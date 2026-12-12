@@ -1,32 +1,30 @@
-// The story photo is separate from the 512x512 permanent member avatar.
+// Stories are independent of the permanent square member avatar.
+// Keep the original photo geometry, like the native Android JPEG path.
+// Never bake a second (cover/blurred) copy into the uploaded photo.
+const MAX_WIDTH=720,MAX_HEIGHT=2560;
 export async function prepareStoryPhoto(input:File):Promise<Blob>{
  if(!input.type.startsWith('image/'))throw new Error('Elige una fotografía para el estado.');
  if(input.size>25*1024*1024)throw new Error('La fotografía original es demasiado grande.');
  const url=URL.createObjectURL(input);
+ let canvas:HTMLCanvasElement|undefined;
  try{
   const img=new Image();
   img.src=url;
   await img.decode();
   if(!img.naturalWidth||!img.naturalHeight)throw new Error('No se pudo leer la foto.');
-  const canvas=document.createElement('canvas');
-  canvas.width=720;canvas.height=1280;
+  const scale=Math.min(1,MAX_WIDTH/img.naturalWidth,MAX_HEIGHT/img.naturalHeight);
+  canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
   const ctx=canvas.getContext('2d');
   if(!ctx)throw new Error('No se pudo preparar la fotografía.');
-  // Fill tall story stage with a dim, blurred copy, never black letterboxing.
-  const cover=Math.max(720/img.naturalWidth,1280/img.naturalHeight);
-  const bw=img.naturalWidth*cover,bh=img.naturalHeight*cover;
-  ctx.save();
-  ctx.filter='blur(22px) brightness(0.47)';
-  ctx.drawImage(img,(720-bw)/2-30,(1280-bh)/2-30,bw+60,bh+60);
-  ctx.restore();
-  ctx.fillStyle='rgba(9,18,13,.14)';ctx.fillRect(0,0,720,1280);
-  const contain=Math.min(720/img.naturalWidth,1280/img.naturalHeight);
-  const w=img.naturalWidth*contain,h=img.naturalHeight*contain;
-  ctx.drawImage(img,(720-w)/2,(1280-h)/2,w,h);
-  // Store ONLY the 720px optimized JPEG in private R2, never the full original.
-  // Safari can decode 5 short stories rapidly when individual files are ~400 KB.
+  // JPEG is opaque: use one uniform matte only for transparent source pixels.
+  // The viewers already own contain/centering and their background separately.
+  ctx.fillStyle='#0b100d';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const output=canvas;
   const encode=(quality:number)=>new Promise<Blob>((resolve,reject)=>{
-   canvas.toBlob(blob=>blob?resolve(blob):reject(Error('No se pudo preparar el estado.')),
+   output.toBlob(blob=>blob?resolve(blob):reject(Error('No se pudo preparar el estado.')),
     'image/jpeg',quality);
   });
   let photo=await encode(0.74);
@@ -34,8 +32,10 @@ export async function prepareStoryPhoto(input:File):Promise<Blob>{
    if(photo.size<=450_000)break;
    photo=await encode(quality);
   }
-  canvas.width=0;canvas.height=0; // Release pixels immediately before the next of 5 photos.
   if(!photo.size||photo.size>1_500_000)throw new Error('La imagen supera 1.5 MB.');
   return photo;
- }finally{URL.revokeObjectURL(url);}
+ }finally{
+  if(canvas){canvas.width=0;canvas.height=0;}
+  URL.revokeObjectURL(url);
+ }
 }

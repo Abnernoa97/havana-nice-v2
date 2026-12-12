@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import ts from 'typescript';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
 test('One mobile viewport policy across PWA, visual, administrator and native BOOK entrypoints',()=>{
@@ -49,7 +51,10 @@ test('Only optimized private JPEGs are uploaded, at most five, target 450KB',()=
  const prepare=read('apps/pwa/src/features/stories/prepareStoryPhoto.ts');
  const uploader=read('apps/pwa/src/features/stories/useMemberStories.ts');
  const shared=read('packages/shared/src/member-stories.ts');
- assert.match(prepare,/canvas\.width=720;canvas\.height=1280/);
+ assert.match(prepare,/const MAX_WIDTH=720,MAX_HEIGHT=2560/);
+ assert.match(prepare,/Math.min\(1,MAX_WIDTH\/img.naturalWidth,MAX_HEIGHT\/img.naturalHeight\)/);
+ assert.doesNotMatch(prepare,/ctx\.filter|blur\(|brightness\(/);
+ assert.equal((prepare.match(/ctx\.drawImage\(/g)||[]).length,1);
  assert.match(prepare,/canvas\.toBlob/);
  assert.match(prepare,/450_000/);
  assert.match(prepare,/0\.74/);
@@ -105,4 +110,41 @@ test('installed musician PWA remains portrait when an iPhone is turned sideways'
  assert.match(css,/:has\(#root main\[aria-label="Lector HAVANA NICE"\]\) #root\{/);
  assert.match(css,/transform:none/);
  assert.equal((css.match(/\{/g)||[]).length,(css.match(/\}/g)||[]).length);
+});
+
+function storyCanvas(width,height,sizes=[120_000],options={}){
+ const calls=[],encoded=[],revoked=[];
+ const ctx={fillStyle:'',fillRect(...args){calls.push(['fill',...args]);},
+  drawImage(_image,...args){calls.push(['draw',...args]);}};
+ const canvas={width:0,height:0,getContext:()=>ctx,toBlob(callback,mime,quality){
+  encoded.push({width:this.width,height:this.height,mime,quality});
+  const size=sizes[Math.min(encoded.length-1,sizes.length-1)];
+  callback(size===null?null:{size,type:mime});
+ }};
+ class Image{naturalWidth=width;naturalHeight=height;async decode(){if(options.decodeFail)throw Error('decode failed');}}
+ const exports={};
+ const code=ts.transpileModule(read('apps/pwa/src/features/stories/prepareStoryPhoto.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ runInNewContext(code,{exports,Image,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL:u=>revoked.push(u)},
+  document:{createElement:tag=>{assert.equal(tag,'canvas');return canvas;}}});
+ return {prepare:()=>exports.prepareStoryPhoto({type:'image/jpeg',size:1000000}),calls,encoded,revoked,canvas};
+}
+test('iPhone Stories: one proportional bitmap, no duplicated backdrop, all source orientations preserved',async()=>{
+ for(const [w,h,ow,oh] of [[3024,4032,720,960],[4032,3024,720,540],[1080,1920,720,1280],[1000,1000,720,720],[320,240,320,240],[500,8000,160,2560]]){
+  const s=storyCanvas(w,h);
+  assert.equal((await s.prepare()).type,'image/jpeg');
+  assert.deepEqual(s.calls,[['fill',0,0,ow,oh],['draw',0,0,ow,oh]]);
+  assert.deepEqual(s.encoded,[{width:ow,height:oh,mime:'image/jpeg',quality:0.74}]);
+  assert.equal(s.canvas.width,0);assert.equal(s.canvas.height,0);assert.deepEqual(s.revoked,['blob:test']);
+ }
+});
+test('iPhone Stories: same JPEG budget, bounded recompression, cleanup even on encoding failure',async()=>{
+ const s=storyCanvas(3024,4032,[600000,510000,440000]);
+ assert.equal((await s.prepare()).size,440000);
+ assert.deepEqual(s.encoded.map(e=>e.quality),[0.74,0.63,0.53]);assert.equal(s.calls.filter(c=>c[0]==='draw').length,1);
+ const fail=storyCanvas(3024,4032,[null]);await assert.rejects(fail.prepare(),/preparar el estado/);
+ assert.equal(fail.canvas.width,0);assert.equal(fail.canvas.height,0);assert.deepEqual(fail.revoked,['blob:test']);
+ const oversized=storyCanvas(3024,4032,[1600000]);await assert.rejects(oversized.prepare(),/1.5 MB/);
+ assert.equal(oversized.canvas.width,0);assert.deepEqual(oversized.revoked,['blob:test']);
+ const decode=storyCanvas(3024,4032,[120000],{decodeFail:true});await assert.rejects(decode.prepare(),/decode failed/);
+ assert.deepEqual(decode.revoked,['blob:test']);assert.equal(decode.calls.length,0);
 });
