@@ -23,6 +23,7 @@ type Props={
   preview?:boolean;
   token?:string;
   calendarRevision?:number;
+  catalogInvalidation?:number;
   push?:PwaPushControl;
   actorId?:string;
 };
@@ -36,7 +37,7 @@ const notes:Record<Exclude<MemberScreen,'chat'|'home'>,string>={
 };
 // Reuses the existing visual shell for the member HOME after successful login.
 // /visual.html remains presentation-only; it cannot open Chat or issue a session.
-function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,calendarRevision=0,push}:Props){
+function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,calendarRevision=0,catalogInvalidation=0,push}:Props){
   const [profileOpen,setProfileOpen]=useState(false);
   const [audioOpened,setAudioOpened]=useState(active==='audio'||active==='home');
   const [storyEpoch,setStoryEpoch]=useState(0);
@@ -130,8 +131,8 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
             <p className="visual-intro">{selected?.description}</p>
           </div>}
           <Suspense fallback={<div className="visual-empty" role="status" aria-live="polite">Abriendo módulo…</div>}>
-           {screen==='calendar'&&token?<CalendarAccordion token={token} calendarRevision={calendarRevision}/>:
-            screen==='repertoire'&&token?<MemberRepertoire token={token}/>:
+           {screen==='calendar'&&token?<CalendarAccordion token={token} calendarRevision={calendarRevision} catalogInvalidation={catalogInvalidation}/>:
+            screen==='repertoire'&&token?<MemberRepertoire token={token} calendarRevision={calendarRevision} catalogInvalidation={catalogInvalidation}/>:
             screen==='musicians'&&token?<MemberMusicians token={token}/>:
             screen==='family'&&token?<MemberFamily token={token}/>:
             screen==='notices'&&token&&push?<MemberNotices token={token} calendarRevision={calendarRevision} push={push}/>:

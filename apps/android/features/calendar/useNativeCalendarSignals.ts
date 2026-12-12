@@ -9,6 +9,8 @@ import {watchNativeCalendar} from '../../services/native-calendar-live';
 export function useNativeCalendarSignals(token?:string){
  const lists=useMemo(()=>createNativeModuleLists<CalendarEvent[],RepertoireSong[]>(token?nativeCatalogCache.loader(token,'calendar'):undefined,token?nativeCatalogCache.loader(token,'repertoire'):undefined),[token]);
  const [revision,setRevision]=useState(0);
+ const priorOwner=useRef(token);
+ useEffect(()=>{const old=priorOwner.current;if(old&&old!==token)nativeCatalogCache.invalidate(old);priorOwner.current=token;},[token]);
  const [notice,setNotice]=useState(false);
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  useEffect(()=>{

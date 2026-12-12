@@ -80,7 +80,7 @@ export default function PwaChatSurface({ui}:{ui:PwaChatUI}){
       {session&&activeScreen!=='chat'&&<Suspense fallback={<div className="visual-shell" role="status">Abriendo espacio del equipo…</div>}>
         {readerRoute?<PwaReaderRoute token={session.token} route={readerRoute} onClose={closeReader}/>:
          <VisualApp displayName={session.displayName} actorId={session.actorId}
-          active={activeScreen} token={session.token} calendarRevision={calendarSignals.revision} onNavigate={navigateTo} push={push}/>}
+          active={activeScreen} token={session.token} calendarRevision={calendarSignals.revision} catalogInvalidation={calendarSignals.catalogInvalidation} onNavigate={navigateTo} push={push}/>}
       </Suspense>}
       {(!session||activeScreen==='chat')&&<div className="member-chat-visible">
     <main className="chat-app" onTouchStart={event=>{

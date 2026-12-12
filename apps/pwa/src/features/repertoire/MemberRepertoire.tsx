@@ -1,12 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {pwaCatalogCache} from '../../services/member-catalog-cache';
-import {watchRepertoire} from '../../services/calendar-live';
 import {getRepertoireSongs,safeRepertoireLink,repertoireSection,REPERTOIRE_SECTIONS,
  type RepertoireSection,type RepertoireSong} from '@havana/shared';
 import './member-repertoire.css';
 
 // Catalog only: one open category; Calendar owns event-specific songs.
-export default function MemberRepertoire({token}:{token:string}){
+export default function MemberRepertoire({token,calendarRevision=0,catalogInvalidation=0}:{token:string;calendarRevision?:number;catalogInvalidation?:number}){
  const [songs,setSongs]=useState<RepertoireSong[]>([]);
  const [open,setOpen]=useState<RepertoireSection|null>(null);
  const [loading,setLoading]=useState(true);
@@ -23,11 +22,11 @@ export default function MemberRepertoire({token}:{token:string}){
   finally{if(id===requestId.current)setLoading(false);}
  },[token]);
  useEffect(()=>{
-  setSongs([]);setOpen(null);setLoading(true);setError('');
   void refresh();
-  const stop=watchRepertoire(token,false,reason=>{if(reason==='changed'||reason==='repertoire'){pwaCatalogCache.invalidate(token);setSongs([]);setLoading(true);}if(!document.hidden&&navigator.onLine)void refresh();});
-  return()=>{++requestId.current;stop();};
- },[refresh,token]);
+  return()=>{++requestId.current;};
+ },[refresh,calendarRevision]);
+ useEffect(()=>{setSongs([]);setLoading(true);setError('');},[token,catalogInvalidation]);
+ useEffect(()=>{setOpen(null);},[token]);
  const visible=open?songs.filter(song=>repertoireSection(song.category)===open):[];
  return <section className="hn-repertoire hn-member-repertoire" aria-label="Repertorio general">
   {!!error&&<p role="alert" className="hn-cal-error">{error}</p>}

@@ -6,7 +6,7 @@ const CalendarMemories=lazy(()=>import('./CalendarMemories'));
 import './calendar-memories.css';
 
 // Member token is provided by the existing V2 session. Never create another login.
-export default function CalendarAccordion({token,calendarRevision=0}:{token:string;calendarRevision?:number}){
+export default function CalendarAccordion({token,calendarRevision=0,catalogInvalidation=0}:{token:string;calendarRevision?:number;catalogInvalidation?:number}){
  const [events,setEvents]=useState<CalendarEvent[]>([]);
  const [open,setOpen]=useState<string|null>(null);
  const [view,setView]=useState<'upcoming'|'completed'>('upcoming');
@@ -22,7 +22,7 @@ export default function CalendarAccordion({token,calendarRevision=0}:{token:stri
   try{
    const current=()=>pending.current===controller&&!controller.signal.aborted;
    const result=await pwaCatalogCache.loader<CalendarEvent[]>(token,'calendar')(()=>getCalendarEvents(token,HAVANA_V2_DEV_API_BASE_URL,false,controller.signal),dates=>{if(current()){setEvents(dates);setLoading(false);}},current);
-   if(current()){setEvents(result.data);setRevision(n=>n+1);setError(result.offline?'Sin conexión · información guardada':'');}
+   if(current()){setEvents(result.data);setOpen(previous=>previous&&result.data.some(item=>item.id===previous)?previous:null);setRevision(n=>n+1);setError(result.offline?'Sin conexión · información guardada':'');}
   }catch(e){
    if(!controller.signal.aborted){setEvents([]);setOpen(null);
     setError(e instanceof Error?e.message:'No se pudo cargar Calendario.');}
@@ -36,10 +36,10 @@ export default function CalendarAccordion({token,calendarRevision=0}:{token:stri
  // The authenticated app shell owns CalendarRoom, even when Chat is open.
  // This pane only reacts to that one subscription's revision.
  useEffect(()=>{
-  setEvents([]);setOpen(null);setLoading(true);setError('');
   void refresh();
   return()=>{pending.current?.abort();pending.current=null;};
  },[calendarRevision,refresh]);
+ useEffect(()=>{setEvents([]);setOpen(null);setLoading(true);setError('');},[token,catalogInvalidation]);
  const [clock,setClock]=useState(Date.now());
  useEffect(()=>{
   let stopped=false;let timeout:ReturnType<typeof setTimeout>;

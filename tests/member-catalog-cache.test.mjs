@@ -21,7 +21,7 @@ test('Cached dates paint before live data; same request replaces stale copy',asy
 test('Known invalidation prevents stale late responses and offline resurrection',async()=>{
  const store=disk(),cache=new MemberCatalogCache(store);await cache.loader('a','repertoire')(async()=>songs('old'),()=>{},()=>true);await tick();
  let resolve;const old=cache.loader('a','repertoire')(()=>new Promise(r=>{resolve=r;}),()=>{},()=>true);
- await tick();cache.invalidate('a');resolve(songs('late'));await old;await tick();
+ await tick();cache.invalidate('a');resolve(songs('late'));await assert.rejects(old,/Consulta cancelada/);await tick();
  await assert.rejects(cache.loader('a','repertoire')(async()=>{throw new TypeError('offline');},()=>assert.fail('stale'),()=>true));
 });
 test('Authorization errors do not fall back, and identity or age cannot expose data',async()=>{
@@ -40,4 +40,25 @@ test('Storage failure does not block network, empty server response replaces cac
  await cache.loader('a','calendar')(async()=>[event('old')],()=>{},()=>true);await tick();
  await cache.loader('a','calendar')(async()=>[],()=>{},()=>true);await tick();
  assert.deepEqual(await cache.loader('a','calendar')(async()=>{throw new TypeError('offline');},()=>{},()=>true),{data:[],offline:true});
+});
+
+test('Confirmed data persists even if its screen closes before disk work completes',async()=>{
+ let release;const backing=disk();let first=true;
+ const cache=new MemberCatalogCache({read:async token=>{if(first){first=false;await new Promise(r=>{release=r;});}return backing.read(token);},write:backing.write});
+ let active=true;
+ await cache.loader('a','calendar')(async()=>[event('fresh')],()=>{},()=>active);
+ active=false;release();await tick();
+ const next=new MemberCatalogCache(backing);
+ const result=await next.loader('a','calendar')(async()=>{throw new TypeError('offline');},()=>{},()=>true);
+ assert.equal(result.data[0].title,'fresh');
+});
+test('Newer same-key response wins; a parse TypeError does not reuse old data',async()=>{
+ const backing=disk(),cache=new MemberCatalogCache(backing);
+ let resolve;
+ const old=cache.loader('a','calendar')(()=>new Promise(r=>{resolve=r;}),()=>{},()=>true);
+ await cache.loader('a','calendar')(async()=>[event('new')],()=>{},()=>true);
+ resolve([event('late')]);await assert.rejects(old,/Consulta cancelada/);await tick();
+ const result=await cache.loader('a','calendar')(async()=>{throw new TypeError('offline');},()=>{},()=>true);
+ assert.equal(result.data[0].title,'new');
+ await assert.rejects(cache.loader('a','calendar')(async()=>{throw new TypeError('Malformed JSON object');},()=>{},()=>true),/Malformed/);
 });

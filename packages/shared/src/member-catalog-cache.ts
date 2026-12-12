@@ -22,23 +22,29 @@ function entries(value:unknown,now:number):Entry[]{
 export class MemberCatalogCache{
  private queue:Promise<unknown>=Promise.resolve();
  private epoch=0;
+ private requests=new Map<CatalogKey,number>();
+ private nextRequest=0;
  private owner:string|undefined;
  constructor(private disk:CatalogDisk,private now=()=>Date.now()){}
  private serial<T>(job:()=>Promise<T>):Promise<T>{
   const next=this.queue.catch(()=>{}).then(job);this.queue=next;return next;
  }
  private activate(token:string){
-  if(this.owner!==token){this.owner=token;this.epoch++;}
+  if(this.owner!==token){this.owner=token;this.epoch++;this.requests.clear();}
  }
  invalidate(token:string){
-  this.activate(token);this.epoch++;
+  this.activate(token);this.epoch++;this.requests.clear();
   void this.serial(()=>this.disk.write(token,null)).catch(()=>{});
  }
  // Session changes and confirmed assignment invalidations cancel old disk work.
  loader<T>(token:string,key:CatalogKey):CatalogLoader<T>{
   return async(fetchRows,paint,current)=>{
+   if(!current())throw Error('Consulta cancelada');
    this.activate(token);
-   const epoch=this.epoch,valid=()=>this.owner===token&&this.epoch===epoch&&current();
+   const epoch=this.epoch,request=++this.nextRequest;
+   this.requests.set(key,request);
+   const owned=()=>this.owner===token&&this.epoch===epoch&&this.requests.get(key)===request;
+   const valid=()=>owned()&&current();
    let finished=false,cached:T|undefined;
    const read=this.serial(async()=>{
     if(!valid())return;
@@ -47,23 +53,25 @@ export class MemberCatalogCache{
    }).catch(()=>{});
    try{
     const data=await fetchRows();finished=true;
+    if(!owned())throw Error('Consulta cancelada');
     if(valid()&&validRows(data)){
      const fresh:Entry={key,at:this.now(),rows:data};
      void this.serial(async()=>{
-      if(!valid())return;
+      if(!owned())return;
       const old=entries(await this.disk.read(token),this.now()).filter(x=>x.key!==key);
-      if(!valid())return;
+      if(!owned())return;
       const next=[fresh,...old.sort((a,b)=>b.at-a.at)].slice(0,MAX_ENTRIES);
       // Never truncate a list: omit the cache entry instead of inventing a partial catalog.
       while(next.length&&JSON.stringify(next).length>MAX_CHARS)next.pop();
-      if(valid())await this.disk.write(token,next);
+      if(owned())await this.disk.write(token,next);
      }).catch(()=>{});
     }
     return {data,offline:false};
    }catch(error){
     // Only actual transport failure can fall back. HTTP/permission/parse errors
     // remain authoritative, and may not expose previously assigned dates.
-    if(error instanceof TypeError){
+    if(!owned())throw error;
+    if(error instanceof TypeError&&/network|fetch|load failed|offline|internet|connection/i.test(error.message)){
      let timer:ReturnType<typeof setTimeout>|undefined;
      try{await Promise.race([read,new Promise<void>(resolve=>{timer=setTimeout(resolve,150);})]);}
      finally{if(timer!==undefined)clearTimeout(timer);}
