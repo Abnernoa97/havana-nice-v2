@@ -206,7 +206,7 @@ export function adminStorageSummary(token:string){
  return api<AdminStorageSummary>('/api/chat/admin/storage/summary',authenticated(token));
 }
 
-export type AdminAnnouncement={broadcast_id:string;message:string;url:string;createdAt:number;recipients:number};
+export type AdminAnnouncement={broadcast_id:string;message:string;url:string;createdAt:number;recipients:number;attachment?:{kind:'photo'|'video';mimeType:string;sizeBytes:number}|null};
 export function adminAnnouncements(token:string){
  return api<{items:AdminAnnouncement[]}>('/api/chat/admin/announcements',authenticated(token));
 }
@@ -222,4 +222,13 @@ export function adminAssignCalendarBatch(token:string,recipientIds:string[],curs
 
 export function adminUploadAnnouncementMedia(token:string,file:File){
  return api<{id:string;mimeType:string;sizeBytes:number}>('/api/chat/admin/announcements/media',authenticated(token,{method:'PUT',headers:{'Content-Type':file.type},body:file}));
+}
+
+export function adminAnnouncementDetails(token:string,id:string){return api<{recipients:{name:string;readAt:number|null}[]}>('/api/chat/admin/announcements/'+encodeURIComponent(id),authenticated(token));}
+export function adminEditAnnouncement(token:string,id:string,data:{message:string;url:string}){return api<{ok:boolean}>('/api/chat/admin/announcements/'+encodeURIComponent(id),authenticated(token,{method:'PUT',body:JSON.stringify(data)}));}
+export function adminDeleteAnnouncement(token:string,id:string){return api<{ok:boolean}>('/api/chat/admin/announcements/'+encodeURIComponent(id),authenticated(token,{method:'DELETE'}));}
+export async function adminAnnouncementMedia(token:string,id:string,signal:AbortSignal):Promise<Blob>{
+ const res=await fetch(API+'/api/chat/admin/announcements/'+encodeURIComponent(id)+'/media',{signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});
+ if(!res.ok)throw new AdminApiError('No se pudo abrir el archivo.',res.status);
+ return res.blob();
 }

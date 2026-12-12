@@ -167,7 +167,7 @@ export default {
       return handleChatMedia(request,env,url,origin,identity);
     }
     if (url.pathname === '/realtime/health') return env.CHAT_ROOMS.get(env.CHAT_ROOMS.idFromName('foundation-health')).fetch('https://internal/health');
-    if (url.pathname === '/api/chat/admin/announcements'||url.pathname === '/api/chat/admin/announcements/media')
+    if (url.pathname === '/api/chat/admin/announcements'||url.pathname.startsWith('/api/chat/admin/announcements/'))
       return handleAdminAnnouncements(request,env,url,origin,respond);
     if (url.pathname === '/api/chat/admin/member-history' || url.pathname === '/api/chat/admin/member-delete-preview' || url.pathname === '/api/chat/admin/remove-member' || url.pathname === '/api/chat/admin/member-media-cleanup') {
       return handleAdminMemberManagement(request,env,url,origin,respond,ROOM);

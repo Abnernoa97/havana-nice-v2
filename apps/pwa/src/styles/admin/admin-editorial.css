@@ -244,3 +244,34 @@
 .hn-admin-minimal .a-member-installation{border:0;padding:0 0 8px}
 .hn-admin-minimal .a-member-impact-summary{max-height:330px;overflow:auto;overscroll-behavior:contain}
 @media(max-width:360px){.hn-admin-minimal .a-member-day .a-member-event{grid-template-columns:33px minmax(0,1fr) auto;gap:7px}.hn-admin-minimal .a-activity-icon{width:33px;height:33px}}
+
+/* Admin-only notices: the same musician notice cards, with two management actions. */
+.hn-admin-notice-workspace{min-width:0;gap:18px}
+.hn-admin-notice-create{padding:0}
+.hn-admin-notice-create .hn-admin-notice-send{display:inline-flex;align-items:center;gap:9px;min-height:46px}
+.hn-admin-notice-sent{border:1px solid #e4e1d7;border-radius:17px;background:#fdfbf6;padding:14px;min-width:0}
+.hn-admin-notice-sent>h2{margin:0 0 14px;font-size:18px;color:#193b30}
+.hn-admin-sent-item.hn-notice{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:13px;min-width:0}
+.hn-admin-sent-item .hn-admin-notice-open{display:flex;gap:10px;align-items:start;width:100%;text-align:left;padding:0;background:none;color:inherit;border:0;font-weight:400;min-width:0}
+.hn-admin-notice-mark{display:grid;place-items:center;flex:0 0 34px;height:34px;background:#e7eee4;border-radius:50%;color:#345a46}
+.hn-admin-notice-text{font-size:14px;line-height:1.5;color:#3e584b;white-space:pre-wrap;overflow-wrap:anywhere}
+.hn-admin-notice-link-hint{font-size:12px;color:#376b49}
+.hn-admin-notice-actions{display:flex;justify-content:flex-end;gap:8px}
+.hn-admin-notice-actions button,.hn-admin-notice-close{display:grid;place-items:center;width:42px;height:42px;padding:0;border:0;border-radius:11px;background:#e8efe5;color:#315a43}
+.hn-admin-notice-actions .hn-admin-notice-danger{background:#faeee8;color:#a05246}
+.hn-admin-notice-media{display:grid;place-items:center;min-width:0;gap:8px}
+.hn-admin-notice-media img,.hn-admin-notice-media video{display:block;width:auto;max-width:100%;height:auto;max-height:52dvh;object-fit:contain;border-radius:9px}
+.hn-admin-notice-media span,.hn-admin-notice-help{font-size:12px;color:#627569}
+.hn-admin-notice-dialog{box-sizing:border-box;width:min(540px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 32px);padding:19px;border:1px solid #ddd8cd;border-radius:19px;background:#fffdf8;color:#17382f;overflow:auto;box-shadow:0 20px 80px #122e2440}
+.hn-admin-notice-dialog::backdrop{background:#142d256e;backdrop-filter:saturate(.4)}
+.hn-admin-notice-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 18px}
+.hn-admin-notice-dialog>header h2{font-size:20px;margin:0;letter-spacing:-.02em}
+.hn-admin-notice-dialog form{gap:12px}
+.hn-admin-notice-dialog input[type=file]{max-width:100%;font-size:13px}
+.hn-admin-notice-dialog input[type=file]::file-selector-button{padding:11px;border-radius:10px;background:#e7eee4;color:#315443;border:1px solid #ccd8ca}
+.hn-admin-notice-dialog .hn-admin-notice-send{min-height:46px}
+.hn-admin-notice-dialog .hn-admin-notice-delete-confirm{background:#9b463e}
+.hn-admin-recipient-status{display:grid;gap:8px;padding-top:12px;border-top:1px solid #e3e5db}
+.hn-admin-recipient-status>div{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.hn-admin-notice-dialog .hn-notice{padding:0;border:0;background:transparent}
+@media(max-width:420px){.hn-admin-notice-sent{padding:8px}.hn-admin-sent-item.hn-notice{padding:11px}.hn-admin-notice-dialog{padding:15px}}
