@@ -1,3 +1,4 @@
+import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -324,4 +325,46 @@ test('Native editorial Audio shares the CURRENT PWA parchment CSS, not hidden le
  assert.doesNotMatch(html,/class="hn-audio-fold"|class="hn-audio-silk|hn-audio-vinyl-grooves/);
  assert.match(html,/window\.renderHavanaAudio/);
  assert.match(read('apps/android/features/audio/NativeAudio.tsx'),/useAudioPlaylist\(/);
+});
+
+test('Native audio retains complete listened tracks without rebuilding the active playlist',()=>{
+ const cache=read('apps/android/storage/memberAudioCache.ts'),native=read('apps/android/features/audio/NativeAudio.tsx');
+ assert.match(cache,/MAX_BYTES=256\*1024\*1024/);
+ assert.match(cache,/File\.createDownloadTask\(url,part,\{signal\}\)/);
+ assert.match(cache,/complete\.size!==track\.sizeBytes/);
+ assert.match(cache,/owner\.replace\(':','_'\)/);
+ assert.match(native,/if\(!visible\|\|!foreground\|\|!current\|\|!listened\.current\.has\(current\.id\)\)return/);
+ assert.match(native,/controller\.abort\(\)/);
+ assert.match(native,/retainedAudio\(track,owner\)\|\|remote/);
+ assert.match(native,/\},\[tracks,player,owner\]\)/);
+ assert.doesNotMatch(cache,/player\.|setTracks|WebSocket|upload/);
+});
+test('Native audio uses verified local bytes only for the matching member and track',async()=>{
+ const files=new Map();let calls=0,partial=false;
+ class File{
+  constructor(dir,name){this.uri=dir.uri+'/'+name;}
+  get name(){return this.uri.split('/').at(-1);}
+  get exists(){return files.has(this.uri);}
+  get size(){return files.get(this.uri)||0;}
+  delete(){files.delete(this.uri);}
+  async move(dest){files.set(dest.uri,this.size);files.delete(this.uri);this.uri=dest.uri;}
+  static createDownloadTask(url,part,{signal}){return {downloadAsync:async()=>{calls++;if(signal.aborted)throw Error('Cancelled');files.set(part.uri,partial?255:256);return part;}};}
+ }
+ const dir=uri=>({uri,list:()=>[]});
+ const exports={};
+ const code=ts.transpileModule(read('apps/android/storage/memberAudioCache.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ runInNewContext(code,{exports,require:n=>n==='expo-file-system'?{File,Paths:{document:dir('file:///document'),cache:dir('file:///cache'),availableDiskSpace:1024**3}}:{privateAudioUrl:v=>v},Date,Number,Map,Promise,Error});
+ const track={id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',sizeBytes:256,mimeType:'audio/mpeg',audioUrl:'https://worker.example/old'};
+ const signal=new AbortController().signal;
+ assert.equal(await exports.retainListenedAudio(track,'member:one',signal),true);
+ assert.ok(exports.retainedAudio(track,'member:one').endsWith('.mp3'));
+ assert.equal(exports.retainedAudio(track,'member:two'),null);
+ assert.equal(await exports.retainListenedAudio({...track,audioUrl:'https://worker.example/new'},'member:one',signal),true);
+ assert.equal(calls,1);
+ partial=true;
+ assert.equal(await exports.retainListenedAudio(track,'member:two',signal),false);
+ assert.equal(exports.retainedAudio(track,'member:two'),null);
+ const stopped=new AbortController();stopped.abort();
+ assert.equal(await exports.retainListenedAudio(track,'member:three',stopped.signal),false);
+ assert.equal(calls,2);
 });

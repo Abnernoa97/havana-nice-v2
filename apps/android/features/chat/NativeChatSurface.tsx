@@ -212,7 +212,7 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
       {session&&<NativeCalendarToast visible={calendarSignals.notice}
        onDismiss={calendarSignals.dismiss}/>}
       {/* Keep one system MediaSession mounted even when the user returns to Chat. */}
-      {session&&<NativeAudio token={session.token} key={session.token} visible={activeScreen==='audio'}
+      {session&&<NativeAudio token={session.token} key={session.token} owner={session.actorId} visible={activeScreen==='audio'}
         onClose={()=>navigateTo('repertoire')}/>}
       {session&&activeScreen==='chat'&&<NativeChatReactionShower burst={reactionBurst}/>}
       <NativeUpdateBanner hidden={restoringAccess||keyboardOpen} busy={mediaUploading||mediaPicking||voiceSending}/>

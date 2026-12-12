@@ -1,15 +1,16 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {Modal,Pressable,StatusBar,StyleSheet,Text,View} from 'react-native';
+import {AppState,Modal,Pressable,StatusBar,StyleSheet,Text,View} from 'react-native';
 import {setAudioModeAsync,useAudioPlaylist,useAudioPlaylistStatus} from 'expo-audio';
 import {getAudioTracks,clearAudioTracksCache,privateAudioUrl,logMemberActivity,type AudioTrack} from '@havana/shared';
 import NativeAudioEditorialView from './NativeAudioEditorialView';
 import {publishNativeAudio,registerNativeAudioHandlers,clearNativeAudio} from './nativeAudioStore';
+import {pruneOldRetainedAudio,retainedAudio,retainListenedAudio} from '../../storage/memberAudioCache';
 
 // Expo Audio owns the *only* native player and Android MediaSession.
 // The shared editorial WebView surfaces are strictly presentation/gesture layers.
 // This stays mounted while the member navigates; Chat and BOOK are untouched.
-export default function NativeAudio({token,visible,onClose}:{
- token:string;visible:boolean;onClose:()=>void;
+export default function NativeAudio({token,owner,visible,onClose}:{
+ token:string;owner:string;visible:boolean;onClose:()=>void;
 }){
  const [tracks,setTracks]=useState<AudioTrack[]>([]);
  const [loading,setLoading]=useState(true);
@@ -19,6 +20,19 @@ export default function NativeAudio({token,visible,onClose}:{
  const index=Math.max(0,status.currentIndex||0);
  const current=tracks[index]||null;
  const lastRecorded=useRef<{id:string;at:number}>({id:'',at:0});
+ const listened=useRef(new Set<string>());
+ const optionalDownload=useRef<AbortController|null>(null);
+ const [foreground,setForeground]=useState(AppState.currentState==='active');
+ useEffect(()=>{const sub=AppState.addEventListener('change',state=>{if(state!=='active')optionalDownload.current?.abort();setForeground(state==='active');});return()=>{sub.remove();optionalDownload.current?.abort();};},[]);
+ useEffect(()=>{pruneOldRetainedAudio();},[]);
+ useEffect(()=>{
+  if(status.playing&&current){listened.current.add(current.id);optionalDownload.current?.abort();return;}
+  if(!visible||!foreground||!current||!listened.current.has(current.id))return;
+  const controller=new AbortController();optionalDownload.current=controller;
+  // Only while paused in the Audio screen; never compete with Chat or a new play.
+  const timer=setTimeout(()=>{void retainListenedAudio(current,owner,controller.signal);},2500);
+  return()=>{clearTimeout(timer);controller.abort();if(optionalDownload.current===controller)optionalDownload.current=null;};
+ },[visible,foreground,status.playing,current?.id,current?.audioUrl,owner]);
  useEffect(()=>{
   if(!status.playing||!current)return;
   if(current.id===lastRecorded.current.id&&Date.now()-lastRecorded.current.at<30000)return;
@@ -48,11 +62,12 @@ export default function NativeAudio({token,visible,onClose}:{
   const wasPlaying=player.playing;
   player.clear();
   for(const track of tracks){
-   const source=privateAudioUrl(track.audioUrl);
+   const remote=privateAudioUrl(track.audioUrl);
+   const source=remote?(retainedAudio(track,owner)||remote):null;
    if(source)player.add({uri:source});
   }
   if(wasPlaying&&tracks.length)player.play();
- },[tracks,player]);
+ },[tracks,player,owner]);
  useEffect(()=>{
   if(!current)return;
   try{
@@ -63,6 +78,7 @@ export default function NativeAudio({token,visible,onClose}:{
   }catch{/* Metadata becomes available on initial Play. */}
  },[current?.id,current?.coverUrl,player]);
  const play=()=>{
+  optionalDownload.current?.abort();
   if(!current)return;
   if(status.playing){player.pause();return;}
   try{
@@ -74,10 +90,12 @@ export default function NativeAudio({token,visible,onClose}:{
   }catch{setError('No se pudo iniciar la reproducción.');}
  };
  const step=(direction:number)=>{
+  optionalDownload.current?.abort();
   if(!tracks.length)return;
   if(direction>0)player.next();else player.previous();
  };
  const select=(position:number)=>{
+  optionalDownload.current?.abort();
   if(position===index){play();return;}
   if(position<0||position>=tracks.length)return;
   player.skipTo(position);player.play();
@@ -85,7 +103,7 @@ export default function NativeAudio({token,visible,onClose}:{
  useEffect(()=>{
   registerNativeAudioHandlers({
    play,next:()=>step(1),previous:()=>step(-1),
-   suspendForChat:()=>{player.pause();try{player.setActiveForLockScreen(false);}catch{}},
+   suspendForChat:()=>{optionalDownload.current?.abort();player.pause();try{player.setActiveForLockScreen(false);}catch{}},
    select,seek:time=>{void player.seekTo(time);},
    refresh:()=>{void refresh(true);}
   });

@@ -27,7 +27,7 @@ export async function getBookPages(token:string,admin=false):Promise<BookPage[]>
  const res=await fetch(url(admin),{cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
  const data=await res.json() as BookDirectory&{error?:string};
  if(!res.ok)throw new BookApiError(data.error||'No se pudo cargar BOOK HAVANA NICE.',res.status);
- return (data.pages||[]).map(page=>({...page,...(typeof page.mediaVersion==='string'&&/^[a-f0-9]{64}$/.test(page.mediaVersion)?{}:{mediaVersion:undefined})}));
+ return (data.pages||[]).map(({mediaVersion,...page})=>typeof mediaVersion==='string'&&/^[a-f0-9]{64}$/.test(mediaVersion)?{...page,mediaVersion}:page);
 }
 export function bookMediaUrl(value:string|null|undefined):string|null{
  if(!value)return null;

@@ -3,7 +3,7 @@
 import {HAVANA_V2_DEV_API_BASE_URL as API} from './api-base';
 export interface AudioTrack {
  id:string;title:string;artist:string;album:string;position:number;
- sizeBytes:number;hasCover:boolean;audioUrl:string;coverUrl:string|null;coverVersion?:string|null;
+ sizeBytes:number;hasCover:boolean;audioUrl:string;coverUrl:string|null;coverVersion?:string|null;mimeType?:string;
 }
 export class AudioApiError extends Error{
  constructor(message:string,readonly status:number){super(message);this.name='AudioApiError';}

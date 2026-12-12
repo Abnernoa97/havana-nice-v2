@@ -50,7 +50,7 @@ async function issue(env,rows){
  const coverVersions=await Promise.all(rows.map(row=>row.cover_key?sha256Hex(row.cover_key):null));
  return rows.map((row,index)=>({
   id:row.id,title:row.title,artist:row.artist,album:row.album,position:row.position,
-  coverVersion:coverVersions[index],
+  coverVersion:coverVersions[index],mimeType:row.mime_type,
   sizeBytes:row.size_bytes,hasCover:!!row.cover_key,
   audioUrl:'/api/audio/media/'+tokens[cursor++],
   coverUrl:row.cover_key?'/api/audio/media/'+tokens[cursor++]:null
@@ -103,7 +103,7 @@ export async function cleanupExpiredAudioGrants(env,limit=2000){
 }
 async function list(env,origin){
  const rows=(await env.DB.prepare(
-  'SELECT id,title,artist,album,position,size_bytes,cover_key FROM audio_tracks '+
+  'SELECT id,title,artist,album,position,size_bytes,cover_key,mime_type FROM audio_tracks '+
   'WHERE published=1 ORDER BY position ASC,created_at ASC LIMIT 100'
  ).all()).results||[];
  return json({tracks:await issue(env,rows)},200,origin);
