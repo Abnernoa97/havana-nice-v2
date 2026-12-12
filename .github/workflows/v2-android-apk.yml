@@ -82,7 +82,16 @@ jobs:
             echo "/api/notices/read/$SECTION => $STATUS"
             test "$STATUS" = "401"
           done
-          echo "Live Worker and both new private read routes verified; no authenticated mutations performed."
+          for ENDPOINT in /api/notices/media/123e4567-e89b-42d3-a456-426614174111 /api/calendar/admin/events/assign-all; do
+            STATUS="$(curl -sS --retry 2 --max-time 15 -X POST -H 'Content-Type: application/json' -d '{}' -o "$RUNNER_TEMP/hn-denied.json" -w '%{http_code}' "$BASE$ENDPOINT")"
+            echo "$ENDPOINT => $STATUS"
+            test "$STATUS" = "401"
+          done
+          STATUS="$(curl -sS --max-time 15 -X PUT -H 'Content-Type: image/jpeg' --data-binary 'test' -o "$RUNNER_TEMP/hn-denied.json" -w '%{http_code}' "$BASE/api/chat/admin/announcements/media")"
+          test "$STATUS" = "401"
+          STATUS="$(curl -sS --max-time 15 -o "$RUNNER_TEMP/hn-denied.json" -w '%{http_code}' "$BASE/api/notices/media/file/00000000000000000000000000000000")"
+          test "$STATUS" = "404"
+          echo "Live Worker, private announcement attachments and bulk assignment routes verified; no authenticated mutations performed."
 
       - name: Install exact dependencies
         working-directory: .
