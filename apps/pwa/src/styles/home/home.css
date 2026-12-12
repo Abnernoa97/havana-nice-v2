@@ -157,32 +157,22 @@
 .visual-bottom-nav button:has(.hn-notices-count){position:relative}
 .visual-bottom-nav .hn-notices-count{position:absolute;top:1px;right:10%;margin:0;min-width:16px;height:16px;font-size:9px}
 
-.visual-shell .visual-header{background:radial-gradient(ellipse at 75% 125%,#266b4c 0%,transparent 57%),linear-gradient(110deg,#082c21,#124433 55%,#082c21)}
-/* Persistent shared HAVANA NICE header: visible emerald motion from first frame.
-   Decorative layers never intercept the account/profile button. */
+.visual-shell .visual-header{background:#0D2A23}
+/* NativeHeaderLight parity: one soft radial bloom, same geometry and 5.3s phase.
+   No streak, rotation or moving opaque base; text and profile stay above. */
 .visual-header>div,.visual-header>.visual-account{position:relative;z-index:1}
 .visual-header:before{content:"";pointer-events:none;position:absolute;z-index:0;
- top:-85%;bottom:-110%;left:-35%;width:78%;border-radius:50%;
- background:radial-gradient(ellipse,#42866562,transparent 65%);
- transform:translateX(0) rotate(-13deg);
- animation:hn-header-bloom 5.3s ease-in-out infinite}
-.visual-header:after{content:"";pointer-events:none;position:absolute;z-index:0;
- height:3px;top:76%;left:-17%;width:50%;border-radius:99px;
- background:linear-gradient(90deg,transparent,#d8efbf49 16%,#f7ecc4eb 52%,#a2e6b7b8 70%,transparent);
- box-shadow:0 0 12px #ddf3c89c,0 0 24px #9ed4ac65;
- transform:translateX(0) rotate(-12deg);
- animation:hn-header-streak 4.6s linear infinite}
+ top:-46%;left:0;width:108%;height:192%;
+ background:radial-gradient(ellipse at center,#67ad8173 0%,#4d98654d 24%,#38845a29 45%,transparent 70%);
+ animation:hn-header-bloom 5.3s linear infinite}
 @keyframes hn-header-bloom{
- 0%,100%{transform:translateX(-12%) rotate(-13deg);opacity:.42}
- 50%{transform:translateX(125%) rotate(-13deg);opacity:.9}}
-@keyframes hn-header-streak{
- 0%{transform:translateX(0) rotate(-12deg);opacity:.92}
- 75%{transform:translateX(245%) rotate(-12deg);opacity:.78}
- 85%,100%{transform:translateX(245%) rotate(-12deg);opacity:0}}
+ 0%{transform:translate(-100%,6.25%);opacity:0}
+ 18%{opacity:.66}
+ 50%{transform:translate(-3.7037%,-6.25%);opacity:.98}
+ 82%{opacity:.66}
+ 100%{transform:translate(92.5926%,1.5625%);opacity:0}}
 @media(prefers-reduced-motion:reduce){
- .visual-header:before,.visual-header:after{animation:none!important}
- .visual-header:before{opacity:.2}
- .visual-header:after{transform:translateX(60%) rotate(-12deg);opacity:.34}
+ .visual-header:before{animation:none;transform:translateX(-3.7037%);opacity:.35}
 }
 
 /* Familia member route: remove duplicated banners; keep album cards and real PageFlip. */

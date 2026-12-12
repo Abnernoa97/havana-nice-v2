@@ -81,7 +81,7 @@ self.addEventListener('push',event=>{
  event.waitUntil(self.registration.showNotification(title,{
   body,icon:'/icons/havana-nice-192.png',badge:'/icons/havana-nice-192.png',
   tag:typeof data.id==='string'?data.id.slice(0,60):kind+':'+targetId,renotify:false,
-  data:{kind,targetId}
+  data:{kind,targetId,noticeId:typeof data.id==='string'?data.id.slice(0,60):''}
  }));
 });
 self.addEventListener('notificationclick',event=>{
@@ -96,5 +96,28 @@ self.addEventListener('notificationclick',event=>{
    await app.focus();
    app.postMessage({type:'havana-push-open',kind:data.kind,targetId:data.targetId});
   }else await self.clients.openWindow('/?push='+encodeURIComponent(typeof data.kind==='string'?data.kind.slice(0,60):'activity'));
+ })());
+});
+
+// Only exact server-confirmed IDs from the authorized page, never dismiss all.
+// A foreground message is not a silent push and does not create a notification.
+self.addEventListener('message',event=>{
+ const payload=event.data;
+ if(payload?.type!=='havana-close-read-notices'||!Array.isArray(payload.ids))return;
+ if(!event.source?.url||new URL(event.source.url).origin!==self.location.origin)return;
+ const ids=new Set(payload.ids.slice(0,180).filter(id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id)));
+ if(!ids.size||typeof self.registration.getNotifications!=='function')return;
+ event.waitUntil((async()=>{
+  try{
+   const shown=await self.registration.getNotifications();
+   for(const notice of shown)if(ids.has(notice.tag)||ids.has(notice.data?.noticeId))notice.close();
+   // Targeted enumeration also covers implementations with an incomplete
+   // unfiltered list. Bounded by the confirmed current inbox.
+   for(const tag of ids){
+    try{for(const notice of await self.registration.getNotifications({tag})){
+     if(ids.has(notice.tag)||ids.has(notice.data?.noticeId))notice.close();
+    }}catch{}
+   }
+  }catch{}
  })());
 });

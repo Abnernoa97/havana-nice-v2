@@ -180,3 +180,26 @@ test('Only confirmed IDs are removed, including Android system-rendered FCM tags
  assert.equal(exports.presentedAndroidNoticeId('expo-notifications://foreign_notifications?tag=old&id=0',{}),null);
  assert.equal(exports.presentedAndroidNoticeId('unknown',{}),null);
 });
+
+// O0: actual service-worker message execution, not only source matching.
+test('PWA closes exact confirmed OS notifications in worker context without touching unread alerts',async()=>{
+ const first='123e4567-e89b-42d3-a456-426614174111',second='123e4567-e89b-42d3-a456-426614174222';
+ const handlers={},closed=[];
+ const notices=[{tag:first,data:{},close:()=>closed.push(first)},{tag:'webkit-tag',data:{noticeId:first},close:()=>closed.push('data')},{tag:second,data:{noticeId:second},close:()=>closed.push(second)}];
+ const self={location:{origin:'https://example.test'},registration:{getNotifications:async(options)=>options?notices.filter(n=>n.tag===options.tag):notices},addEventListener:(name,fn)=>{handlers[name]=fn;}};
+ runInNewContext(read('apps/pwa/public/sw.js'),{self,URL,Set});
+ let pending;
+ handlers.message({data:{type:'havana-close-read-notices',ids:[first,'invalid']},source:{url:'https://example.test/'},waitUntil:p=>{pending=p;}});
+ await pending;assert.ok(closed.includes(first));assert.ok(closed.includes('data'));assert.ok(!closed.includes(second));
+ const before=closed.length;
+ handlers.message({data:{type:'havana-close-read-notices',ids:[second]},source:{url:'https://other.test/'},waitUntil:p=>{pending=p;}});
+ assert.equal(closed.length,before);
+});
+test('O0 full-screen attachment preserves one private grant path and native media decoder',()=>{
+ const phone=read('apps/android/features/notices/NativeNoticeAttachment.tsx'),web=read('apps/pwa/src/features/notices/NoticeAttachment.tsx');
+ assert.match(phone,/<Modal visible=\{open\}/);assert.match(phone,/onRequestClose=\{close\}/);assert.match(phone,/setRatio\(w\/h\)/);
+ assert.match(web,/showModal\(\)/);assert.match(web,/<dialog ref=\{dialog\}/);assert.match(web,/open&&/);
+ for(const ui of [phone,web]){assert.match(ui,/getNoticeAttachment\(token,id,abort.signal\)/);assert.match(ui,/Cerrar visor/);}
+ assert.match(phone,/<NativeMediaFilm url=\{url\}/);
+ const css=read('apps/pwa/src/styles/home/home.css');assert.doesNotMatch(css,/hn-header-streak/);assert.match(css,/hn-header-bloom 5\.3s linear/);
+});

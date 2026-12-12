@@ -25,9 +25,9 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
    </Text>:<FlatList style={s.list} data={section.items} keyExtractor={item=>item.id} extraData={visible}
     initialNumToRender={5} maxToRenderPerBatch={5} windowSize={5} removeClippedSubviews={false}
     onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={viewabilityConfig}
-    renderItem={({item})=><View style={[s.card,!item.readAt&&s.unread]}>
-     <Text style={s.dot}>{item.readAt?'':'•'}</Text>
-     <View style={s.copy}>
+    renderItem={({item})=><View style={[s.card,!item.readAt&&s.unread,item.attachment&&s.mediaCard]}>
+     {!item.readAt&&<Text style={[s.dot,item.attachment&&s.mediaDot]}>•</Text>}
+     <View style={[s.copy,item.attachment&&s.mediaCopy]}>
       <Text style={s.name}>{memberNoticeMessage(item)}</Text>
       {!!item.preview&&<Text style={s.preview}>{item.preview}</Text>}
       {item.attachment&&<NativeNoticeAttachment key={item.id} token={token} id={item.id} attachment={item.attachment} visible={visible.has(item.id)}/>}
@@ -35,11 +35,11 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
        <Pressable accessibilityRole="link" style={s.externalButton} onPress={()=>{void Linking.openURL(item.targetId).catch(()=>{});}}>
         <Text style={s.externalLabel}>Abrir enlace ↗</Text>
        </Pressable>}
-      <Text style={s.time}>{new Date(item.createdAt).toLocaleString('es-MX')}</Text>
+      {!admin&&<Text style={s.time}>{new Date(item.createdAt).toLocaleString('es-MX')}</Text>}
      </View>
      {!item.readAt&&<Pressable accessibilityRole="button"
       accessibilityLabel={'Marcar leída la notificación de '+item.name}
-      disabled={marking} onPress={()=>void mark(item.id)} style={s.mark}>
+      disabled={marking} onPress={()=>void mark(item.id)} style={[s.mark,item.attachment&&{alignSelf:'flex-end'}]}>
       <Text style={s.markLabel}>Leída</Text>
      </Pressable>}
     </View>}/>}
@@ -56,6 +56,9 @@ const s=StyleSheet.create({
  card:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:'#fff',
   borderColor:'#e1e3d9',borderWidth:1,borderRadius:14,padding:12,marginBottom:9},
  unread:{backgroundColor:'#f2f7ed',borderColor:'#c3d8c4'},
+ mediaCard:{flexDirection:'column',alignItems:'stretch',gap:6},
+ mediaCopy:{flex:0,width:'100%',alignItems:'stretch'},
+ mediaDot:{position:'absolute',top:4,right:4},
  dot:{width:10,color:'#26573c',fontSize:16},
  copy:{flex:1,gap:5},
  name:{fontSize:13,fontWeight:'700',color:'#193b30'},

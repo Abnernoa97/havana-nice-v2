@@ -10,20 +10,28 @@ export function usePwaUnreadNotices(token:string|undefined,revision:number,visib
  const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot);
  const previous=useRef({store,revision});
  useEffect(()=>{
-  if(!token||!snapshot.inbox||document.hidden||!navigator.serviceWorker)return;
+  if(!token||!snapshot.inbox||!navigator.serviceWorker)return;
   let live=true;
   const ids=confirmedReadNoticeIds(snapshot.inbox);
   if(!ids.size)return;
-  void (async()=>{
+  const reconcile=()=>{if(document.hidden||!live)return;void (async()=>{
    try{
     const registration=await navigator.serviceWorker.getRegistration();
-    if(!live||!registration||typeof registration.getNotifications!=='function')return;
+    if(!live||!registration)return;
+    // Let the active worker reconcile its own notifications as well as the
+    // page-side API. WebKit may expose the list only in one context.
+    registration.active?.postMessage({type:'havana-close-read-notices',ids:[...ids]});
+    if(typeof registration.getNotifications!=='function')return;
     const shown=await registration.getNotifications();
     if(!live)return;
-    for(const notice of shown)if(ids.has(notice.tag))notice.close();
+    for(const notice of shown)if(ids.has(notice.tag)||ids.has(notice.data?.noticeId))notice.close();
    }catch{/* WebKit may restrict notification-center enumeration. */}
-  })();
-  return()=>{live=false;};
+  })();};
+  reconcile();
+  window.addEventListener('focus',reconcile);
+  document.addEventListener('visibilitychange',reconcile);
+  navigator.serviceWorker.addEventListener('controllerchange',reconcile);
+  return()=>{live=false;window.removeEventListener('focus',reconcile);document.removeEventListener('visibilitychange',reconcile);navigator.serviceWorker.removeEventListener('controllerchange',reconcile);};
  },[snapshot.inbox,token]);
  useEffect(()=>{
   if(!token)return;
