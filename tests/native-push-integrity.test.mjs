@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {inflateSync} from 'node:zlib';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 
 test('Android FCM is part of the SINGLE native shell, not a new login or Chat socket',()=>{
@@ -84,4 +85,30 @@ test('First authorized Android access asks once for OS push permission and prese
  assert.match(init,/if\(!permissions\.granted\)\{/);
  assert.match(init,/await sync\(token\)/);
  assert.match(hook,/status!=='active'\|\|optedOut\.current\|\|permissionPromptPending\.current/);
+});
+
+test('The existing monogram is embedded as a white transparent 96px native notification resource, not the launcher logo',()=>{
+ const config=JSON.parse(read('apps/android/app.json')).expo;
+ const plugin=config.plugins.find(entry=>Array.isArray(entry)&&entry[0]==='expo-notifications');
+ assert.equal(plugin[1].icon,'../pwa/public/icons/havana-nice-notification.png');
+ assert.equal(config.android.icon,'../pwa/public/icons/havana-nice-512.png');
+ const png=readFileSync(new URL('../apps/pwa/public/icons/havana-nice-notification.png',import.meta.url));
+ assert.equal(png.readUInt32BE(16),96);assert.equal(png.readUInt32BE(20),96);
+ assert.equal(png[24],8);assert.equal(png[25],6);
+ const chunks=[];
+ for(let pos=8;pos<png.length;){const n=png.readUInt32BE(pos);if(png.toString('ascii',pos+4,pos+8)==='IDAT')chunks.push(png.subarray(pos+8,pos+8+n));pos+=12+n;}
+ const bytes=inflateSync(Buffer.concat(chunks));assert.equal(bytes.length,96*(1+96*4));
+ let visible=0,clear=0;
+ for(let y=0;y<96;y++){
+  assert.equal(bytes[y*385],0);
+  for(let x=0;x<96;x++){
+   const i=y*385+1+4*x;
+   assert.deepEqual([...bytes.subarray(i,i+3)],[255,255,255]);
+   if(bytes[i+3]===255)visible++;if(bytes[i+3]===0)clear++;
+  }
+ }
+ assert.ok(visible>500&&clear>4000);
+ const sw=read('apps/pwa/public/sw.js');
+ assert.match(sw,/icon:'\/icons\/havana-nice-192.png'/);
+ assert.doesNotMatch(sw,/havana-nice-notification\.png/);
 });

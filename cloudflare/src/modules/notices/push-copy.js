@@ -11,7 +11,11 @@ export function memberPushCopy({kind,actorName,emoji='',preview=''}){
  const section=kind.startsWith('chat.')?'Chat':
   kind.startsWith('story.')?'Estados':
   kind==='profile.photo'?'Perfil':
-  kind==='family.media'?'Familia':'Equipo';
+  kind==='family.media'?'Familia':
+  kind.startsWith('calendar.')?'Calendario':
+  kind.startsWith('repertoire.')?'Repertorio':
+  kind==='book.updated'?'BOOK 3D':
+  kind==='admin.announcement'?'Administración':'Equipo';
  let body;
  switch(kind){
   case 'chat.message':
@@ -30,6 +34,10 @@ export function memberPushCopy({kind,actorName,emoji='',preview=''}){
   case 'family.media':body='Administración agregó '+
    (preview==='Nuevo video en Familia'?'un video':'una foto')+
    ' al álbum de '+who;break;
+  case 'calendar.event':body='Administración actualizó tu calendario';break;
+  case 'repertoire.updated':body='Administración actualizó el repertorio';break;
+  case 'book.updated':body='Administración publicó nuevo contenido en el BOOK 3D';break;
+  case 'admin.announcement':body='Nuevo comunicado de Administración';break;
   default:body='Nueva actividad del equipo';
  }
  return {title:'HAVANA NICE · '+section,body:body.slice(0,160)};

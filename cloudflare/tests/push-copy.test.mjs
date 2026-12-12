@@ -36,3 +36,15 @@ test('User-provided text or unsafe names cannot enter lock screen copies',()=>{
  assert.doesNotMatch(JSON.stringify(copy),/Bank account|\n/);
  assert.ok(copy.body.length<=160);
 });
+
+test('Every known module has its own lock-screen title, including generic event fallbacks',()=>{
+ for(const [kind,section] of [
+  ['chat.message','Chat'],['story.created','Estados'],['profile.photo','Perfil'],
+  ['family.media','Familia'],['calendar.event','Calendario'],['repertoire.updated','Repertorio'],
+  ['book.updated','BOOK 3D'],['admin.announcement','Administración']
+ ]){
+  const copy=memberPushCopy({kind,actorName:'Fer',preview:'Private content, not the module title'});
+  assert.equal(copy.title,'HAVANA NICE · '+section);
+  assert.doesNotMatch(copy.body,/Private content/);
+ }
+});

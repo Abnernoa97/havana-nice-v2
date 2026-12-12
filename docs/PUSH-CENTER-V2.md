@@ -89,3 +89,7 @@ Estas pruebas forman parte de la compilación web de Cloudflare Pages. Para publ
 - Respaldo de la APK anterior: https://github.com/Abnernoa97/havana-nice-v2/releases/download/v2-android-current/HAVANA-NICE-V2-PREVIOUS.apk
 - La versión de Worker anterior permanece como opción de reversión en Cloudflare Versions.
 - Conservar Android, BOOK 3D y Audio sin reconstrucción salvo solicitud expresa.
+
+## Identidad visual de avisos · siguiente lote Android
+
+El icono pequeño de Android se deriva del HN entrelazado del logo oficial: PNG RGBA blanco/transparente de 96 × 96, sin texto ni fondo, configurado por el plugin existente de Expo Notifications. El icono launcher y el de iPhone no cambian. FCM conserva canal, prioridad, ID y destino; incluye exclusivamente el logo público de 192px como imagen opcional ampliada (el sistema decide la presentación). La APK verifica los recursos y metadata FCM/Expo antes de publicar. Los títulos conservan su módulo, incluido el fallback de Repertorio. Sin cambios de base de datos, destinatarios, caché, permisos ni registro de dispositivos. Validar en dispositivos con pantalla apagada y app cerrada antes de declarar paridad visual. El aviso automático de versión es un bloque posterior; no se emite por este cambio.

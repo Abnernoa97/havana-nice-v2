@@ -174,3 +174,23 @@ test('Self-test schedules a delayed private push and blocks spam and forged iden
  assert.equal((await api('POST','/api/push/test',undefined,'invalid')).status,401);
  raw.close();
 });
+
+test('FCM retains the private routing identifiers and adds only the public official brand image',async()=>{
+ const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+ const der=new Uint8Array(await crypto.subtle.exportKey('pkcs8',pair.privateKey));
+ const pem='-----BEGIN PRIVATE KEY-----\n'+btoa(String.fromCharCode(...der))+'\n-----END PRIVATE KEY-----';
+ const env={FCM_SERVICE_ACCOUNT_JSON:JSON.stringify({project_id:'test-brand',client_email:'test@example.invalid',private_key:pem})};
+ const notice={id:'notice-1',kind:'calendar.event',targetId:'event-1',title:'HAVANA NICE · Calendario',body:'Nuevo evento'};
+ let sent=0;
+ const result=await sendFcmPush(env,{endpoint:'fake-device-only'},notice,async(url,req)=>{
+  if(url==='https://oauth2.googleapis.com/token')return Response.json({access_token:'fake-oauth',expires_in:3600});
+  assert.equal(url,'https://fcm.googleapis.com/v1/projects/test-brand/messages:send');
+  const {message}=JSON.parse(req.body);sent++;
+  assert.deepEqual(message.notification,{title:notice.title,body:notice.body});
+  assert.deepEqual(message.data,{kind:notice.kind,targetId:notice.targetId,noticeId:notice.id});
+  assert.deepEqual(message.android,{priority:'high',notification:{channel_id:'havana-team-activity',tag:notice.id,image:'https://havana-nice-v2.pages.dev/icons/havana-nice-192.png'}});
+  assert.equal(message.token,'fake-device-only');
+  return Response.json({name:'fake-message'});
+ });
+ assert.equal(result.ok,true);assert.equal(sent,1);
+});

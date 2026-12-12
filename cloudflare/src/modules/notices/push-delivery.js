@@ -134,7 +134,12 @@ export async function sendFcmPush(env,device,message,fetchFn=fetch){
    body:JSON.stringify({message:{token:device.endpoint,
     notification:{title:message.title,body:message.body},
     data:{kind:message.kind,targetId:message.targetId,noticeId:message.id},
-    android:{priority:'high',notification:{channel_id:'havana-team-activity',tag:message.id}}
+    android:{priority:'high',notification:{
+      channel_id:'havana-team-activity',tag:message.id,
+      // Public brand asset only. FCM/Android may display it when expanded.
+      // Leave the small icon to the installed APK's default drawable.
+      image:'https://havana-nice-v2.pages.dev/icons/havana-nice-192.png'
+     }}
    }}),signal:AbortSignal.timeout(8500)});
  if(response.ok)return {ok:true,status:response.status};
  // A revoked FCM token is terminal; bad service credentials are not.

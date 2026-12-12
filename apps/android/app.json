@@ -38,6 +38,7 @@
       [
         "expo-notifications",
         {
+          "icon": "../pwa/public/icons/havana-nice-notification.png",
           "color": "#DCCDA8",
           "defaultChannel": "havana-team-activity"
         }

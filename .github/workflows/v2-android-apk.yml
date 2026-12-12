@@ -205,6 +205,9 @@ jobs:
           "$SDK_BUILD_TOOLS/aapt" dump permissions "$APK" | grep -Fq "android.permission.POST_NOTIFICATIONS"
           "$SDK_BUILD_TOOLS/aapt" dump permissions "$APK" | grep -Fq "android.permission.REQUEST_INSTALL_PACKAGES"
           "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F "expo.modules.havanaupdate.HavanaUpdateProvider"
+          "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'com.google.firebase.messaging.default_notification_icon'
+          "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'expo.modules.notifications.default_notification_icon'
+          "$SDK_BUILD_TOOLS/aapt" dump resources "$APK" | grep -F 'drawable/notification_icon'
           echo "H01 Android APK package/versionCode/notification-permission check PASS (code $EXPECTED_CODE)"
           sha256sum "$APK"
 
