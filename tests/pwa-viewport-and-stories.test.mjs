@@ -55,7 +55,8 @@ test('Only optimized private JPEGs are uploaded, at most five, target 450KB',()=
  assert.match(prepare,/Math.min\(1,MAX_WIDTH\/img.naturalWidth,MAX_HEIGHT\/img.naturalHeight\)/);
  assert.doesNotMatch(prepare,/ctx\.filter|blur\(|brightness\(/);
  assert.equal((prepare.match(/ctx\.drawImage\(/g)||[]).length,1);
- assert.match(prepare,/canvas\.toBlob/);
+ assert.match(prepare,/const output=canvas;/);
+ assert.match(prepare,/output\.toBlob/);
  assert.match(prepare,/450_000/);
  assert.match(prepare,/0\.74/);
  assert.match(prepare,/0\.63,0\.53,0\.44/);
