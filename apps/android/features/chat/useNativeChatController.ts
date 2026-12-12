@@ -11,10 +11,11 @@ import {
   restoreNamedChatSession,recoverChatAccess,chatSessionExpired,ChatConnectionTimers,ChatResumeGate,
   withoutRemovedChatMessages,ChatHistoryRequestGate,requestOlderChatPage,requestChatSnapshot,mergeOlderChatReactions,
   captureChatOfflineSnapshot,restoreChatOfflineOutbox,
+  captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
   type ChatMessage,type ChatServerEvent,type ChatSession,type ChatReaction,type ChatEmoji,type ChatReadReceipt,
   type MemberScreen,
 } from '@havana/shared';
-import {loadNativeLocalChat,saveNativeLocalChat} from '../../storage/chatStorage';
+import {loadNativeLocalChat,saveNativeLocalChat,loadNativeChatHistory,saveNativeChatHistory} from '../../storage/chatStorage';
 import type {BubbleAnchor} from './SwipeableBubble';
 import type {ReactionShowerBurst} from './NativeChatReactionShower';
 import {openNativeChatSocket} from '../../services/native-chat-socket';
@@ -91,6 +92,14 @@ export function useNativeChatController(){
   const storageQueue = useRef<Promise<void>>(Promise.resolve());
   const latestDraft = useRef('');
   const restoredStorage = useRef(false);
+  const restoredHistoryRows=useRef<ReadonlySet<ChatMessage>>(new Set());
+  const historyReady=useRef(false);
+  const historyStorageQueue=useRef<Promise<void>>(Promise.resolve());
+  function clearLocalHistory(){
+    historyReady.current=false;
+    restoredHistoryRows.current=new Set();
+    historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(()=>saveNativeChatHistory(null)).catch(()=>{});
+  }
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // C02: preserve the previous composer draft and wait for the server update.
   const beforeEdit = useRef<{draft:string;replyTo:ChatMessage|null}|null>(null);
@@ -121,6 +130,7 @@ export function useNativeChatController(){
 
 
   function revokeCurrentAccess() {
+    clearLocalHistory();
     startupConnect.current=null;
     resumeGate.current.invalidate();
     startupGate.current.invalidate();
@@ -284,7 +294,10 @@ export function useNativeChatController(){
         setReactions(historyReactions.filter(reaction=>!removedSeq.current.has(reaction.messageSeq)));
         setReceipts(readHistory);
         setHasMore(more);
-        setMessages(before=>reconcileChatSnapshot(before,withoutRemovedChatMessages(history,removedSeq.current)));
+        const restored=restoredHistoryRows.current;
+        restoredHistoryRows.current=new Set();
+        historyReady.current=true;
+        setMessages(before=>reconcileChatSnapshot(withoutRestoredChatRows(before,restored),withoutRemovedChatMessages(history,removedSeq.current)));
         if(initialHistoryPending.current&&scroll.current)requestAnimationFrame(scheduleInitialBottom);
         flushOutbox();
       },
@@ -438,22 +451,29 @@ export function useNativeChatController(){
       if (activeSession.current) {restoredStorage.current=true;persistLocal();return;}
       if (!saved?.session || chatSessionExpired(saved.session)) return;
       const restoration=startupGate.current.begin();
+      const cachedHistory=boundedLocalHistoryRead(loadNativeChatHistory());
       const validationStarted=Date.now();
       const access=await recoverChatAccess(saved.session,value=>runNativeTransferStep('Restaurar acceso',8000,()=>restoreNamedChatSession(value)));
       validationMs=Date.now()-validationStarted;outcome=access.state;
       if(disposed.current||!startupGate.current.isRequestCurrent(restoration)||
          activeSession.current)return;
       if (access.state==='revoked') {
+        clearLocalHistory();
         await saveNativeLocalChat(null);
         setName('');
         setError('Acceso no autorizado. Consulta al administrador.');
         return;
       }
       const approved=access.session;
+      const local=await cachedHistory;
+      if(disposed.current||!startupGate.current.isRequestCurrent(restoration)||activeSession.current)return;
+      const history=approved.token===saved.session.token?restoreLocalChatHistory(local,approved):null;
+      restoredHistoryRows.current=new Set(history?.messages??[]);
       activeSession.current = approved;
       beginFreshChatViewport();
       outbox.current = restoreChatOfflineOutbox(saved.outbox);
-      setMessages([...outbox.current.values()]);
+      setMessages(history?reconcileChatMessages(history.messages,[...outbox.current.values()]):[...outbox.current.values()]);
+      if(history){setReactions(history.reactions);setReceipts(history.receipts);}
       setSession(approved);
       latestDraft.current = saved.draft || '';
       setDraft(latestDraft.current);
@@ -550,7 +570,23 @@ export function useNativeChatController(){
   },[draft]);
 
 
+  // Separate, debounced best-effort write. No work on typing or upload progress.
+  // Never promote a restored snapshot to fresh before the existing GET succeeds.
+  useEffect(()=>{
+    if(!session||!historyReady.current||activeSession.current?.token!==session.token)return;
+    const owner=session;
+    const timer=setTimeout(()=>{
+      if(!historyReady.current||activeSession.current?.token!==owner.token)return;
+      const value=captureLocalChatHistory(owner,messages,reactions,receipts);
+      historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(async()=>{
+        if(historyReady.current&&activeSession.current?.token===owner.token)await saveNativeChatHistory(value);
+      }).catch(()=>{});
+    },650);
+    return()=>clearTimeout(timer);
+  },[session?.token,messages,reactions,receipts]);
+
   function acceptApprovedSession(next: ChatSession) {
+    clearLocalHistory();
     startupConnect.current=null;
     historyRequests.current.reset();setLoadingOlder(false);
     editingSnapshot.current=null;

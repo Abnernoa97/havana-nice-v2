@@ -61,3 +61,49 @@ test('one snapshot and restore policy is consumed by both V2 client controllers'
  const index=readFileSync(new URL('../packages/shared/src/index.ts',import.meta.url),'utf8');
  assert.match(index,/export \{captureChatOfflineSnapshot,restoreChatOfflineOutbox\} from '\.\/chat-offline'/);
 });
+
+import {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT} from '../packages/shared/src/chat-local-history.ts';
+test('Local history is bounded, confirmed-only, scoped and contains no signed URLs or local files',()=>{
+ const rows=Array.from({length:140},(_,i)=>({...message('m'+(i+1)),seq:i+1,pending:false,failed:false}));
+ rows.push({...rows[0],seq:141,deletedAt:'deleted'},{...rows[1],seq:142,pending:true});
+ rows[139].media={assetId:'photo',kind:'photo',mimeType:'image/jpeg',sizeBytes:4096,name:'a.jpg',grantUrl:'https://private.invalid',localUri:'file:///private'};
+ const snap=captureLocalChatHistory(session,rows,[{messageSeq:140,actorId:'a',emoji:'❤️'},{messageSeq:1,actorId:'b',emoji:'👍'}],[],1000);
+ assert.equal(snap.messages.length,CHAT_LOCAL_HISTORY_LIMIT);
+ assert.equal(snap.messages[0].seq,21);assert.equal(snap.messages.at(-1).seq,140);
+ assert.equal(snap.reactions.length,1);assert.doesNotMatch(JSON.stringify(snap),/private\.invalid|file:\/\/\/|grantUrl/);
+ assert.deepEqual(restoreLocalChatHistory(snap,session,1001),snap);
+ assert.equal(restoreLocalChatHistory(snap,{...session,actorId:'member:other'},1001),null);
+ assert.equal(restoreLocalChatHistory(snap,session,1000+8*86400000),null);
+ assert.equal(restoreLocalChatHistory({...snap,messages:[null]},session,1001),null);
+ assert.equal(restoreLocalChatHistory({...snap,messages:[{...rows[0],pending:true}]},session,1001),null);
+});
+test('First live server snapshot discards untouched old cache while retaining live arrivals and pending sends',()=>{
+ const old={...message('old'),seq:4,pending:false},deleted={...message('deleted'),seq:5,pending:false};
+ const updated={...old,text:'Live edit'},incoming={...message('new'),seq:8,pending:false},pending=message('outbox');
+ const baseline=new Set([old,deleted]);
+ assert.deepEqual(withoutRestoredChatRows([updated,deleted,incoming,pending],baseline),[updated,incoming,pending]);
+ assert.deepEqual(withoutRestoredChatRows([old,deleted],baseline),[]);
+ const live=[incoming,pending];assert.equal(withoutRestoredChatRows(live,new Set()),live);
+});
+test('Slow or broken cache cannot block normal access',async()=>{
+ assert.equal(await boundedLocalHistoryRead(Promise.resolve('ready')), 'ready');
+ assert.equal(await boundedLocalHistoryRead(Promise.reject(Error('storage'))),null);
+ assert.equal(await boundedLocalHistoryRead(new Promise(()=>{}),5),null);
+});
+test('History persistence is independent of existing outbox and transport',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const pwa=read('apps/pwa/src/services/local.ts'),native=read('apps/android/storage/chatStorage.ts');
+ assert.match(pwa,/HISTORY_KEY='confirmed-history-v1'/);
+ assert.match(native,/HISTORY_KEY='havana-v2-chat-confirmed-history-v1'/);
+ assert.match(pwa,/crypto\.subtle\.encrypt/);assert.match(pwa,/crypto\.subtle\.decrypt/);
+ for(const file of ['apps/android/features/chat/useNativeChatController.ts','apps/pwa/src/features/chat/usePwaChatController.ts']){
+  const owner=read(file);
+  assert.match(owner,/const cachedHistory=boundedLocalHistoryRead/);
+  assert.match(owner,/approved\.token===saved\.session\.token\?restoreLocalChatHistory/);
+  assert.match(owner,/withoutRestoredChatRows\(before,restored\)/);
+  assert.match(owner,/\[session\?\.token,messages,reactions,receipts\]/);
+  assert.match(owner,/function revokeCurrentAccess\(\) \{\s*clearLocalHistory\(\)/);
+  assert.match(owner,/historyReady\.current=true/);
+  assert.match(owner,/captureChatOfflineSnapshot\(/);
+ }
+});

@@ -1,5 +1,5 @@
 import Storage from 'expo-sqlite/kv-store';
-import {type ChatMessage,type ChatSession} from '@havana/shared';
+import {type ChatMessage,type ChatSession,type LocalChatHistory} from '@havana/shared';
 
 // Private app sandbox in the isolated V2 Android package.
 // Persist the currently authorized named Chat session and offline state.
@@ -30,3 +30,15 @@ export async function saveNativeLocalChat(value: NativeLocalChat | null): Promis
   else await Storage.setItem(KEY, JSON.stringify(value));
 }
 
+
+// Separate disposable key; never rewrite the outgoing queue for a history update.
+const HISTORY_KEY='havana-v2-chat-confirmed-history-v1';
+export async function loadNativeChatHistory():Promise<unknown>{
+ try{const raw=await Storage.getItem(HISTORY_KEY);return raw?JSON.parse(raw):null;}catch{return null;}
+}
+export async function saveNativeChatHistory(value:LocalChatHistory|null):Promise<void>{
+ try{
+  if(value)await Storage.setItem(HISTORY_KEY,JSON.stringify(value));
+  else await Storage.removeItem(HISTORY_KEY);
+ }catch{/* A cache failure never blocks sending or session persistence. */}
+}

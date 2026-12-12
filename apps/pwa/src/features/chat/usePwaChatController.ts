@@ -8,11 +8,12 @@ import {
   recoverChatAccess,chatSessionExpired,ChatConnectionTimers,ChatResumeGate,
   withoutRemovedChatMessages,ChatHistoryRequestGate,requestOlderChatPage,requestChatSnapshot,
   mergeOlderChatReactions,captureChatOfflineSnapshot,restoreChatOfflineOutbox,
+  captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
   reconcileChatSnapshot,applyChatIncomingEvent,
   type BackendHealth,type ChatMessage,type ChatServerEvent,type ChatSession,
   type ChatReaction,type ChatEmoji,type ChatReadReceipt,
 } from '@havana/shared';
-import {loadLocalChat,saveLocalChat} from '../../services/local';
+import {loadLocalChat,saveLocalChat,loadLocalChatHistory,saveLocalChatHistory} from '../../services/local';
 import type {MessageAnchor} from './SwipeMessage';
 import {useChatScrollAnchor} from './useChatScrollAnchor';
 import {usePwaMediaSelection} from './usePwaMediaSelection';
@@ -81,6 +82,14 @@ export function usePwaChatController(){
   const storageQueue = useRef<Promise<void>>(Promise.resolve());
   const latestDraft = useRef('');
   const restoredStorage = useRef(false);
+  const restoredHistoryRows=useRef<ReadonlySet<ChatMessage>>(new Set());
+  const historyReady=useRef(false);
+  const historyStorageQueue=useRef<Promise<void>>(Promise.resolve());
+  function clearLocalHistory(){
+    historyReady.current=false;
+    restoredHistoryRows.current=new Set();
+    historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(()=>saveLocalChatHistory(null)).catch(()=>{});
+  }
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // C02: preserve the previous composer draft and wait for the server update.
   const beforeEdit = useRef<{draft:string;replyTo:ChatMessage|null}|null>(null);
@@ -96,6 +105,7 @@ export function usePwaChatController(){
   });
 
   function revokeCurrentAccess() {
+    clearLocalHistory();
     resumeGate.current.invalidate();
     startupGate.current.invalidate();
     clearSelectedMedia();
@@ -245,7 +255,10 @@ export function usePwaChatController(){
         setReactions(reactionHistory.filter(reaction=>!removedSeq.current.has(reaction.messageSeq)));
         setReceipts(readHistory);
         setHasMore(more);
-        setMessages(before=>reconcileChatSnapshot(before,withoutRemovedChatMessages(history,removedSeq.current)));
+        const restored=restoredHistoryRows.current;
+        restoredHistoryRows.current=new Set();
+        historyReady.current=true;
+        setMessages(before=>reconcileChatSnapshot(withoutRestoredChatRows(before,restored),withoutRemovedChatMessages(history,removedSeq.current)));
         flushOutbox();
       },
       onError:e=>{setError(e instanceof Error?e.message:'Error al sincronizar');flushOutbox();},
@@ -375,19 +388,26 @@ export function usePwaChatController(){
       if(activeSession.current){restoredStorage.current=true;persist();return;}
       if (!saved || !saved.session || chatSessionExpired(saved.session)) return;
       const restoration=startupGate.current.begin();
+      const cachedHistory=boundedLocalHistoryRead(loadLocalChatHistory(saved.session.token));
       const access=await recoverChatAccess(saved.session,restoreNamedChatSession);
       if(disposed.current||!startupGate.current.isRequestCurrent(restoration)||
          activeSession.current)return;
       if(access.state==='revoked'){
+        clearLocalHistory();
         await saveLocalChat(null);
         setName('');
         setError('Acceso no autorizado. Consulta al administrador.');
         return;
       }
       const approved=access.session;
+      const local=await cachedHistory;
+      if(disposed.current||!startupGate.current.isRequestCurrent(restoration)||activeSession.current)return;
+      const history=approved.token===saved.session.token?restoreLocalChatHistory(local,approved):null;
+      restoredHistoryRows.current=new Set(history?.messages??[]);
       activeSession.current = approved;
       outbox.current = restoreChatOfflineOutbox(saved.outbox || []);
-      setMessages([...outbox.current.values()]);
+      setMessages(history?reconcileChatMessages(history.messages,[...outbox.current.values()]):[...outbox.current.values()]);
+      if(history){setReactions(history.reactions);setReceipts(history.receipts);}
       setSession(approved);
       latestDraft.current = saved.draft || '';
       setDraft(latestDraft.current);
@@ -477,7 +497,23 @@ export function usePwaChatController(){
     skipOlderRef:scrollOlderOnce,
   });
 
+  // Separate, debounced best-effort write. No work on typing or upload progress.
+  // Never promote a restored snapshot to fresh before the existing GET succeeds.
+  useEffect(()=>{
+    if(!session||!historyReady.current||activeSession.current?.token!==session.token)return;
+    const owner=session;
+    const timer=setTimeout(()=>{
+      if(!historyReady.current||activeSession.current?.token!==owner.token)return;
+      const value=captureLocalChatHistory(owner,messages,reactions,receipts);
+      historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(async()=>{
+        if(historyReady.current&&activeSession.current?.token===owner.token)await saveLocalChatHistory(value,owner.token);
+      }).catch(()=>{});
+    },650);
+    return()=>clearTimeout(timer);
+  },[session?.token,messages,reactions,receipts]);
+
   function acceptApprovedSession(next:ChatSession){
+    clearLocalHistory();
     historyRequests.current.reset();setLoadingOlder(false);
     editingSnapshot.current=null;
     beforeEdit.current=null;
