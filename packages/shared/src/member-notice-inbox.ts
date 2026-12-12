@@ -65,7 +65,7 @@ export function createMemberNoticeInbox(read:Read,write:Mark,isDenied:(error:unk
   return task.promise;
  };
  // Serialize distinct taps instead of dropping them while a read is pending.
- type ReadJob={id?:string;scope?:MemberNoticeScope;key:string;done:()=>void;promise:Promise<void>};
+ type ReadJob={id:string|undefined;scope:MemberNoticeScope|undefined;key:string;done:()=>void;promise:Promise<void>};
  const queued=new Map<string,ReadJob>();
  let draining=false;
  const drain=async()=>{
