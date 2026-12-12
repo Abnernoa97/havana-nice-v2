@@ -12,6 +12,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'scripts/check-structure.mjs'
+      - 'scripts/book-browser-qa.mjs'
       - 'tests/**'
       - 'cloudflare/tests/**'
       - 'apps/pwa/tests/**'

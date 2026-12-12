@@ -71,14 +71,16 @@ const server=createServer((req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const servePort=server.address().port;
 const profile=mkdtempSync(join(tmpdir(),'havana-book-cdp-'));
-const cdpPort=9339;
+// Chrome chooses an unused port and publishes it in this isolated profile.
+const portFile=join(profile,'DevToolsActivePort');
 const chrome=spawn(browser,[
  '--headless=new','--no-sandbox','--disable-dev-shm-usage',
  '--no-first-run','--no-default-browser-check',
- '--remote-debugging-port='+cdpPort,'--remote-allow-origins=*',
+ '--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--remote-allow-origins=*',
  '--user-data-dir='+profile,'--window-size=1200,900','about:blank'
 ],{stdio:['ignore','ignore','pipe']});
-let errors='';chrome.stderr.on('data',v=>errors=(errors+v.toString()).slice(-2500));
+let errors='',spawnError=null;chrome.stderr.on('data',v=>errors=(errors+v.toString()).slice(-2500));
+chrome.on('error',error=>{spawnError=error;});
 const pending=new Map();
 let ws,sequence=0;
 const sleep=ms=>new Promise(done=>setTimeout(done,ms));
@@ -109,15 +111,24 @@ async function js(expression,timeout=17000){
  return reply.result?.result?.value;
 }
 async function attach(){
- for(let i=0;i<110;i++){
-  if(chrome.exitCode!==null)throw Error('Chrome exited: '+errors);
+ // Runner startup can be slow; the functional scenario is unchanged.
+ const deadline=Date.now()+45000;let last='';
+ while(Date.now()<deadline){
+  if(spawnError||chrome.exitCode!==null||chrome.signalCode!==null)throw Error('Chrome exited: '+(spawnError||chrome.exitCode||chrome.signalCode)+' '+errors);
   try{
-   const response=await fetch('http://127.0.0.1:'+cdpPort+'/json');
+   const port=Number(readFileSync(portFile,'utf8').split('\n')[0]);
+   if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid DevTools port');
+   const response=await fetch('http://127.0.0.1:'+port+'/json',{signal:AbortSignal.timeout(1500)});
+   if(!response.ok)throw Error('DevTools HTTP '+response.status);
    const items=await response.json();
    const page=items.find(p=>p.type==='page'&&p.webSocketDebuggerUrl);
    if(page){
     ws=new WebSocket(page.webSocketDebuggerUrl);
-    await new Promise((done,fail)=>{ws.onopen=done;ws.onerror=()=>fail(Error('CDP connect'))});
+    await new Promise((done,fail)=>{
+      const timer=setTimeout(()=>{try{ws.close()}catch{}fail(Error('CDP handshake timeout'));},2000);
+      ws.onopen=()=>{clearTimeout(timer);done();};
+      ws.onerror=()=>{clearTimeout(timer);fail(Error('CDP connect'));};
+     });
     ws.onmessage=event=>{
      const data=JSON.parse(event.data);
      if(data.method==='Fetch.requestPaused'){
@@ -149,10 +160,10 @@ async function attach(){
     };
     return;
    }
-  }catch{}
-  await sleep(100);
+  }catch(error){last=String(error);try{ws?.close()}catch{}}
+  await sleep(200);
  }
- throw Error('Chrome DevTools not ready: '+errors);
+ throw Error('Chrome DevTools not ready after 45s: '+last+' '+errors);
 }
 const scenario=[
  '(async()=>{',
