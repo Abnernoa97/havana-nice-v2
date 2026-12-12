@@ -6,6 +6,7 @@ import NativeCalendar from '../features/calendar/NativeCalendar';
 import NativeRepertoire from '../features/repertoire/NativeRepertoire';
 import NativeMusicians from '../features/musicians/NativeMusicians';
 import NativeFamily from '../features/family/NativeFamily';
+import NativeRetainedImage from '../features/shared/NativeRetainedImage';
 import {useNativeMemberProfile} from '../features/profile/useNativeMemberProfile';
 import NativeStories from '../features/stories/NativeStories';
 import NativeNotices from '../features/notices/NativeNotices';
@@ -35,7 +36,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
  const selected=MEMBER_MODULES.find(item=>item.id===active);
  const mustAdd=profile.phase==='missing',checking=profile.phase==='checking';
  const avatar=(photo:string|null|undefined,name:string,size:number)=>
-  photo?<Image source={{uri:photo}} style={{width:size,height:size,borderRadius:size/2}}/>:
+  photo?<NativeRetainedImage photo={{owner:actorId,kind:'profile',version:profile.own?.photoVersion,size:profile.own?.photoSizeBytes,url:photo}} style={{width:size,height:size,borderRadius:size/2}}/>:
    <Text style={styles.initial}>{name.charAt(0).toUpperCase()}</Text>;
  const header=<>
   <View style={styles.top}>
@@ -70,7 +71,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
    {active==='calendar'?<NativeCalendar token={token} calendarRevision={calendarRevision} list={lists.calendar}/>:
     active==='repertoire'?<NativeRepertoire token={token} calendarRevision={calendarRevision} list={lists.repertoire}/>:
     active==='musicians'?<NativeMusicians token={token}/>:
-    active==='family'?<NativeFamily token={token} onBackHome={()=>onNavigate('home')} lists={familyLists} bookTick={familyRevision}/>:
+    active==='family'?<NativeFamily token={token} onBackHome={()=>onNavigate('home')} owner={actorId} lists={familyLists} bookTick={familyRevision}/>:
     active==='notices'?<NativeNotices activity={activity} push={push}/>:
     active==='audio'?null:<View style={styles.pending}>
      <Text style={styles.pendingTitle}>Módulo en preparación</Text>

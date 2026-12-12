@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {ActivityIndicator,BackHandler,FlatList,Image,Modal,PanResponder,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import NativeMediaFilm from '../shared/NativeMediaFilm';
+import NativeRetainedImage from '../shared/NativeRetainedImage';
 import {NativeAlbumGradient,NativeAlbumShade} from '../shared/NativeEmeraldMotion';
 import NativeBook from '../book/NativeBook';
 import type {NativeFamilyLists} from '../shared/native-module-list';
@@ -18,7 +19,7 @@ function privateUrl(value:string|null|undefined):string|null{
  }catch{return null;}
 }
 type ReadyMedia={id:string;kind:'photo'|'video';image:string|null;file:string};
-export default function NativeFamily({token,onBackHome,lists,bookTick}:{token:string;onBackHome?:()=>void;lists:NativeFamilyLists<FamilyDirectory,FamilyMediaItem[]>;bookTick:number}){
+export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{token:string;owner:string;onBackHome?:()=>void;lists:NativeFamilyLists<FamilyDirectory,FamilyMediaItem[]>;bookTick:number}){
  const snapshot=useSyncExternalStore(lists.directory.subscribe,lists.directory.getSnapshot);
  const directory=snapshot.data;
  const loading=snapshot.loading;
@@ -125,8 +126,9 @@ export default function NativeFamily({token,onBackHome,lists,bookTick}:{token:st
       onPress={back} style={styles.back}><Text style={styles.backArrow}>‹</Text></Pressable>
      <View style={styles.hero}>
       <NativeAlbumGradient/>
-      {cover?<Image source={{uri:cover,cache:'default'}} style={styles.heroImage}
-       resizeMode="cover" fadeDuration={0}/>:
+      {cover?(active.coverMimeType==='image/jpeg'?<NativeRetainedImage photo={{owner,kind:'cover',version:active.coverVersion,size:active.coverSizeBytes,url:cover}} style={styles.heroImage} resizeMode="cover" fadeDuration={0}/>:
+      <Image source={{uri:cover,cache:'default'}} style={styles.heroImage}
+       resizeMode="cover" fadeDuration={0}/>):
        <Text style={styles.monogram}>{active.name.slice(0,1).toUpperCase()}</Text>}
       <NativeAlbumShade/>
       <View style={styles.heroCaption}>
@@ -156,8 +158,9 @@ export default function NativeFamily({token,onBackHome,lists,bookTick}:{token:st
      return <Pressable key={album.actorId} accessibilityRole="button" style={styles.album}
       onPress={()=>open(album)}>
       <NativeAlbumGradient/>
-      {image?<Image source={{uri:image,cache:'default'}}
-       style={styles.fill} resizeMode="cover" fadeDuration={0}/>:
+      {image?(album.coverMimeType==='image/jpeg'?<NativeRetainedImage photo={{owner,kind:'cover',version:album.coverVersion,size:album.coverSizeBytes,url:image}} style={styles.fill} resizeMode="cover" fadeDuration={0}/>:
+      <Image source={{uri:image,cache:'default'}}
+       style={styles.fill} resizeMode="cover" fadeDuration={0}/>):
        <Text style={styles.monogram}>{album.name.slice(0,1).toUpperCase()}</Text>}
       <NativeAlbumShade/>
       <View style={styles.albumOverlay}><Text style={styles.albumName}>{album.name}</Text>

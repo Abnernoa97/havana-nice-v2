@@ -3,12 +3,13 @@ import {ActivityIndicator,Image,Pressable,ScrollView,Text,View} from 'react-nati
 import {type MemberProfile,type MemberStory} from '@havana/shared';
 import {useNativeStories} from './useNativeStories';
 import NativeStoryViewer from './NativeStoryViewer';
+import NativeRetainedImage from '../shared/NativeRetainedImage';
 import {storyStyles as s} from './native-story-styles';
 import {readNativeSeenStoryIds,saveNativeSeenStoryId} from './native-story-seen-store';
 
 // The permanent avatar NEVER appears as a temporary status cover.
-const StoryAvatar=React.memo(function StoryAvatar({uri,profileUri,name,hasStory,onFailure}:{
- uri:string|null|undefined;profileUri:string|null;name:string;
+const StoryAvatar=React.memo(function StoryAvatar({uri,profileUri,profileVersion,profileSize,owner,name,hasStory,onFailure}:{
+ uri:string|null|undefined;profileUri:string|null;profileVersion?:string|null|undefined;profileSize?:number|null|undefined;owner:string;name:string;
  hasStory:boolean;onFailure:()=>void;
 }){
  const [failedUri,setFailedUri]=useState('');
@@ -16,7 +17,7 @@ const StoryAvatar=React.memo(function StoryAvatar({uri,profileUri,name,hasStory,
  if(hasStory){
   const ready=!!uri&&readyUri===uri;
   return <View style={s.coverFrame}>
-   {!ready&&(profileUri?<Image source={{uri:profileUri,cache:'force-cache'}}
+   {!ready&&(profileUri?<NativeRetainedImage photo={{owner,kind:'profile',version:profileVersion,size:profileSize,url:profileUri}}
     style={s.photo} resizeMode="cover" fadeDuration={0}/>:
     <Text style={s.initial}>{name.charAt(0).toUpperCase()}</Text>)}
    {!!uri&&failedUri!==uri&&<Image source={{uri,cache:'force-cache'}}
@@ -26,7 +27,7 @@ const StoryAvatar=React.memo(function StoryAvatar({uri,profileUri,name,hasStory,
   </View>;
  }
  return uri&&failedUri!==uri
-  ?<Image source={{uri,cache:'force-cache'}} style={s.photo} resizeMode="cover"
+  ?<NativeRetainedImage photo={{owner,kind:'profile',version:profileVersion,size:profileSize,url:uri}} style={s.photo} resizeMode="cover"
     fadeDuration={0} onError={()=>{setFailedUri(uri);onFailure();}}/>
   :<Text style={s.initial}>{name.charAt(0).toUpperCase()}</Text>;
 });
@@ -70,7 +71,7 @@ export default function NativeStories({token,actorId,displayName,profiles,canPub
  const newest=(id:string)=>states.stories.filter(st=>st.actorId===id)
   .reduce<MemberStory|null>((best,s)=>!best||s.createdAt>best.createdAt||
    (s.createdAt===best.createdAt&&s.id>best.id)?s:best,null);
-  const member=(person:{actorId:string;name:string;photoUrl:string|null},self=false)=>{
+  const member=(person:MemberProfile,self=false)=>{
   const last=newest(person.actorId);
   const count=person.actorId===actorId?0:states.stories.filter(st=>
    st.actorId===person.actorId&&!seenIds.has(st.id)).length;
@@ -83,7 +84,7 @@ export default function NativeStories({token,actorId,displayName,profiles,canPub
       else setEmptyMessage(self?'Aún no tienes estados.':person.name+' aún no tiene estados.');
      }}
      style={[s.ring,self&&s.ownRing,!!last&&s.activeRing]}>
-     <StoryAvatar uri={last?.photoUrl||person.photoUrl} profileUri={person.photoUrl}
+     <StoryAvatar uri={last?.photoUrl||person.photoUrl} profileUri={person.photoUrl} owner={actorId} profileVersion={person.photoVersion} profileSize={person.photoSizeBytes}
       name={person.name} hasStory={!!last&&states.initialReady}
       onFailure={()=>{if(last)states.retryPhoto(last.id);}}/>
     </Pressable>
@@ -103,7 +104,7 @@ export default function NativeStories({token,actorId,displayName,profiles,canPub
  return <>
   <View style={s.row}>
    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.scroller}>
-    {member({actorId,name:displayName,photoUrl:own?.photoUrl||null},true)}
+    {member({actorId,name:displayName,photoUrl:own?.photoUrl||null,photoVersion:own?.photoVersion??null,photoSizeBytes:own?.photoSizeBytes??null},true)}
     {others.map(p=>member(p))}
    </ScrollView>
    {states.saving&&<ActivityIndicator color="#153d31"/>}

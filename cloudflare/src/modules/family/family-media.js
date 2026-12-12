@@ -271,7 +271,7 @@ export async function familyAlbumSummaries(env,rows){
    else if(row.kind==='video')album.videoCount=row.total;}
  }
  const covers=await env.DB.prepare(
-  "SELECT f.id,f.actor_id,f.kind FROM family_media f WHERE "+
+  "SELECT f.id,f.actor_id,f.kind,f.mime_type,f.size_bytes FROM family_media f WHERE "+
   "(f.kind='photo' OR (f.kind='video' AND f.poster_key IS NOT NULL)) AND "+
   "f.id=(SELECT f2.id FROM family_media f2 WHERE f2.actor_id=f.actor_id AND "+
   "(f2.kind='photo' OR (f2.kind='video' AND f2.poster_key IS NOT NULL)) "+
@@ -284,7 +284,7 @@ export async function familyAlbumSummaries(env,rows){
  })));
  coverRows.forEach((row,index)=>{const album=byActor.get(row.actor_id);album.coverUrl=urls[index];
   // Original photo IDs are immutable; video posters can be replaced, so keep their direct path.
-  if(row.kind==='photo')album.coverVersion=row.id;
+  if(row.kind==='photo'){album.coverVersion=row.id;album.coverSizeBytes=row.size_bytes;album.coverMimeType=row.mime_type;}
  });
  return albums;
 }

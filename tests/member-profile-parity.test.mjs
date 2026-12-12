@@ -13,7 +13,7 @@ test('iPhone and Android share the same member profile contract, no new identity
  assert.match(contract,/\/api\/profile\/team/);
  assert.match(contract,/resolvePrivatePhotoUrl\(profile\.photoUrl,base\)/);
  assert.match(contract,/url\.origin!==new URL\(base\)\.origin/);
- assert.match(server,/new URL\(grants\[i\],workerOrigin\)\.toString\(\)/);
+ assert.match(server,/new URL\(grants\[i\]\.url,workerOrigin\)\.toString\(\)/);
  assert.match(contract,/\/api\/profile\/me\/photo/);
  assert.match(server,/verifySession\(env,token\)/);
  assert.match(server,/member_profiles/);
@@ -62,4 +62,18 @@ test('Android accepts decodable images and converts them to the unchanged privat
  assert.match(native,/'Content-Type':'image\/jpeg'/);
  assert.match(native,/if\(prepared\?\.exists\)prepared\.delete\(\)/);
  assert.doesNotMatch(native,/original\.delete\(/);
+});
+
+test('Versioned native photos are bounded, scoped and optional; original upload remains untouched',()=>{
+ const cache=read('apps/android/storage/memberJpegCache.ts'),ui=read('apps/android/features/shared/NativeRetainedImage.tsx');
+ assert.match(cache,/MAX_ITEM=1_500_000,MAX_DISK=64\*1024\*1024,MAX_FILES=80/);
+ assert.match(cache,/jobs\.size>=2/);
+ assert.match(cache,/result\.size!==p\.size/);
+ assert.match(cache,/remote\.origin!==base\.origin/);
+ assert.match(cache,/p\.owner\.replace\(':','_'\)/);
+ assert.match(ui,/local\|\|photo\.url/);
+ assert.match(ui,/discardRetainedJpeg\(photo\)/);
+ assert.match(read('apps/android/app/NativeMemberHome.tsx'),/version:profile\.own\?\.photoVersion,size:profile\.own\?\.photoSizeBytes/);
+ assert.match(read('apps/android/features/stories/NativeStories.tsx'),/profileSize=\{person\.photoSizeBytes\}/);
+ assert.match(read('apps/android/features/family/NativeFamily.tsx'),/coverMimeType==='image\/jpeg'\?<NativeRetainedImage/);
 });

@@ -37,7 +37,7 @@ async function readPhotoGrant(request,env,url,origin){
 async function listProfiles(env,origin,workerOrigin){
  await env.DB.prepare('DELETE FROM member_profile_grants WHERE expires_at<=?').bind(Date.now()).run();
  const rows=(await env.DB.prepare(
-  'SELECT m.actor_id,m.display_name,p.photo_key FROM chat_members m '+
+  'SELECT m.actor_id,m.display_name,p.photo_key,p.photo_size FROM chat_members m '+
   'LEFT JOIN member_profiles p ON p.actor_id=m.actor_id '+
   'WHERE m.active=1 ORDER BY m.display_name COLLATE NOCASE,m.actor_id LIMIT 30'
  ).all()).results||[];
@@ -53,7 +53,8 @@ async function listProfiles(env,origin,workerOrigin){
  return json({profiles:rows.map((row,i)=>({
   actorId:row.actor_id,name:row.display_name,
   photoUrl:grants[i]?new URL(grants[i].url,workerOrigin).toString():null,
-  photoVersion:grants[i]?.version??null
+  photoVersion:grants[i]?.version??null,
+  photoSizeBytes:grants[i]?row.photo_size:null
  }))},200,origin);
 }
 async function uploadPhoto(request,env,actor,origin,ctx){
