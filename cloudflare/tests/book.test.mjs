@@ -131,6 +131,8 @@ test('private WebP derivatives never overwrite originals, and both count toward 
  assert.equal((await x.api(originalGrant)).headers.get('content-type'),'image/jpeg');
  const light=await(await x.api('/api/book/pages')).json();
  assert.notEqual(light.pages[0].mediaVersion,oldMember.pages[0].mediaVersion);
+ assert.equal(light.pages[0].readerSizeBytes,optimized.length);
+ assert.equal(light.pages[0].readerMimeType,'image/webp');
  assert.equal(light.pages.length,1);
  assert.notEqual(light.pages[0].url,originalGrant);
  const response=await x.api(light.pages[0].url);

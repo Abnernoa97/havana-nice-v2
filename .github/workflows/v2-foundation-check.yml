@@ -194,7 +194,7 @@ jobs:
 
       - name: Test private Audio catalog, cover art, stream and OS player integration
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}
-        run: node --test cloudflare/tests/audio-api.test.mjs tests/audio-player-parity.test.mjs
+        run: node --test cloudflare/tests/audio-api.test.mjs tests/audio-player-parity.test.mjs tests/retained-media-cache.test.mjs
 
       - name: Test private R2 Chat originals, 5MiB multipart, grants and canonical deletion
         if: ${{ !cancelled() && steps.audit_dependencies.outcome == 'success' }}

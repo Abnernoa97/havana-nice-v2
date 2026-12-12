@@ -11,6 +11,8 @@ export interface BookPage {
  position:number;
  published:boolean;
  mediaVersion?:string; // Opaque version of the actual reader representation, not a grant.
+ readerSizeBytes?:number;
+ readerMimeType?:string;
  sizeBytes?:number; // Admin-only R2 master bytes
  originalUrl?:string; // Admin-only, expiring, private original capability
  optimizedSizeBytes?:number; // 0 means original fallback

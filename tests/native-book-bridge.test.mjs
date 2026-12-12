@@ -128,3 +128,18 @@ test('BOOK decoded leaves retain their exact representation through grant renewa
  assert.equal(image.src,'https://worker.example/legacy');
  assert.equal(image.dataset.bookVersion,undefined);
 });
+
+test('Only authorized member BOOK retains already-viewed exact pages without modifying PageFlip or its direct source',()=>{
+ const reader=read('apps/pwa/src/features/book/BookReader.tsx');
+ const cache=read('apps/pwa/src/features/book/useRetainedBookPage.ts');
+ assert.match(reader,/useRetainedBookPage\(memberToken,edition==='book'&&mode==='flip'&&!turning&&!failure\?pages\[page\]/);
+ assert.match(read('apps/pwa/src/features/book/MemberBook.tsx'),/memberToken=\{token\}/);
+ assert.match(cache,/if\(img\.complete&&img\.naturalWidth>0\)continue/);
+ assert.match(cache,/urls\.current\.size<4/);
+ assert.match(cache,/img\.src===url&&img\.dataset\.bookVersion===version/);
+ assert.match(cache,/retainPrivateMedia\(token,media,controller\.signal\)/);
+ assert.match(cache,/controller\.abort\(\)/);
+ assert.doesNotMatch(cache,/new PageFlip|updateFromHtml|canvas/);
+ assert.match(reader,/new PageFlip\(/);
+ assert.match(reader,/bookMediaUrl\(item\.url\)/);
+});

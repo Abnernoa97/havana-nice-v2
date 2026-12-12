@@ -62,6 +62,8 @@ async function listBook(env,admin,origin){
   id:row.id,url:grants[i],fit:row.fit,position:row.position,
   published:!!row.published,
   mediaVersion:versions[i],
+  readerSizeBytes:row.optimized_key?row.optimized_size_bytes:row.size_bytes,
+  readerMimeType:row.optimized_key?'image/webp':row.mime_type,
   ...(admin?{
    originalUrl:originals[i],sizeBytes:row.size_bytes,
    optimizedSizeBytes:row.optimized_key?row.optimized_size_bytes:0,

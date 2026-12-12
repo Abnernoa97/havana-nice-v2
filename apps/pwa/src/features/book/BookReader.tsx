@@ -4,6 +4,7 @@ import {PageFlip} from 'page-flip';
 import {bookMediaUrl,type BookPage} from '@havana/shared';
 import './book.css';
 import {syncBookImage} from './book-image-version';
+import {useRetainedBookPage} from './useRetainedBookPage';
 
 type FlipEvent={data:number|string};
 type BookEngine={
@@ -28,8 +29,8 @@ type BookEngine={
  * (as in Quotes), but only *real editorial changes* update the DOM pages.
  * A notification or expiring media grant must never tear down the animation.
  */
-export default function BookReader({pages,edition='book',coverTitle,showModeSwitch=true}:{
- pages:BookPage[];edition?:'book'|'calendar';coverTitle?:string;showModeSwitch?:boolean;
+export default function BookReader({pages,edition='book',coverTitle,showModeSwitch=true,memberToken}:{
+ pages:BookPage[];edition?:'book'|'calendar';coverTitle?:string;showModeSwitch?:boolean;memberToken?:string;
 }){
  const [mode,setMode]=useState<'flip'|'scroll'>('flip');
  const [page,setPage]=useState(0);
@@ -348,6 +349,7 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
   </div>
  </>;
  },[pages,edition,coverTitle]);
+ useRetainedBookPage(memberToken,edition==='book'&&mode==='flip'&&!turning&&!failure?pages[page]:undefined,page===0,mountRef);
  if(!present)return <div className="hn-book-empty">{edition==='calendar'?'Aún no hay fotografías de este evento.':'Todavía no hay páginas publicadas. Las imágenes aparecerán cuando Administración las añada.'}</div>;
  return <section className={'hn-book-reader'+(edition==='calendar'?' hn-book-memory-edition':'')} aria-label={edition==='calendar'?'Recuerdos del evento · revista interactiva':'BOOK HAVANA NICE · revista interactiva'}>
   {showModeSwitch&&<div className="hn-book-switch" role="group" aria-label="Modo de lectura">
