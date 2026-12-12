@@ -100,6 +100,16 @@ test('Read events originate from visible timelines, not received history or back
   assert.match(c,/if\(activeScreen!=='chat'\|\|readScreen\.current!=='chat'\|\|!session\|\|activeSession\.current\?\.token!==session\.token/);
   assert.match(c,/onMessageReceived:\(\)=>\{flushOutbox\(\);\}/);
   assert.doesNotMatch(c,/sendReadReceipt\(/);
-  assert.match(c,/lastReadSent\.current\?\.socket===ws/);
+  assert.match(c,/sendVisibleChatRead\(ws,seq,WebSocket.OPEN,lastReadSent\)/);
+  assert.match(c,/const lastReadSent=useRef<\{socket:WebSocket;seq:number\}\|null>\(null\)/);
+  assert.match(c,p.includes('android')?/appLifecycle.current!=='active'/:/document.visibilityState!=='visible'/);
+  assert.equal((c.match(/sendVisibleChatRead\(/g)||[]).length,1);
+  assert.doesNotMatch(c,/chatReadReceiptPayload\(/);
  }
+ const delivery=read('packages/shared/src/chat-presence-delivery.ts');
+ assert.match(delivery,/if\(!ws\|\|ws.readyState!==openState\)return/);
+ assert.match(delivery,/if\(last.current\?\.socket===ws&&last.current.seq>=seq\)return/);
+ assert.match(delivery,/const payload=chatReadReceiptPayload\(seq\)/);
+ assert.match(delivery,/try\{ws.send\(payload\);last.current=\{socket:ws,seq\};\}/);
+ assert.doesNotMatch(delivery,/new WebSocket|openChatSocket|openNativeChatSocket/);
 });
