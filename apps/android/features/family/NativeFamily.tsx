@@ -5,6 +5,7 @@ import NativeRetainedImage from '../shared/NativeRetainedImage';
 import {retainedJpeg} from '../../storage/memberJpegCache';
 import {NativeAlbumGradient,NativeAlbumShade} from '../shared/NativeEmeraldMotion';
 import NativeBook from '../book/NativeBook';
+import FamilyBookGesture from '../book/FamilyBookGesture';
 import type {NativeFamilyLists} from '../shared/native-module-list';
 import {getFamilyDirectory,getFamilyAlbumMedia,familyAlbumCount,HAVANA_V2_DEV_API_BASE_URL,
  type FamilyAlbum,type FamilyDirectory,type FamilyMediaItem} from '@havana/shared';
@@ -173,7 +174,9 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
      </Pressable>;
     })}</View>
     <View collapsable={false} style={styles.inlineBook} accessibilityLabel="Revista de Familia HAVANA NICE">
-     <NativeBook token={token} refreshKey={bookTick} embedded familyInline/>
+     <FamilyBookGesture style={{width:'100%'}}>
+      <NativeBook token={token} refreshKey={bookTick} embedded familyInline/>
+     </FamilyBookGesture>
     </View>
    </ScrollView>}
   <Modal visible={chosen!==null} animationType="fade" statusBarTranslucent

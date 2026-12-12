@@ -82,3 +82,15 @@ test('Family directory owns vertical scroll, clips its actual native book and do
  assert.match(book,/nestedScrollEnabled=\{!familyInline\}/);
  assert.match(book,/familyInline=false/);
 });
+
+
+test('Android Family arbitrates book axes on the native UI thread before parent interception',()=>{
+ const family=read('apps/android/features/family/NativeFamily.tsx'),wrapper=read('apps/android/features/book/FamilyBookGesture.tsx'),native=read('apps/android/modules/havana-book-gesture/android/src/main/java/expo/modules/havanabookgesture/HavanaBookGestureModule.kt');
+ assert.match(family,/<FamilyBookGesture[^>]*>[\s\S]*?<NativeBook token=\{token\} refreshKey=\{bookTick\} embedded familyInline\/>[\s\S]*?<\/FamilyBookGesture>/);
+ assert.match(wrapper,/requireNativeViewManager<ViewProps>\('HavanaBookGesture'\)/);
+ assert.match(native,/MotionEvent\.ACTION_DOWN[\s\S]*?Axis\.PENDING[\s\S]*?requestDisallowInterceptTouchEvent\(true\)/);
+ assert.match(native,/dx >= threshold && dx > dy \* 1\.15f/);
+ assert.match(native,/Axis\.VERTICAL[\s\S]*?requestDisallowInterceptTouchEvent\(false\)/);
+ assert.match(native,/MotionEvent\.ACTION_CANCEL/);
+ assert.match(native,/override fun onDetachedFromWindow/);
+});
