@@ -1,10 +1,10 @@
 {
   "approved": true,
   "releaseMode": "explicit-batch",
-  "version": "0.0.47",
-  "versionCode": 47,
-  "notes": "A–E: read system alerts by ID, iPhone profile back, Android BOOK gestures, private Admin multimedia and bulk Calendar/Repertoire assignment. Migration 0044 additive, Worker active, ten bindings preserved. QA physical pending; retain signed 0.0.46.",
-  "foundationRunId": 48929237403,
-  "foundationCommit": "2878cd9b576103458fb03cf699e8d3d985f97ba3",
+  "version": "0.0.48",
+  "versionCode": 48,
+  "notes": "O0–O5: centered private notices, fullscreen, iPhone read alerts and header parity; shared Chat persistence, edits, presence and recovery; Admin hooks; cache policy/integrity. Audit 90/90, Pages exact SHA live, unchanged Worker/D1/R2. Physical QA pending; preserve signed 0.0.47.",
+  "foundationRunId": 48935996286,
+  "foundationCommit": "da30c724b0e2eb4d858b87f859b195003fa47704",
   "workerVersion": "aa4603f4-f23c-496d-8c0b-4a527ff1fc03"
 }
