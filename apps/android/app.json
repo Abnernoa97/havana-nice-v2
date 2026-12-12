@@ -2,14 +2,14 @@
   "expo": {
     "name": "HAVANA NICE V2",
     "slug": "havana-nice-v2",
-    "version": "0.0.50",
+    "version": "0.0.51",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.havananice.v2",
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 50,
+      "versionCode": 51,
       "adaptiveIcon": {
         "foregroundImage": "../pwa/public/icons/havana-nice-android-adaptive.png",
         "backgroundColor": "#0D2A23"

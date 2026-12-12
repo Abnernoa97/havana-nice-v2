@@ -14,6 +14,8 @@
 - **ABC/HN:** 0.0.49 publicada CI 48944091026 26/26; respaldo 48. CI 48943525497 90/90, Worker v116 9758d7c0, diez bindings. Historial 300, originales/voz, Audio/Familia offline, R2 recuperable; QA físico pendiente.
 - **DEF/GHI:** CI 48946421977 y 48946772609 90/90, 0045 aplicada 2/2 registros, Worker v117 e471514b activo con diez bindings, rollback v116. G: AES-GCM AndroidKeyStore sin backup; H: logo 432px área segura y accesibilidad. I: APK 0.0.50 solicitada, QA físico pendiente; probar migración antes de distribuir. Ver ANDROID-DEVICE-QA.md.
 
+- **Familia/avisos 0.0.51 (12/12):** CI 49002510946, 90 pasos exitosos, cero fallos; scroll vertical nativo aislado del giro horizontal BOOK, contenedor recortado y precarga privada de fotos de avisos. Sin cambios de Worker/D1/R2/Chat; APK solicitada, conservar 0.0.50 firmada (#64). QA físico pendiente. Estados iPhone: JPEG sin fondo duplicado, publicación Pages independiente pendiente de verificar.
+
 ## 2. Arquitectura y propiedad de responsabilidades
 
 | Área | Único responsable |
