@@ -67,7 +67,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
    {active!=='audio'&&<Text accessibilityRole="header" style={[styles.moduleTitle,active==='family'&&styles.familyTitle]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
     {active==='family'?'Familia HAVANA NICE':active==='calendar'?'Calendario':selected?.label||'Módulo'}
    </Text>}
-   {active!=='calendar'&&active!=='repertoire'&&active!=='family'&&active!=='audio'&&<Text style={styles.lead}>{selected?.description}</Text>}
+   {active!=='calendar'&&active!=='repertoire'&&active!=='family'&&active!=='audio'&&active!=='notices'&&<Text style={styles.lead}>{selected?.description}</Text>}
    {active==='repertoire'&&<Pressable accessibilityRole="button" accessibilityLabel="Abrir Audio HAVANA NICE"
      onPress={()=>onNavigate('audio')} style={styles.openAudio}>
      <Text style={styles.openAudioLabel}>♫  Abrir Audio HAVANA NICE</Text>

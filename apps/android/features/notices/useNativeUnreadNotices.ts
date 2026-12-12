@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useSyncExternalStore} from 'react';
 import {AppState} from 'react-native';
-import {getMemberNotices,markMemberNoticesRead,MemberNoticeApiError,
+import * as Notifications from 'expo-notifications';
+import {getMemberNotices,markMemberNoticesRead,MemberNoticeApiError,confirmedReadNoticeIds,
  HAVANA_V2_DEV_API_BASE_URL as API,type MemberNoticeInbox} from '@havana/shared';
 import {createNativeNoticeInbox} from './native-notice-inbox';
 
@@ -15,6 +16,24 @@ export function useNativeUnreadNotices(token:string,revision:number,visible:bool
  ),[token]);
  const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot);
  const previous=useRef({store,revision});
+ // Read confirmations are authoritative; never dismiss every notification.
+ useEffect(()=>{
+  if(!snapshot.inbox||AppState.currentState!=='active')return;
+  let live=true;
+  const ids=confirmedReadNoticeIds(snapshot.inbox);
+  if(!ids.size)return;
+  const reconcile=async()=>{
+   try{
+    const shown=await Notifications.getPresentedNotificationsAsync();
+    if(!live)return;
+    await Promise.all(shown.filter(n=>typeof n.request.content.data?.noticeId==='string'&&ids.has(n.request.content.data.noticeId))
+     .map(n=>live?Notifications.dismissNotificationAsync(n.request.identifier).catch(()=>{}):Promise.resolve()));
+   }catch{/* OS may deny enumeration; do not change the inbox. */}
+  };
+  void reconcile();
+  const sub=Notifications.addNotificationReceivedListener(()=>void reconcile());
+  return()=>{live=false;sub.remove();};
+ },[snapshot.inbox,token]);
  useEffect(()=>{
   const update=(state:string|null|undefined)=>{
    store.setActive(state==='active');

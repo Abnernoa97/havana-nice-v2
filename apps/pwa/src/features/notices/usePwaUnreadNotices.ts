@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useSyncExternalStore} from 'react';
-import {createMemberNoticeInbox,getMemberNotices,markMemberNoticesRead,MemberNoticeApiError,HAVANA_V2_DEV_API_BASE_URL as API,type MemberNoticeInbox,type MemberNoticeActivity} from '@havana/shared';
+import {createMemberNoticeInbox,getMemberNotices,markMemberNoticesRead,MemberNoticeApiError,confirmedReadNoticeIds,HAVANA_V2_DEV_API_BASE_URL as API,type MemberNoticeInbox,type MemberNoticeActivity} from '@havana/shared';
 const EMPTY:MemberNoticeInbox={items:[],unread:0};
 export function usePwaUnreadNotices(token:string|undefined,revision:number,visible:boolean):MemberNoticeActivity{
  const store=useMemo(()=>createMemberNoticeInbox(
@@ -9,6 +9,22 @@ export function usePwaUnreadNotices(token:string|undefined,revision:number,visib
  ),[token]);
  const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot);
  const previous=useRef({store,revision});
+ useEffect(()=>{
+  if(!token||!snapshot.inbox||document.hidden||!navigator.serviceWorker)return;
+  let live=true;
+  const ids=confirmedReadNoticeIds(snapshot.inbox);
+  if(!ids.size)return;
+  void (async()=>{
+   try{
+    const registration=await navigator.serviceWorker.getRegistration();
+    if(!live||!registration||typeof registration.getNotifications!=='function')return;
+    const shown=await registration.getNotifications();
+    if(!live)return;
+    for(const notice of shown)if(ids.has(notice.tag))notice.close();
+   }catch{/* WebKit may restrict notification-center enumeration. */}
+  })();
+  return()=>{live=false;};
+ },[snapshot.inbox,token]);
  useEffect(()=>{
   if(!token)return;
   const update=()=>{const active=!document.hidden&&navigator.onLine;store.setActive(active);if(active)void store.refresh(true);};

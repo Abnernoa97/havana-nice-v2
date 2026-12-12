@@ -133,8 +133,8 @@ export async function sendFcmPush(env,device,message,fetchFn=fetch){
    Authorization:'Bearer '+bearer,'Content-Type':'application/json'},
    body:JSON.stringify({message:{token:device.endpoint,
     notification:{title:message.title,body:message.body},
-    data:{kind:message.kind,targetId:message.targetId},
-    android:{priority:'high',notification:{channel_id:'havana-team-activity'}}
+    data:{kind:message.kind,targetId:message.targetId,noticeId:message.id},
+    android:{priority:'high',notification:{channel_id:'havana-team-activity',tag:message.id}}
    }}),signal:AbortSignal.timeout(8500)});
  if(response.ok)return {ok:true,status:response.status};
  // A revoked FCM token is terminal; bad service credentials are not.

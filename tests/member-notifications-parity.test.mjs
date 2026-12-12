@@ -159,3 +159,12 @@ test('Push opens the actual module and explicit admin notices open the admin inb
  assert.match(read('apps/pwa/src/app/usePwaMemberNavigation.ts'),/navigateTo\(memberNoticeDestination\(event\.data\.kind\)\)/);
  assert.match(read('apps/android/features/notices/useNativePush.ts'),/return memberNoticeDestination\(kind\)/);
 });
+
+test('Read inbox clears only the corresponding OS alerts and profile edge back stays within profile',()=>{
+ const delivery=read('cloudflare/src/modules/notices/push-delivery.js');
+ assert.ok(delivery.includes('noticeId:message.id'));assert.ok(delivery.includes('tag:message.id'));
+ const native=read('apps/android/features/notices/useNativeUnreadNotices.ts'),web=read('apps/pwa/src/features/notices/usePwaUnreadNotices.ts');
+ assert.match(native,/confirmedReadNoticeIds/);assert.match(native,/dismissNotificationAsync/);assert.doesNotMatch(native,/dismissAllNotificationsAsync/);
+ assert.match(web,/registration.getNotifications/);assert.match(web,/ids.has\(notice.tag\)/);
+ const profile=read('apps/pwa/src/features/profile/MemberProfilePanel.tsx');assert.ok(profile.includes('if(activityContent)onBackActivity();else onClose();'));
+});

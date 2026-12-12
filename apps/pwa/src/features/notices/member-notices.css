@@ -26,3 +26,5 @@
  font-weight:650;cursor:pointer}
 .hn-push-control small{width:100%;color:#97554a}
 .hn-push-control .hn-push-diagnostics{font-size:11px;line-height:1.5;color:#587063;overflow-wrap:anywhere;padding-top:4px;border-top:1px solid #e3dccd}
+
+.hn-notice-external-link{justify-self:start;display:inline-flex;align-items:center;background:#DCCDA8;color:#153D31;border-radius:9px;padding:10px 14px;text-decoration:none;font-size:13px;font-weight:700}.hn-notices{gap:10px}

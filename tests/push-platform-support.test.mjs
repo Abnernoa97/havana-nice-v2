@@ -25,7 +25,7 @@ test('PWA distinguishes unsupported Android contexts from iOS Home Screen requir
  
  assert.doesNotMatch(ui,/>Actualizar PWA</);
  assert.doesNotMatch(ui,/updateInstalledPwa/);
- assert.match(ui,/Actualizar/);
+ assert.match(ui,/Marcar todas como leídas/);
  const entry=read('apps/pwa/src/app/main.tsx');
  const worker=read('apps/pwa/public/sw.js');
  assert.match(entry,/updateViaCache:'none'/);

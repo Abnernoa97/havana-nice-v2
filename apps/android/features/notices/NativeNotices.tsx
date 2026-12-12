@@ -9,12 +9,7 @@ export default function NativeNotices({activity,scope}:{activity:NativeNoticeAct
  const {inbox,loading,error,marking,refresh,mark}=activity;
  const section=memberNoticeSection(inbox,scope),admin=scope==='admin';
  return <View style={s.root}>
-  <View style={s.head}>
-   <View><Text style={s.title}>{admin?'Comunicados de Administración':'Tu actividad'}</Text>
-    <Text style={s.subtitle}>{section.unread} nuevas</Text></View>
-   <Pressable accessibilityRole="button" onPress={()=>void refresh(true)}
-    style={s.refresh}><Text style={s.link}>Actualizar</Text></Pressable>
-  </View>
+  {!admin&&<View style={s.head}><Text style={s.title}>Tu actividad</Text></View>}
   {inbox.sections&&section.unread>0&&<Pressable accessibilityRole="button"
    style={s.readAll} disabled={marking} onPress={()=>void mark(undefined,scope)}>
    <Text style={s.readAllLabel}>Marcar todas como leídas</Text>
@@ -22,7 +17,7 @@ export default function NativeNotices({activity,scope}:{activity:NativeNoticeAct
   {!!error&&<Text style={s.error}>{error}</Text>}
   {loading?<Text style={s.empty}>Cargando actividad…</Text>:
    !section.items.length?<Text style={s.empty}>
-    {admin?'Aquí aparecerán los comunicados de Administración.':'Aquí aparecerán las novedades, reacciones y comentarios.'}
+    {admin?'Sin notificaciones.':'Sin actividad.'}
    </Text>:<ScrollView style={s.list} nestedScrollEnabled>
     {section.items.map(item=><View key={item.id} style={[s.card,!item.readAt&&s.unread]}>
      <Text style={s.dot}>{item.readAt?'':'•'}</Text>
@@ -30,8 +25,8 @@ export default function NativeNotices({activity,scope}:{activity:NativeNoticeAct
       <Text style={s.name}>{memberNoticeMessage(item)}</Text>
       {!!item.preview&&<Text style={s.preview}>{item.preview}</Text>}
       {item.kind==='admin.announcement'&&item.targetId.startsWith('https://')&&
-       <Pressable accessibilityRole="link" onPress={()=>{void Linking.openURL(item.targetId).catch(()=>{});}}>
-        <Text style={s.link}>Abrir enlace</Text>
+       <Pressable accessibilityRole="link" style={s.externalButton} onPress={()=>{void Linking.openURL(item.targetId).catch(()=>{});}}>
+        <Text style={s.externalLabel}>Abrir enlace ↗</Text>
        </Pressable>}
       <Text style={s.time}>{new Date(item.createdAt).toLocaleString('es-MX')}</Text>
      </View>
@@ -48,8 +43,7 @@ const s=StyleSheet.create({
  root:{flex:1,gap:12,paddingBottom:12},
  head:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
  title:{fontSize:22,fontWeight:'700',color:'#193b30'},
- subtitle:{fontSize:12,marginTop:4,color:'#617268'},
- refresh:{padding:11},link:{color:'#21513c',fontWeight:'700',fontSize:12},
+ externalButton:{alignSelf:'flex-start',backgroundColor:'#DCCDA8',paddingHorizontal:13,paddingVertical:9,borderRadius:9,marginTop:3},externalLabel:{color:'#153D31',fontWeight:'700',fontSize:12},
  readAll:{alignSelf:'flex-start',padding:11,backgroundColor:'#edf3e9',borderRadius:12},
  readAllLabel:{fontSize:12,fontWeight:'700',color:'#28543a'},
  list:{flex:1},

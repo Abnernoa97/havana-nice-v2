@@ -65,3 +65,12 @@ export function memberNoticeDestination(kind:unknown):'notices'|'chat'|'home'|'f
  if(kind.startsWith('repertoire.'))return 'repertoire';
  return 'home';
 }
+
+// Only server-confirmed read rows may clear the matching system alert.
+export function confirmedReadNoticeIds(inbox:MemberNoticeInbox):Set<string>{
+ const result=new Set<string>();
+ for(const item of [...inbox.items,...(inbox.sections?.admin.items??[]),...(inbox.sections?.activity.items??[])]){
+  if(item.readAt!==null&&Number.isFinite(item.readAt)&&/^[a-f0-9-]{36}$/i.test(item.id))result.add(item.id);
+ }
+ return result;
+}

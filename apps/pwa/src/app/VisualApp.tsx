@@ -84,7 +84,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
   };
   const edgeFinish=(event:TouchEvent<HTMLDivElement>)=>{
     const s=edgeStart.current,t=event.changedTouches[0];edgeStart.current=null;
-    if(!s||!t||screen==='home'||screen==='chat')return;
+    if(!s||!t||profileOpen||profile.phase==='missing'||screen==='home'||screen==='chat')return;
     if((event.target as HTMLElement).closest('dialog,[role="dialog"],input,textarea,[contenteditable]'))return;
     if(t.clientX-s.x>95&&Math.abs(t.clientY-s.y)<65)navigate('home');
   };
@@ -133,7 +133,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
             <button className="visual-back" type="button" onClick={()=>navigate('home')}>‹ Inicio</button>
             <span className="visual-overline">HAVANA NICE / {selected?.label.toUpperCase()}</span>
             <h1>{selected?.label}</h1>
-            <p className="visual-intro">{selected?.description}</p>
+            {screen!=='notices'&&<p className="visual-intro">{selected?.description}</p>}
           </div>}
           <Suspense fallback={<div className="visual-empty" role="status" aria-live="polite">Abriendo módulo…</div>}>
            {screen==='calendar'&&token?<CalendarAccordion token={token} calendarRevision={calendarRevision} catalogInvalidation={catalogInvalidation}/>:

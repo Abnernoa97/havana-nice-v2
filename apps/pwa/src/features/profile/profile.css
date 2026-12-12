@@ -23,3 +23,6 @@
 .hn-initial-push-later{display:block;margin:14px auto 0;border:0;background:transparent;color:#657269;font:inherit;font-size:13px;padding:10px;cursor:pointer}
 
 .hn-profile-activity{text-align:left;width:min(100%,560px);padding:20px}.hn-profile-back{border:0;background:transparent;color:#153d31;font:inherit;font-weight:700;padding:8px 0;cursor:pointer}.visual-account{position:relative}.visual-account .hn-notices-count{position:absolute;top:-7px;left:28px;right:auto}
+
+/* Permit vertical activity scrolling while keeping the modal's edge-back gesture local. */
+.hn-profile-overlay,.hn-profile-card{touch-action:pan-y}
