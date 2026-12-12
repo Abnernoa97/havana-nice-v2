@@ -1,4 +1,5 @@
-import {configureMemberActivityStorage} from '@havana/shared';
+import {useEffect,useLayoutEffect} from 'react';
+import {configureMemberActivityStorage,setMemberActivitySession,setMemberActivityForeground} from '@havana/shared';
 const KEY='havana-v2-member-activity-v1';
 async function key(token:string){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(KEY+':'+token));
@@ -22,3 +23,13 @@ configureMemberActivityStorage({
   localStorage.setItem(KEY,JSON.stringify({iv:base64(iv),payload:base64(new Uint8Array(payload))}));
  }
 });
+
+export function usePwaMemberActivity(token:string){
+ useLayoutEffect(()=>{setMemberActivitySession(token,'iphone');},[token]);
+ useEffect(()=>{
+  const resume=()=>setMemberActivityForeground(!document.hidden&&navigator.onLine);
+  resume();window.addEventListener('online',resume);window.addEventListener('offline',resume);
+  document.addEventListener('visibilitychange',resume);
+  return()=>{window.removeEventListener('online',resume);window.removeEventListener('offline',resume);document.removeEventListener('visibilitychange',resume);setMemberActivityForeground(false);};
+ },[]);
+}

@@ -1,4 +1,6 @@
-import {configureMemberActivityStorage} from '@havana/shared';
+import {useEffect,useLayoutEffect} from 'react';
+import {AppState} from 'react-native';
+import {configureMemberActivityStorage,setMemberActivitySession,setMemberActivityForeground} from '@havana/shared';
 import {readPrivateNativeRecord,writePrivateNativeRecord} from './privateStorage';
 const KEY='havana-v2-member-activity-v1';
 configureMemberActivityStorage({
@@ -11,3 +13,12 @@ configureMemberActivityStorage({
   await writePrivateNativeRecord(KEY,JSON.stringify({owner:token,events}));
  }
 });
+
+export function useNativeMemberActivity(token:string){
+ useLayoutEffect(()=>{setMemberActivitySession(token,'android');},[token]);
+ useEffect(()=>{
+  setMemberActivityForeground(AppState.currentState==='active');
+  const sub=AppState.addEventListener('change',state=>setMemberActivityForeground(state==='active'));
+  return()=>{sub.remove();setMemberActivityForeground(false);};
+ },[]);
+}
