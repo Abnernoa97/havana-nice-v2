@@ -108,3 +108,27 @@ test('PWA only retains completed member video playback; direct path and Admin re
  assert.match(read('apps/pwa/src/features/chat/ChatTimeline.tsx'),/token=\{token\} retainVideo/);
  assert.doesNotMatch(read('apps/pwa/src/features/chat/AdminChatGeneral.tsx'),/retainVideo/);
 });
+
+test('Family video uses isolated identities within the existing shared video budget',async()=>{
+ const {api,index,requests}=setup('video/mp4'),signal=new AbortController().signal;
+ const key='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+ const item={kind:'video',key:'family:'+key,size:256,mime:'video/mp4',url:base+'/api/family/media/'+'a'.repeat(32)};
+ assert.equal(await api.retainPrivateMedia('member',item,signal),true);
+ assert.ok(await api.readRetainedMediaByIdentity('member',item));
+ assert.equal(await api.readRetainedMediaByIdentity('member',{...item,key}),null);
+ assert.equal(await api.readRetainedMediaByIdentity('other',item),null);
+ assert.equal(await api.retainPrivateMedia('member',{...item,url:item.url+'?token=unexpected'},signal),false);
+ assert.equal(await api.retainPrivateMedia('member',{...item,url:base+'/api/chat/media/'+key+'/file?token=temporary'},signal),false);
+ assert.equal(await api.retainPrivateMedia('member',{...item,url:item.url.replace(/a{32}$/,'b'.repeat(32))},signal),true);
+ assert.equal(requests(),1);assert.equal(index.size,1);
+ assert.doesNotMatch(JSON.stringify([...index.values()]),/https:/);
+});
+test('Family player retains only completed member videos and uses prepared local bytes on a real gesture',()=>{
+ const gallery=readFileSync(new URL('../apps/pwa/src/features/family/FamilyMediaGallery.tsx',import.meta.url),'utf8');
+ assert.match(gallery,/memberToken&&typeof sizeBytes==='number'/);
+ assert.match(gallery,/onEnded=\{retainFinished\}/);
+ assert.match(gallery,/ref\.current\?\.ended/);
+ assert.match(gallery,/video\.src=ready\.current;setLocal\(ready\.current\)/);
+ assert.match(gallery,/src=\{local\|\|file\}/);
+ assert.match(gallery,/URL\.revokeObjectURL\(objectUrl\)/);
+});

@@ -87,7 +87,7 @@ export async function listFamilyMedia(env,actorId){
  if(!member)return null;
  // Explicitly bounded; pagination and thumbnails are separate future milestones.
  const rows=await env.DB.prepare(
-  'SELECT id,kind,poster_key FROM family_media WHERE actor_id=? '+
+  'SELECT id,kind,poster_key,size_bytes,mime_type FROM family_media WHERE actor_id=? '+
   'ORDER BY position ASC,created_at DESC,id DESC LIMIT 80'
  ).bind(actorId).all();
  const media=rows.results||[];
@@ -101,6 +101,7 @@ export async function listFamilyMedia(env,actorId){
   const thumbnailUrl=row.kind==='photo'?fileUrl:
    row.poster_key?grants[offset++]:null;
   return {id:row.id,kind:row.kind,fileUrl,thumbnailUrl,
+   ...(row.kind==='video'?{sizeBytes:row.size_bytes,mimeType:row.mime_type}:{}),
    alt:row.kind==='video'?'Video del álbum':'Foto del álbum'};
  });
 }

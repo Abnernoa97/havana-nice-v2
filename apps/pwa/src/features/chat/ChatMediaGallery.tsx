@@ -76,7 +76,7 @@ function Frame({media,token,warmUrl,retainVideo=false}:{media:ChatMedia;token:st
  }
  const poster=cover||(remote?chatVideoPosterUrl(remote):'');
  return <div className="hn-gallery-video">
-  {url?<video ref={video} key={url} src={url} preload="metadata" playsInline controls
+  {url?<video key={url} src={url} preload="metadata" playsInline controls ref={video}
     onPlay={cancelSave} onEnded={retainFinished}
     poster={poster||undefined} className="hn-gallery-video-native"
     onError={()=>{if(local&&remote){setLocal(false);setUrl(remote);}else setError('Este video no puede reproducirse en Safari con su formato actual.');}}/>:

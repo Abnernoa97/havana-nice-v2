@@ -10,6 +10,9 @@ export interface FamilyMediaItem {
  kind:'photo'|'video';
  thumbnailUrl:string|null;
  fileUrl:string;
+ /** Stable original metadata for optional bounded member video retention. */
+ sizeBytes?:number;
+ mimeType?:string;
  alt?:string;
 }
 

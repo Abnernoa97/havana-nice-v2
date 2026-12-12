@@ -209,6 +209,8 @@ test('real private video poster is shown in album and served without exposing or
  assert.equal(media.length,1);
  assert.ok(media[0].thumbnailUrl?.startsWith('/api/family/media/'));
  assert.notEqual(media[0].thumbnailUrl,media[0].fileUrl);
+ assert.equal(media[0].sizeBytes,100);
+ assert.equal(media[0].mimeType,'video/mp4');
  const original=new Request(BASE+media[0].fileUrl);
  const originalResp=await readFamilyGrant(original,env,new URL(original.url),'');
  assert.equal(originalResp.headers.get('content-type'),'video/mp4');
