@@ -1,12 +1,12 @@
 // Disposable private media cache. No persisted bearer tokens or signed URLs.
 // The UI never waits for a write and uses its established remote source on a miss.
-import {HAVANA_V2_DEV_API_BASE_URL as API} from '@havana/shared';
+import {HAVANA_V2_DEV_API_BASE_URL as API,PWA_RETAINED_MEDIA_POLICY} from '@havana/shared';
 export type RetainedMediaIdentity={kind:'audio'|'book'|'video';key:string;size:number;mime:string};
 export type RetainedMedia=RetainedMediaIdentity&{url:string};
 type Meta={id:string;scope:string;kind:RetainedMedia['kind'];bytes:number;at:number;until:number};
 type Payload={iv:Uint8Array<ArrayBuffer>;bytes:ArrayBuffer;mime:string};
 const DB='hn-v2-retained-media-v1',META='index',DATA='payload';
-const limits={audio:{bytes:128*1024*1024,items:24,max:30*1024*1024,age:7*86400000},book:{bytes:96*1024*1024,items:40,max:5*1024*1024,age:48*3600000},video:{bytes:96*1024*1024,items:8,max:16*1024*1024,age:48*3600000}};
+const limits=PWA_RETAINED_MEDIA_POLICY;
 const mime={audio:new Set(['audio/mpeg','audio/mp4','audio/aac','audio/x-m4a','audio/wav','audio/wave']),book:new Set(['image/jpeg','image/png','image/webp','image/heic','image/heif']),video:new Set(['video/mp4','video/quicktime','video/webm'])};
 let writing=false;
 const epochs=new Map<string,number>();

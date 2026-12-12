@@ -1,13 +1,13 @@
 import {File,Paths} from 'expo-file-system';
-import type {ChatMessage} from '@havana/shared';
+import {NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,type ChatMessage} from '@havana/shared';
 type Media=NonNullable<ChatMessage['media']>;
 
-const MAX_ORIGINAL_IMAGE_BYTES=100*1024*1024;
+const MAX_ORIGINAL_IMAGE_BYTES=NATIVE_CACHE_POLICY.chatPhoto.originalMax;
 const pendingPhotos=new Map<string,Promise<string>>();
 // Keep verified originals only; no eviction of drafts or other app files.
 // No up-front allocation. The established transient cache remains the fallback.
-const PERSISTENT_BUDGET=512*1024*1024;
-const FREE_RESERVE=256*1024*1024;
+const PERSISTENT_BUDGET=NATIVE_CACHE_POLICY.chatPhoto.budget;
+const FREE_RESERVE=NATIVE_CACHE_FREE_RESERVE;
 const PERSISTENT_PREFIX='hn-v2-chat-retained-v1-';
 let retainedBytes:number|undefined;
 const ownerScope=(actorId:string)=>/^[A-Za-z0-9:_-]{1,64}$/.test(actorId)?
@@ -26,7 +26,7 @@ function reservePersistentPhoto(bytes:number):boolean{
 function releasePersistentReservation(bytes:number){
  if(retainedBytes!==undefined)retainedBytes=Math.max(0,retainedBytes-bytes);
 }
-const PARTIAL_TRANSFER_TTL=24*60*60*1000;
+const PARTIAL_TRANSFER_TTL=NATIVE_CACHE_POLICY.chatPhoto.partialTtl;
 let lastPartialTransferSweep=0;
 let lastTransferStamp=0;
 function nextTransferStamp(){

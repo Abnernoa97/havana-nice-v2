@@ -1,9 +1,10 @@
 // Optional, cancellable retention of an already listened-to track.
 // The playlist remains the only player. Never persist expiring capability URLs.
 import {File,Paths} from 'expo-file-system';
-import {privateAudioUrl,type AudioTrack} from '@havana/shared';
+import {privateAudioUrl,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,type AudioTrack} from '@havana/shared';
 const PREFIX='hn-v2-audio-retained-v1-';
-const MAX_BYTES=256*1024*1024,MAX_TRACK=30*1024*1024,MIN_FREE=256*1024*1024,MAX_FILES=40,MAX_AGE=7*86400000;
+const {budget:MAX_BYTES,max:MAX_TRACK,items:MAX_FILES,age:MAX_AGE}=NATIVE_CACHE_POLICY.audio;
+const MIN_FREE=NATIVE_CACHE_FREE_RESERVE;
 const extensions:Record<string,string>={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/aac':'aac','audio/wav':'wav','audio/wave':'wav'};
 let active=false,stamp=0;
 function destination(track:AudioTrack,owner:string):File|null{

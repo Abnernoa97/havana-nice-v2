@@ -1,15 +1,16 @@
 // A small, encrypted, per-musician image cache for iPhone PWA only.
 // Never store grants, credentials or unencrypted private R2 media in IndexedDB.
 // The encryption key is derived in memory from the existing authorized session.
+import {PWA_PRIVATE_IMAGE_POLICY} from '@havana/shared';
 const DB_NAME='havana-v2-private-images-v1';
 const STORE='images';
-const MAX_ENTRIES=360;
-const MAX_BYTES=96*1024*1024;
-const MAX_ITEM_BYTES=1_500_000;
+const MAX_ENTRIES=PWA_PRIVATE_IMAGE_POLICY.items;
+const MAX_BYTES=PWA_PRIVATE_IMAGE_POLICY.bytes;
+const MAX_ITEM_BYTES=PWA_PRIVATE_IMAGE_POLICY.max;
 type Row={id:string;iv:Uint8Array<ArrayBuffer>;payload:ArrayBuffer;mime:string;expiresAt:number;size:number;updatedAt:number};
 type Hot={blob:Blob;expiresAt:number;usedAt:number};
 const hot=new Map<string,Hot>();
-const MAX_HOT=28;
+const MAX_HOT=PWA_PRIVATE_IMAGE_POLICY.hot;
 let dbPromise:Promise<IDBDatabase|null>|undefined;
 let writes=0;
 let pruning=false;
@@ -110,7 +111,7 @@ async function prune(db:IDBDatabase){
 export async function storePrivateImage(token:string|undefined,id:string,blob:Blob,expiresAt:number):Promise<void>{
  if(!token||!id||!blob.size||blob.size>MAX_ITEM_BYTES||!blob.type.startsWith('image/'))return;
  const epoch=generation(token);
- const until=Math.min(expiresAt,Date.now()+48*60*60*1000);
+ const until=Math.min(expiresAt,Date.now()+PWA_PRIVATE_IMAGE_POLICY.age);
  if(until<=Date.now())return;
  remember(token,id,blob,until);
  if(!available())return;

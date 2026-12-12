@@ -1,8 +1,9 @@
 // Optional native disk path for small, versioned JPEGs from an authorized list.
 import {File,Paths} from 'expo-file-system';
-import {HAVANA_V2_DEV_API_BASE_URL as API} from '@havana/shared';
+import {HAVANA_V2_DEV_API_BASE_URL as API,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE} from '@havana/shared';
 const PREFIX='hn-v2-member-jpeg-v1-';
-const MAX_ITEM=1_500_000,MAX_DISK=64*1024*1024,MAX_FILES=80,MIN_FREE=256*1024*1024,MAX_AGE=48*60*60*1000;
+const {max:MAX_ITEM,budget:MAX_DISK,items:MAX_FILES,age:MAX_AGE}=NATIVE_CACHE_POLICY.memberJpeg;
+const MIN_FREE=NATIVE_CACHE_FREE_RESERVE;
 const jobs=new Map<string,Promise<string|null>>();
 let serial=0;
 export type RetainedJpeg={owner:string;kind:'profile'|'cover';version:string|null|undefined;size:number|null|undefined;url:string};

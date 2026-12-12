@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -20,7 +21,7 @@ function setup({bytes=[255,216,1,255,217],free=1024**3}={}){
  }
  const dir=uri=>({uri,list:()=>[...files.keys()].filter(k=>k.startsWith(uri+'/')).map(k=>new File(k))});
  const exports={};
- runInNewContext(code,{exports,URL,Date,Math,Number,Map,Promise,Error,require:n=>n==='expo-file-system'?{File,Paths:{document:dir('file:///document'),cache:dir('file:///cache'),availableDiskSpace:free}}:{HAVANA_V2_DEV_API_BASE_URL:'https://worker.example'}});
+ runInNewContext(code,{exports,URL,Date,Math,Number,Map,Promise,Error,require:n=>n==='expo-file-system'?{File,Paths:{document:dir('file:///document'),cache:dir('file:///cache'),availableDiskSpace:free}}:{...cachePolicy,HAVANA_V2_DEV_API_BASE_URL:'https://worker.example'}});
  return {api:exports,files,calls:()=>calls};
 }
 test('look-ahead stores verified JPEG once, scopes by member and respects expiry',async()=>{

@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -20,7 +21,7 @@ function setup({free=1024**3,bytes=[255,216,3,255,217]}={}){
  }
  const dir=uri=>({uri,list:()=>[...files.keys()].filter(x=>x.startsWith(uri+'/')).map(x=>new File(x))});
  const exports={};
- runInNewContext(code,{exports,URL,Date,Math,Number,Map,Promise,Error,require:name=>name==='expo-file-system'?{File,Paths:{cache:dir('file:///cache'),document:dir('file:///document'),availableDiskSpace:free}}:{HAVANA_V2_DEV_API_BASE_URL:'https://worker.example'}});
+ runInNewContext(code,{exports,URL,Date,Math,Number,Map,Promise,Error,require:name=>name==='expo-file-system'?{File,Paths:{cache:dir('file:///cache'),document:dir('file:///document'),availableDiskSpace:free}}:{...cachePolicy,HAVANA_V2_DEV_API_BASE_URL:'https://worker.example'}});
  return {api:exports,files,requests:()=>requests};
 }
 test('Same version survives renewed grant and simultaneous requests; different owner or version never hits',async()=>{

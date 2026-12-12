@@ -1,9 +1,10 @@
 // A separate cache for the viewer's EXISTING look-ahead downloads.
 // No changes to story upload, visible first-frame request, Chat or video.
 import {File,Paths} from 'expo-file-system';
-import {HAVANA_V2_DEV_API_BASE_URL as API,type MemberStory} from '@havana/shared';
+import {HAVANA_V2_DEV_API_BASE_URL as API,NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,type MemberStory} from '@havana/shared';
 const PREFIX='hn-v2-retained-story-v1-';
-const MAX_BYTES=32*1024*1024,MAX_ITEMS=24,MAX_JPEG=1_500_000,FREE_RESERVE=256*1024*1024;
+const {budget:MAX_BYTES,items:MAX_ITEMS,max:MAX_JPEG}=NATIVE_CACHE_POLICY.story;
+const FREE_RESERVE=NATIVE_CACHE_FREE_RESERVE;
 const jobs=new Map<string,Promise<boolean>>();
 let sweepAt=0,stamp=0;
 function target(story:MemberStory,actorId:string):File|null{

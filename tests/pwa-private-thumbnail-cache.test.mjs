@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -8,8 +9,8 @@ test('iPhone PWA stores only session-encrypted bounded local thumbnails',()=>{
  assert.match(cache,/crypto\.subtle\.decrypt\(/);
  assert.match(cache,/AES-GCM/);
  assert.match(cache,/new TextEncoder\(\)\.encode\('havana-private-photo-v1:'\+token\)/);
- assert.match(cache,/const MAX_ENTRIES=360/);
- assert.match(cache,/const MAX_BYTES=96\*1024\*1024/);
+ assert.match(cache,/const MAX_ENTRIES=PWA_PRIVATE_IMAGE_POLICY\.items/);assert.equal(cachePolicy.PWA_PRIVATE_IMAGE_POLICY.items,360);
+ assert.match(cache,/const MAX_BYTES=PWA_PRIVATE_IMAGE_POLICY\.bytes/);assert.equal(cachePolicy.PWA_PRIVATE_IMAGE_POLICY.bytes,96*1024*1024);
  assert.match(cache,/expiresAt<=Date\.now\(\)/);
  assert.doesNotMatch(cache,/localStorage|sessionStorage|new WebSocket|authorization.*Bearer|CACHE_NAME/);
 });
@@ -27,7 +28,7 @@ test('Family uses the direct proven JPEG path; private thumbnail reducer cannot 
  assert.match(gallery,/cacheKey=\{'family-photo:'\+item\.id\}/);
  assert.match(gallery,/<img src=\{current\.file\}/);
  assert.doesNotMatch(gallery,/canvas|IndexedDB/);
- assert.match(cacheSource(),/const MAX_HOT=28/);
+ assert.match(cacheSource(),/const MAX_HOT=PWA_PRIVATE_IMAGE_POLICY\.hot/);assert.equal(cachePolicy.PWA_PRIVATE_IMAGE_POLICY.hot,28);
  assert.doesNotMatch(cacheSource(),/\.getAll\(\)/);
 });
 test('Header avatar, story fallbacks and Audio use the same cache without merging data owners',()=>{

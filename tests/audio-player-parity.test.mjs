@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -330,7 +331,8 @@ test('Native editorial Audio shares the CURRENT PWA parchment CSS, not hidden le
 
 test('Native audio retains complete listened tracks without rebuilding the active playlist',()=>{
  const cache=read('apps/android/storage/memberAudioCache.ts'),native=read('apps/android/features/audio/NativeAudio.tsx');
- assert.match(cache,/MAX_BYTES=256\*1024\*1024/);
+ assert.match(cache,/budget:MAX_BYTES[\s\S]*NATIVE_CACHE_POLICY\.audio/);
+ assert.equal(cachePolicy.NATIVE_CACHE_POLICY.audio.budget,256*1024*1024);
  assert.match(cache,/File\.createDownloadTask\(url,part,\{signal\}\)/);
  assert.match(cache,/complete\.size!==track\.sizeBytes/);
  assert.match(cache,/owner\.replace\(':','_'\)/);
@@ -354,7 +356,7 @@ test('Native audio uses verified local bytes only for the matching member and tr
  const dir=uri=>({uri,list:()=>[]});
  const exports={};
  const code=ts.transpileModule(read('apps/android/storage/memberAudioCache.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- runInNewContext(code,{exports,require:n=>n==='expo-file-system'?{File,Paths:{document:dir('file:///document'),cache:dir('file:///cache'),availableDiskSpace:1024**3}}:{privateAudioUrl:v=>v},Date,Number,Map,Promise,Error});
+ runInNewContext(code,{exports,require:n=>n==='expo-file-system'?{File,Paths:{document:dir('file:///document'),cache:dir('file:///cache'),availableDiskSpace:1024**3}}:{...cachePolicy,privateAudioUrl:v=>v},Date,Number,Map,Promise,Error});
  const track={id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',sizeBytes:256,mimeType:'audio/mpeg',audioUrl:'https://worker.example/old'};
  const signal=new AbortController().signal;
  assert.equal(await exports.retainListenedAudio(track,'member:one',signal),true);

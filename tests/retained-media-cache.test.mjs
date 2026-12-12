@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -35,7 +36,7 @@ function setup(type='audio/mpeg'){
  const db={transaction,close(){}};
  const indexedDB={open(){const r={result:db};queueMicrotask(()=>r.onsuccess?.());return r;}};
  const exports={};
- runInNewContext(compiled,{exports,require:()=>({HAVANA_V2_DEV_API_BASE_URL:base}),URL,Date,Number,Map,Set,Promise,Error,TextEncoder,Blob,Uint8Array,ArrayBuffer,crypto:webcrypto,indexedDB,
+ runInNewContext(compiled,{exports,require:()=>({...cachePolicy,HAVANA_V2_DEV_API_BASE_URL:base}),URL,Date,Number,Map,Set,Promise,Error,TextEncoder,Blob,Uint8Array,ArrayBuffer,crypto:webcrypto,indexedDB,
   fetch:async()=>{calls++;return new Response(new Uint8Array(partial?255:256).fill(42),{headers:{'content-type':type,'content-length':'256'}});}});
  return {api:exports,index,payload,requests:()=>calls,partial:()=>{partial=true;}};
 }
@@ -131,4 +132,13 @@ test('Family player retains only completed member videos and uses prepared local
  assert.match(gallery,/video\.src=ready\.current;setLocal\(ready\.current\)/);
  assert.match(gallery,/src=\{local\|\|file\}/);
  assert.match(gallery,/URL\.revokeObjectURL\(objectUrl\)/);
+});
+
+test('O4 original cache budgets remain platform-specific, no transfer or storage format changes',()=>{
+ const {NATIVE_CACHE_POLICY:n,PWA_PRIVATE_IMAGE_POLICY:p,PWA_RETAINED_MEDIA_POLICY:w,NATIVE_CACHE_FREE_RESERVE:f}=cachePolicy;
+ const m=1024*1024,d=86400000;
+ assert.equal(f,256*m);
+ assert.deepEqual(n,{chatPhoto:{originalMax:100*m,budget:512*m,partialTtl:d},memberJpeg:{budget:64*m,items:80,max:1500000,age:2*d},story:{budget:32*m,items:24,max:1500000},audio:{budget:256*m,items:40,max:30*m,age:7*d}});
+ assert.deepEqual(p,{items:360,bytes:96*m,max:1500000,hot:28,age:2*d});
+ assert.deepEqual(w,{audio:{bytes:128*m,items:24,max:30*m,age:7*d},book:{bytes:96*m,items:40,max:5*m,age:2*d},video:{bytes:96*m,items:8,max:16*m,age:2*d}});
 });
