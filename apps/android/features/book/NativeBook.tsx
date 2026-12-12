@@ -13,9 +13,9 @@ type ReaderPhase='opening-page'|'html-loaded'|'script-started'|'session-received
 const REFRESH_JS='(function(){if(location.origin==='+JSON.stringify(ORIGIN)+
  '&&location.pathname==="/book")window.dispatchEvent(new Event("havana-v2-book-refresh"));})();true;';
 
-export default function NativeBook({token,refreshKey,onClose,calendarEventId,calendarTitle,embedded=false}:{
+export default function NativeBook({token,refreshKey,onClose,calendarEventId,calendarTitle,embedded=false,familyInline=false}:{
  token:string;refreshKey:number;onClose?:()=>void;calendarEventId?:string;calendarTitle?:string;
- embedded?:boolean;
+ embedded?:boolean;familyInline?:boolean;
 }){
  const {width:screenWidth}=useWindowDimensions();
  // Calendar previously clipped the WebView at 490 dp while the PageFlip cover
@@ -114,9 +114,11 @@ export default function NativeBook({token,refreshKey,onClose,calendarEventId,cal
     thirdPartyCookiesEnabled={false} sharedCookiesEnabled={false}
     mixedContentMode="never" setSupportMultipleWindows={false}
     allowsBackForwardNavigationGestures={false} pullToRefreshEnabled={false}
-    nestedScrollEnabled={true} overScrollMode="never"
+    // Familia has ONE native vertical scroll owner. The WebView keeps
+    // horizontal PageFlip; Calendar retains its previous nested behavior.
+    nestedScrollEnabled={!familyInline} overScrollMode="never"
     startInLoadingState
-    style={styles.web}
+    style={[styles.web,familyInline&&styles.familyWeb]}
     onLoadStart={()=>{setReaderReady(false);updatePhase('opening-page');setFailed('');armReaderWatchdog();}}
     onLoadEnd={()=>{if(phaseRef.current==='opening-page')updatePhase('html-loaded');}}
     // Navigation is already restricted to READER and frames are blocked by the
@@ -149,7 +151,8 @@ export default function NativeBook({token,refreshKey,onClose,calendarEventId,cal
 }
 const styles=StyleSheet.create({
  root:{flex:1,backgroundColor:'#f3eddf',paddingTop:32},
- inlineRoot:{flex:0,paddingTop:0,borderRadius:10,overflow:'hidden'},
+ inlineRoot:{flex:0,flexShrink:0,paddingTop:0,borderRadius:10,overflow:'hidden'},
+ familyWeb:{overflow:'hidden'},
  inlineLoading:{top:12},
  toolbar:{minHeight:50,flexDirection:'row',alignItems:'center',paddingHorizontal:13,gap:15,
   borderBottomWidth:1,borderColor:'#d8d0c2',backgroundColor:'#f8f5ee'},

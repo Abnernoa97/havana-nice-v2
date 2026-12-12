@@ -68,6 +68,17 @@ test('Notices retain a virtualized list and an independent non-nested viewport',
  assert.match(notices,/<FlatList/);
  assert.match(notices,/onViewableItemsChanged=\{onViewableItemsChanged\}/);
  assert.match(notices,/viewableItems:ReadonlyArray<\{key:string\}>/);
- assert.match(notices,/visible=\{visible\.has\(item\.id\)\}/);
+ assert.match(notices,/visible=\{index<5\|\|visible\.has\(item\.id\)\} photoPool=\{photoPool\}/);
  assert.doesNotMatch(notices,/import[^\n]*ViewToken/);
+});
+
+test('Family directory owns vertical scroll, clips its actual native book and does not steal Android page turns',()=>{
+ const f=read('apps/android/features/family/NativeFamily.tsx'),book=read('apps/android/features/book/NativeBook.tsx');
+ assert.match(f,/\{\.\.\.\(active\|\|Platform.OS==='ios'\?albumBack.panHandlers:\{\}\)\}/);
+ assert.match(f,/directoryViewport:\{overflow:'hidden'\}/);
+ assert.match(f,/inlineBook:\{position:'relative',flexShrink:0,width:'100%'[^\n]*overflow:'hidden'/);
+ assert.match(f,/<View collapsable=\{false\} style=\{styles.inlineBook\}/);
+ assert.match(f,/<NativeBook token=\{token\} refreshKey=\{bookTick\} embedded familyInline/);
+ assert.match(book,/nestedScrollEnabled=\{!familyInline\}/);
+ assert.match(book,/familyInline=false/);
 });

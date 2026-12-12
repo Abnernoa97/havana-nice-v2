@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {ActivityIndicator,BackHandler,FlatList,Image,Modal,PanResponder,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {ActivityIndicator,BackHandler,FlatList,Image,Modal,PanResponder,Platform,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import NativeMediaFilm from '../shared/NativeMediaFilm';
 import NativeRetainedImage from '../shared/NativeRetainedImage';
 import {retainedJpeg} from '../../storage/memberJpegCache';
@@ -108,7 +108,7 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
   });
   return()=>sub.remove();
  },[focused,selected]);
- return <View style={styles.root} onLayout={e=>setGalleryWidth(e.nativeEvent.layout.width)} {...albumBack.panHandlers}>
+ return <View style={styles.root} onLayout={e=>setGalleryWidth(e.nativeEvent.layout.width)} {...(active||Platform.OS==='ios'?albumBack.panHandlers:{})}>
   {!!error&&<Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
   {(loading&&!directorySeen||selected&&!active&&loading)?<ActivityIndicator color="#917252"/>:active?
    <FlatList
@@ -154,7 +154,8 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
      {item.kind==='video'&&<Text style={styles.videoMark}>▶</Text>}
     </Pressable>}
    />:
-   <ScrollView style={styles.albumList} contentContainerStyle={styles.directoryContent}>
+   <ScrollView style={[styles.albumList,styles.directoryViewport]} contentContainerStyle={styles.directoryContent}
+    keyboardShouldPersistTaps="handled" removeClippedSubviews={false} showsVerticalScrollIndicator>
     {loading&&<ActivityIndicator color="#917252"/>}
     <View style={styles.albums}>{directory?.albums.map(album=>{
      const image=privateUrl(album.coverUrl);
@@ -171,8 +172,8 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
        <Text style={styles.heroCount}>{familyAlbumCount(album)}</Text></View>
      </Pressable>;
     })}</View>
-    <View style={styles.inlineBook} accessibilityLabel="Revista de Familia HAVANA NICE">
-     <NativeBook token={token} refreshKey={bookTick} embedded/>
+    <View collapsable={false} style={styles.inlineBook} accessibilityLabel="Revista de Familia HAVANA NICE">
+     <NativeBook token={token} refreshKey={bookTick} embedded familyInline/>
     </View>
    </ScrollView>}
   <Modal visible={chosen!==null} animationType="fade" statusBarTranslucent
@@ -197,11 +198,12 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
  </View>;
 }
 const styles=StyleSheet.create({
- root:{flex:1,minHeight:0,gap:15},toolbar:{flexDirection:'row',justifyContent:'space-between'},
+ root:{flex:1,minHeight:0,gap:15,overflow:'hidden'},toolbar:{flexDirection:'row',justifyContent:'space-between'},
  albumList:{flex:1,minHeight:0},
  albumListContent:{paddingBottom:35},
+ directoryViewport:{overflow:'hidden'},
  directoryContent:{paddingBottom:42},
- inlineBook:{marginTop:13,marginBottom:20,overflow:'hidden',borderRadius:12},
+ inlineBook:{position:'relative',flexShrink:0,width:'100%',marginTop:13,marginBottom:20,overflow:'hidden',borderRadius:12},
  galleryHeader:{marginBottom:12},galleryRow:{gap:5,marginBottom:5},
  back:{marginBottom:13,alignSelf:'flex-start',minWidth:44,minHeight:44,paddingHorizontal:10,
   justifyContent:'center',alignItems:'center',borderRadius:24,borderColor:'#d2dfd0',borderWidth:1,

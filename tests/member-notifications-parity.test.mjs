@@ -205,3 +205,26 @@ test('O0 full-screen attachment preserves one private grant path and native medi
  assert.match(phone,/<NativeMediaFilm url=\{url\}/);
  const css=read('apps/pwa/src/styles/home/home.css');assert.doesNotMatch(css,/hn-header-streak/);assert.match(css,/hn-header-bloom 5\.3s linear/);
 });
+
+test('Notice photo pool shares a grant before viewability, reuses it until expiry, bounds warmup and cancels when authorization disappears',async()=>{
+ const exports={};
+ const source=read('apps/android/features/notices/native-notice-inbox.ts').replace(/export \{createMemberNoticeInbox as createNativeNoticeInbox\} from '@havana\/shared';/,'');
+ const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ runInNewContext(code,{exports,Map,Set,Promise,Date,Error,AbortController});
+ let now=1000;
+ const calls=[],warm=[],signals=[];
+ const pool=exports.createNoticePhotoPool(async(id,signal)=>{calls.push(id);signals.push(signal);return {url:'https://private/'+id,expiresAt:now+60000};},async url=>{warm.push(url);return true;},()=>now);
+ const inbox={items:Array.from({length:6},(_,i)=>({id:'n'+i,kind:'admin.announcement',attachment:{kind:'photo'}})),unread:6};
+ pool.warm(inbox);
+ const first=pool.get('n0');assert.equal((await first).url,'https://private/n0');
+ await Promise.all([pool.get('n1'),pool.get('n2')]);await Promise.resolve();
+ assert.deepEqual(calls,['n0','n1','n2']);assert.equal(warm.length,3);
+ assert.equal(pool.peek('n0').url,'https://private/n0');
+ pool.warm(inbox);await pool.get('n0');assert.equal(calls.length,3);
+ now+=50000;assert.equal(pool.peek('n0'),null);await pool.get('n0');assert.equal(calls.length,4);
+ pool.warm(null);assert.equal(pool.peek('n0'),null);assert.ok(signals.every(signal=>signal.aborted));
+ const phone=read('apps/android/features/notices/NativeNoticeAttachment.tsx');
+ assert.match(phone,/photo\?photoPool.get\(id\):getNoticeAttachment\(token,id,abort.signal\)/);
+ assert.match(phone,/cache:'force-cache'/);
+ assert.match(phone,/photoPool.peek\(id\)/);
+});

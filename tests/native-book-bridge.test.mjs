@@ -157,7 +157,7 @@ test('Only authorized member BOOK retains already-viewed exact pages without mod
 
 test('Android book isolates its page gesture without changing the shared 3D renderer',()=>{
  const native=read('apps/android/features/book/NativeBook.tsx'),css=read('apps/pwa/src/app/native-book-reader.css'),reader=read('apps/pwa/src/features/book/BookReader.tsx');
- assert.match(native,/nestedScrollEnabled=\{true\} overScrollMode="never"/);
+ assert.match(native,/nestedScrollEnabled=\{!familyInline\} overScrollMode="never"/);
  assert.match(css,/\.hn-native-book-shell \.hn-book-stage/);
  assert.match(css,/touch-action:pan-y;overscroll-behavior-x:contain;overscroll-behavior-y:auto/);
  assert.match(reader,/closest\('\.hn-native-book-shell'\)/);

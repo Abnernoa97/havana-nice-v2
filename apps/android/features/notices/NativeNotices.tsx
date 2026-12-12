@@ -7,7 +7,7 @@ import {memberNoticeMessage,memberNoticeSection,type MemberNoticeScope} from '@h
 
 // Presentation only: the same authorized inbox drives the bottom badge.
 export default function NativeNotices({activity,scope,token}:{activity:NativeNoticeActivity;scope:MemberNoticeScope;push:NativePushControl;token:string}){
- const {inbox,loading,error,marking,refresh,mark}=activity;
+ const {inbox,loading,error,marking,refresh,mark,photoPool}=activity;
  const section=memberNoticeSection(inbox,scope),admin=scope==='admin';
  const [visible,setVisible]=useState<Set<string>>(()=>new Set());
  const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:ReadonlyArray<{key:string}>})=>setVisible(old=>{const keys=viewableItems.map(v=>String(v.key));return keys.every(key=>old.has(key))?old:new Set([...old,...keys]);})).current;
@@ -25,12 +25,12 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
    </Text>:<FlatList style={s.list} data={section.items} keyExtractor={item=>item.id} extraData={visible}
     initialNumToRender={5} maxToRenderPerBatch={5} windowSize={5} removeClippedSubviews={false}
     onViewableItemsChanged={onViewableItemsChanged} viewabilityConfig={viewabilityConfig}
-    renderItem={({item})=><View style={[s.card,!item.readAt&&s.unread,item.attachment&&s.mediaCard]}>
+    renderItem={({item,index})=><View style={[s.card,!item.readAt&&s.unread,item.attachment&&s.mediaCard]}>
      {!item.readAt&&<Text style={[s.dot,item.attachment&&s.mediaDot]}>•</Text>}
      <View style={[s.copy,item.attachment&&s.mediaCopy]}>
       <Text style={s.name}>{memberNoticeMessage(item)}</Text>
       {!!item.preview&&<Text style={s.preview}>{item.preview}</Text>}
-      {item.attachment&&<NativeNoticeAttachment key={item.id} token={token} id={item.id} attachment={item.attachment} visible={visible.has(item.id)}/>}
+      {item.attachment&&<NativeNoticeAttachment key={item.id} token={token} id={item.id} attachment={item.attachment} visible={index<5||visible.has(item.id)} photoPool={photoPool}/>}
       {item.kind==='admin.announcement'&&item.targetId.startsWith('https://')&&
        <Pressable accessibilityRole="link" style={s.externalButton} onPress={()=>{void Linking.openURL(item.targetId).catch(()=>{});}}>
         <Text style={s.externalLabel}>Abrir enlace ↗</Text>

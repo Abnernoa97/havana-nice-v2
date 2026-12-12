@@ -1,9 +1,9 @@
 import {useEffect,useMemo,useRef,useSyncExternalStore} from 'react';
-import {AppState} from 'react-native';
+import {AppState,Image} from 'react-native';
 import * as Notifications from 'expo-notifications';
-import {getMemberNotices,markMemberNoticesRead,MemberNoticeApiError,confirmedReadNoticeIds,presentedAndroidNoticeId,
+import {getMemberNotices,getNoticeAttachment,markMemberNoticesRead,MemberNoticeApiError,confirmedReadNoticeIds,presentedAndroidNoticeId,
  HAVANA_V2_DEV_API_BASE_URL as API,type MemberNoticeInbox} from '@havana/shared';
-import {createNativeNoticeInbox} from './native-notice-inbox';
+import {createNativeNoticeInbox,createNoticePhotoPool} from './native-notice-inbox';
 
 const EMPTY:MemberNoticeInbox={items:[],unread:0};
 // Foreground inbox + badge only. FCM registration and locked-screen delivery
@@ -14,7 +14,10 @@ export function useNativeUnreadNotices(token:string,revision:number,visible:bool
   (id,scope)=>markMemberNoticesRead(token,id,API,scope),
   error=>error instanceof MemberNoticeApiError&&(error.status===401||error.status===403)
  ),[token]);
+ const photoPool=useMemo(()=>createNoticePhotoPool((id,signal)=>getNoticeAttachment(token,id,signal),url=>Image.prefetch(url)),[token]);
  const snapshot=useSyncExternalStore(store.subscribe,store.getSnapshot);
+ useEffect(()=>()=>photoPool.clear(),[photoPool]);
+ useEffect(()=>{if(AppState.currentState==='active')photoPool.warm(snapshot.inbox);},[photoPool,snapshot.inbox]);
  const previous=useRef({store,revision});
  // Read confirmations are authoritative; never dismiss every notification.
  useEffect(()=>{
@@ -53,9 +56,15 @@ export function useNativeUnreadNotices(token:string,revision:number,visible:bool
   if(old.store===store&&old.revision!==revision)void store.refresh(true);
  },[store,revision]);
  useEffect(()=>{if(visible)void store.refresh();},[store,visible]);
+ useEffect(()=>{
+  const sub=Notifications.addNotificationReceivedListener(notification=>{
+   if(AppState.currentState==='active'&&notification.request.content.data?.kind==='admin.announcement')void store.refresh(true);
+  });
+  return()=>sub.remove();
+ },[store]);
  const inbox=snapshot.inbox??EMPTY;
  return {inbox,unread:Math.max(0,Math.min(99,inbox.unread)),
   loading:snapshot.loading,error:snapshot.error,marking:snapshot.marking,
-  refresh:store.refresh,mark:store.mark};
+  refresh:store.refresh,mark:store.mark,photoPool};
 }
 export type NativeNoticeActivity=ReturnType<typeof useNativeUnreadNotices>;
