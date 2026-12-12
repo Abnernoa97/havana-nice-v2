@@ -7,7 +7,7 @@ import {NativeAlbumGradient,NativeAlbumShade} from '../shared/NativeEmeraldMotio
 import NativeBook from '../book/NativeBook';
 import FamilyBookGesture from '../book/FamilyBookGesture';
 import type {NativeFamilyLists} from '../shared/native-module-list';
-import {getFamilyDirectory,getFamilyAlbumMedia,familyAlbumCount,HAVANA_V2_DEV_API_BASE_URL,
+import {logMemberActivity,getFamilyDirectory,getFamilyAlbumMedia,familyAlbumCount,HAVANA_V2_DEV_API_BASE_URL,
  type FamilyAlbum,type FamilyDirectory,type FamilyMediaItem} from '@havana/shared';
 
 // Reuse the same short-lived private Family grants as PWA; no public R2 URL.
@@ -64,7 +64,7 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
  // The actual visible Image components own the cover/thumbnail downloads.
  // Do not enqueue the same images a second time with Image.prefetch.
  const open=(album:FamilyAlbum)=>{
-  setSelected(album.actorId);setFocused(null);
+  void logMemberActivity(token,'module.open','family.album:'+album.actorId,'android');setSelected(album.actorId);setFocused(null);
  };
  const back=()=>{setSelected(null);setFocused(null);};
  const cover=privateUrl(active?.coverUrl);

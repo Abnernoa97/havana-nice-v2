@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,Image,Modal,Platform,Pressable,ScrollView,StatusBar,StyleSheet,Text,View} from 'react-native';
-import {MEMBER_MODULES,memberNoticeSection,type MemberScreen} from '@havana/shared';
+import {logMemberActivity,MEMBER_MODULES,memberNoticeSection,type MemberScreen} from '@havana/shared';
 import {NativeHeaderLight} from '../features/shared/NativeEmeraldMotion';
 import NativeCalendar from '../features/calendar/NativeCalendar';
 import NativeRepertoire from '../features/repertoire/NativeRepertoire';
@@ -51,7 +51,7 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
     <Text style={styles.subheading}>ESPACIO DEL EQUIPO</Text>
    </View>
    <Pressable accessibilityRole="button" accessibilityLabel="Abrir mi perfil"
-    onPress={()=>setProfileOpen(true)}
+    onPress={()=>{void logMemberActivity(token,'module.open','profile','android');setProfileOpen(true);}}
     disabled={profile.phase==='legacy'||profile.phase==='offline'||checking} style={styles.myProfile}>
     <View style={styles.headerAvatar}>{avatar(profile.own?.photoUrl,displayName,34)}</View>
     <Text style={styles.profileName} numberOfLines={1}>{displayName}</Text>
@@ -128,13 +128,14 @@ function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,l
       <Text style={styles.profileTitle}>{mustAdd?'Tu foto de perfil':'Mi perfil'}</Text>
       <Text style={styles.profileHint}>{mustAdd?'Hola, '+displayName+'. Agrega tu foto para comenzar.':
        'Tu fotografía es visible para todo el equipo.'}</Text>
+      <Text style={styles.profileHint}>Administración registra accesos y acciones dentro de esta aplicación para el seguimiento del equipo.</Text>
       <Pressable accessibilityRole="button" style={styles.choosePhoto}
        disabled={profile.saving} onPress={()=>void profile.choosePhoto()}>
        <Text style={styles.choosePhotoLabel}>{profile.saving?'Guardando fotografía…':
         mustAdd?'Agregar mi foto':'Cambiar fotografía'}</Text>
       </Pressable>
       {!!profile.error&&<Text style={styles.profileError}>{profile.error}</Text>}
-      {!mustAdd&&<Pressable accessibilityRole="button" style={styles.choosePhoto} onPress={()=>setProfileActivity(true)}><Text style={styles.choosePhotoLabel}>Mi actividad{unreadActivity?' · '+unreadActivity:''}</Text></Pressable>}
+      {!mustAdd&&<Pressable accessibilityRole="button" style={styles.choosePhoto} onPress={()=>{void logMemberActivity(token,'module.open','profile.activity','android');setProfileActivity(true);}}><Text style={styles.choosePhotoLabel}>Mi actividad{unreadActivity?' · '+unreadActivity:''}</Text></Pressable>}
      </>}
     </View>
    </View>

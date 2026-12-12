@@ -1,7 +1,7 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import {pwaCatalogCache} from '../../services/member-catalog-cache';
 import EventRepertoire from './EventRepertoire';
-import {calendarDate,calendarEventCompleted,getCalendarEvents,HAVANA_V2_DEV_API_BASE_URL,safeCalendarMapUrl,type CalendarEvent} from '@havana/shared';
+import {logMemberActivity,calendarDate,calendarEventCompleted,getCalendarEvents,HAVANA_V2_DEV_API_BASE_URL,safeCalendarMapUrl,type CalendarEvent} from '@havana/shared';
 const CalendarMemories=lazy(()=>import('./CalendarMemories'));
 import './calendar-memories.css';
 
@@ -68,7 +68,7 @@ export default function CalendarAccordion({token,calendarRevision=0,catalogInval
    <p className="hn-cal-empty">{view==='upcoming'?'No tienes eventos por realizar.':'Todavía no hay eventos realizados.'}</p>:
    visible.map(item=>{const past=calendarEventCompleted(item,now);return <article key={item.id} className={'hn-cal-event'+(past?' hn-cal-completed':'')}>
     <button type="button" className="hn-cal-event-head" aria-expanded={open===item.id}
-     onClick={()=>setOpen(value=>value===item.id?null:item.id)}>
+     onClick={()=>{if(open!==item.id)void logMemberActivity(token,'module.open','calendar.event:'+item.id,'iphone');setOpen(value=>value===item.id?null:item.id);}}>
      <span className="hn-cal-summary-main"><small>{calendarDate(item.date)}</small><strong>{item.title}</strong>
       {item.venue&&<span>{item.venue}</span>}
       {past?<span className="hn-cal-stamp" aria-label="Evento realizado">EVENTO REALIZADO</span>:null}

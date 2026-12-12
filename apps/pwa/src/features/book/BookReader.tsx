@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
 import {PageFlip} from 'page-flip';
-import {bookMediaUrl,type BookPage} from '@havana/shared';
+import {logMemberActivity,bookMediaUrl,type BookPage} from '@havana/shared';
 import './book.css';
 import {syncBookImage} from './book-image-version';
 import {useRetainedBookPage} from './useRetainedBookPage';
@@ -34,6 +34,12 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
 }){
  const [mode,setMode]=useState<'flip'|'scroll'>('flip');
  const [page,setPage]=useState(0);
+ const recordedBook=useRef(false);
+ useEffect(()=>{
+  if(!memberToken||edition!=='book'||page<=0||recordedBook.current)return;
+  recordedBook.current=true;
+  void logMemberActivity(memberToken,'module.open','book',document.querySelector('.hn-native-book-shell')?'android':'iphone');
+ },[memberToken,edition,page]);
  const [turning,setTurning]=useState(false);
  const [failure,setFailure]=useState(false);
  const [orientation,setOrientation]=useState<'portrait'|'landscape'>('portrait');

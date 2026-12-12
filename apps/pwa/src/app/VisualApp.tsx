@@ -5,7 +5,7 @@ import PrivateProfileAvatar from '../features/profile/PrivateProfileAvatar';
 import '../features/profile/profile.css';
 import {usePwaUnreadNotices} from '../features/notices/usePwaUnreadNotices';
 import type {PwaPushControl} from '../features/notices/usePwaPush';
-import {MEMBER_MODULES,memberNoticeSection,type MemberScreen} from '@havana/shared';
+import {logMemberActivity,MEMBER_MODULES,memberNoticeSection,type MemberScreen} from '@havana/shared';
 // Each module is a separate on-demand production chunk. The HOME shell and
 // existing authorized session stay mounted; no routes, APIs or data flow change.
 const CalendarAccordion=lazy(()=>import('../features/calendar/CalendarAccordion'));
@@ -94,7 +94,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
    onTouchStart={edgeBegin} onTouchEnd={edgeFinish}>
     <header className="visual-header">
       <div><div className="visual-brand">HAVANA NICE</div><div className="visual-subtitle">ESPACIO DEL EQUIPO</div></div>
-      <button type="button" className="visual-account" disabled={preview||profile.phase==='legacy'||profile.phase==='offline'||profile.phase==='checking'} onClick={()=>setProfileOpen(true)}
+      <button type="button" className="visual-account" disabled={preview||profile.phase==='legacy'||profile.phase==='offline'||profile.phase==='checking'} onClick={()=>{if(token&&!preview)void logMemberActivity(token,'module.open','profile','iphone');setProfileOpen(true);}}
         aria-label={'Abrir perfil de '+(displayName||'integrante')}>
         <span className="visual-account-avatar"><PrivateProfileAvatar photoUrl={own?.photoUrl} photoVersion={own?.photoVersion} name={preview?'H':displayName||'H'} token={token} actorId={actorId} onImageFailure={()=>profile.retryPhoto(own?.actorId||'')}/></span>
         <span className="visual-account-label">{preview?'Vista previa':displayName||'Mi perfil'}</span>
@@ -175,7 +175,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
      <MemberProfilePanel name={displayName||'integrante'} photo={own} token={token}
        required={profile.phase==='missing'} saving={profile.saving} error={profile.error}
        onUpload={profile.upload} onImageFailure={()=>profile.retryPhoto(own?.actorId||'')} onClose={closeProfile}
-       activityUnread={unreadActivity} onOpenActivity={()=>setProfileActivity(true)} onBackActivity={()=>setProfileActivity(false)}
+       activityUnread={unreadActivity} onOpenActivity={()=>{if(token)void logMemberActivity(token,'module.open','profile.activity','iphone');setProfileActivity(true);}} onBackActivity={()=>setProfileActivity(false)}
        activityContent={profileActivity&&profile.phase!=='missing'?<Suspense fallback={<p>Cargando actividad…</p>}><MemberNotices activity={activity} scope="activity" token={token}/></Suspense>:null}/>}
   </div>;
 }

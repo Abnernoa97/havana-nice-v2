@@ -1,5 +1,5 @@
-import {useCallback,useEffect,useState,type CSSProperties} from 'react';
-import type {MemberStory} from '@havana/shared';
+import {useCallback,useEffect,useRef,useState,type CSSProperties} from 'react';
+import {logMemberActivity,type MemberStory} from '@havana/shared';
 import StoryConversationPanel from './StoryConversationPanel';
 import StoryReactionShower,{type StoryReactionBurst} from './StoryReactionShower';
 import {useStoryPlayback} from './useStoryPlayback';
@@ -35,6 +35,7 @@ export default function MemberStoryViewer({items,myId,token,refreshVersion,
  const isReady=loadedKey===sourceKey;
  const failedPhoto=failedKey===sourceKey;
  const currentId=item?.id;
+ const audited=useRef(new Set<string>());
  const photoLoaded=useCallback((id:string,url:string)=>{
   photo.markDisplayed(id,url);setLoadedKey(id+':'+url);
  },[photo.markDisplayed]);
@@ -53,6 +54,10 @@ export default function MemberStoryViewer({items,myId,token,refreshVersion,
  useEffect(()=>{
   if(item&&isReady)onViewed(item.id);
  },[item?.id,isReady,onViewed]);
+ useEffect(()=>{
+  if(!currentId||!isReady||hidden||document.hidden||audited.current.has(currentId))return;
+  audited.current.add(currentId);void logMemberActivity(token,'module.open','story.view:'+currentId,'iphone');
+ },[token,currentId,isReady,hidden]);
  // Optional persistence begins only after the current photo is visible.
  useEffect(()=>{
   if(!item||!isReady||photo.url.startsWith('blob:'))return;

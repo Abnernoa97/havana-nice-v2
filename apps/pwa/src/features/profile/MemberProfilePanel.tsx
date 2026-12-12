@@ -33,6 +33,7 @@ export default function MemberProfilePanel({name,photo,required,saving,error,onU
    </div>
    <h2>{required?'Tu foto de perfil':'Mi perfil'}</h2>
    <p>{required?('Hola, '+name+'. Agrega tu fotografía para comenzar.'):'Tu foto será visible para el equipo.'}</p>
+   <p>Administración registra accesos y acciones dentro de esta aplicación para el seguimiento del equipo.</p>
    <input ref={picker} type="file" accept="image/*" className="hn-profile-file"
     onChange={select} aria-label="Elegir fotografía de perfil"/>
    <button type="button" disabled={saving} className="hn-profile-select"

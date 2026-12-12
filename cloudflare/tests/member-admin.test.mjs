@@ -231,3 +231,22 @@ test('member history supports bounded stable cursors, validated filters and real
  assert.equal((await handler(e,'GET',url+'&from=20&to=10')).status,400);
  assert.equal((await handler(e,'GET',url+'&cursor=bad')).status,400);
 });
+
+
+test('member activity resolves assigned calendar and album metadata from authorized server records',async()=>{
+ const {handleMemberActivity}=await import('../src/modules/admin/member-activity.js');
+ const id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',writes=[];let allowed=true;
+ const DB={prepare:sql=>({bind:(...args)=>({first:async()=>{
+  if(sql.includes('JOIN calendar_event_recipients'))return allowed&&args[0]===id&&args[1]===actor?{title:'Ensayo'}:null;
+  if(sql.includes('FROM member_stories'))return args[0]===id?{display_name:'Fer'}:null;
+  if(sql.includes('FROM chat_members'))return args[0]===actor?{display_name:'Orly'}:null;
+  if(sql.startsWith('SELECT occurred_at'))return null;throw Error(sql);
+ },run:async()=>{writes.push(args);return {};}})})};
+ const log=async(target,auth=true)=>{const req=new Request(BASE+'/api/member/activity',{method:'POST',body:JSON.stringify({type:'module.open',target})});const res=await handleMemberActivity(req,{DB},new URL(req.url),'',(body,status=200)=>Response.json(body,{status}),async()=>auth?{actorId:actor}:null);return res.status;};
+ assert.equal(await log('calendar.event:'+id),201);assert.equal(writes[0][4],'calendar.event:Ensayo');
+ allowed=false;assert.equal(await log('calendar.event:'+id),404);
+ assert.equal(await log('story.view:'+id),201);assert.equal(writes[1][4],'story.view:Fer');
+ assert.equal(await log('family.album:'+actor),201);assert.equal(writes[2][4],'family.album:Orly');
+ assert.equal(await log('book'),201);assert.equal(await log('profile',false),401);assert.equal(await log('arbitrary text'),400);
+ assert.equal(writes.length,4);
+});

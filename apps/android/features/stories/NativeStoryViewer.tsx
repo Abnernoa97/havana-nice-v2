@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Animated,AppState,Image,Modal,Platform,Pressable,StatusBar,StyleSheet,Text,View} from 'react-native';
-import {STORY_PLAYBACK_MS,type MemberStory} from '@havana/shared';
+import {logMemberActivity,STORY_PLAYBACK_MS,type MemberStory} from '@havana/shared';
 import NativeStoryPhoto from './NativeStoryPhoto';
 import {retainedStoryPhoto,warmRetainedStoryPhoto,discardRetainedStoryPhoto} from '../../storage/storyPhotoCache';
 import NativeStoryConversation from './NativeStoryConversation';
@@ -23,6 +23,7 @@ export default function NativeStoryViewer({stories,actorId,token,version,
  const progress=useRef(new Animated.Value(0)).current;
  const elapsed=useRef(0),lastId=useRef('');
  const viewed=useRef(new Set<string>());
+ const audited=useRef(new Set<string>());
  const current=stories[Math.min(position,stories.length-1)];
  const local=useMemo(()=>current?retainedStoryPhoto(current,actorId):null,[current?.id,current?.createdAt,current?.expiresAt,actorId]);
  const [badLocal,setBadLocal]=useState<string|null>(null);
@@ -40,6 +41,11 @@ export default function NativeStoryViewer({stories,actorId,token,version,
    onViewed(current.id);
   }
  };
+ useEffect(()=>{
+  const id=current?.id;
+  if(!id||readyStoryId!==id||!foreground||AppState.currentState!=='active'||audited.current.has(id))return;
+  audited.current.add(id);void logMemberActivity(token,'module.open','story.view:'+id,'android');
+ },[token,current?.id,readyStoryId,foreground]);
  const goNext=useCallback(()=>{
   if(position>=stories.length-1){onClose();return;}
   setPosition(v=>Math.min(v+1,stories.length-1));

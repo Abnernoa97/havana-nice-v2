@@ -56,10 +56,16 @@ function groupedDays(events:AdminMemberHistory['events']){
 }
 const modules:Record<string,string>={
  home:'Inicio',chat:'Chat',calendar:'Calendario',repertoire:'Repertorio',
- family:'Familia',audio:'Audio',notices:'Notificaciones',musicians:'Músicos'
+ family:'Familia',audio:'Audio',notices:'Notificaciones',musicians:'Músicos',book:'BOOK 3D',profile:'Mi perfil','profile.activity':'Mi actividad'
 };
 function actionLabel(item:AdminMemberHistory['events'][number]):string{
- if(item.event_type==='module.open')return 'Abrió '+(modules[item.detail||'']||item.detail||'una sección');
+ if(item.event_type==='module.open'){
+  const detail=item.detail||'';
+  if(detail.startsWith('calendar.event:'))return 'Consultó evento: '+detail.slice(15);
+  if(detail.startsWith('story.view:'))return 'Vio estado de '+detail.slice(11);
+  if(detail.startsWith('family.album:'))return 'Abrió álbum de '+detail.slice(13);
+  return 'Abrió '+(modules[detail]||detail||'una sección');
+ }
  if(item.event_type==='audio.play')return 'Inició reproducción: '+(item.detail||'audio');
  if(item.event_type==='login')return 'Inició sesión';
  if(item.event_type==='connect')return 'Conectó al Chat';

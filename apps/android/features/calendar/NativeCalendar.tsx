@@ -1,6 +1,6 @@
 import React,{useEffect,useState,useSyncExternalStore} from 'react';
 import {LayoutAnimation,Linking,Platform,Pressable,StyleSheet,Text,UIManager,View} from 'react-native';
-import {getCalendarEvents,getEventRepertoire,calendarDate,calendarEventCompleted,safeCalendarMapUrl,safeRepertoireLink,HAVANA_V2_DEV_API_BASE_URL,type CalendarEvent,type RepertoireEventItem} from '@havana/shared';
+import {logMemberActivity,getCalendarEvents,getEventRepertoire,calendarDate,calendarEventCompleted,safeCalendarMapUrl,safeRepertoireLink,HAVANA_V2_DEV_API_BASE_URL,type CalendarEvent,type RepertoireEventItem} from '@havana/shared';
 import {nativeCatalogCache} from '../../storage/memberCatalogCache';
 import {NativeButtonLight} from '../shared/NativeEmeraldMotion';
 import NativeBook from '../book/NativeBook';
@@ -62,7 +62,7 @@ export default function NativeCalendar({token,calendarRevision=0,list}:{token:st
     <Pressable accessibilityRole="button" accessibilityLabel={'Detalles de '+item.title}
      accessibilityState={{expanded:open===item.id}}
      onPress={()=>{LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setOpen(value=>value===item.id?null:item.id);}} style={styles.head}>
+      if(open!==item.id)void logMemberActivity(token,'module.open','calendar.event:'+item.id,'android');setOpen(value=>value===item.id?null:item.id);}} style={styles.head}>
      <View style={styles.headText}><Text style={styles.date}>{calendarDate(item.date)}</Text>
       <Text style={styles.title}>{item.title}</Text>
       {!!item.venue&&<Text style={styles.venue}>{item.venue}</Text>}

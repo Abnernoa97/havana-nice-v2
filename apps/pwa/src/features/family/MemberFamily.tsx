@@ -1,5 +1,5 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
-import {familyAlbumCount,getFamilyDirectory,getFamilyAlbumMedia,type FamilyDirectory,type FamilyAlbum,type FamilyMediaItem} from '@havana/shared';
+import {logMemberActivity,familyAlbumCount,getFamilyDirectory,getFamilyAlbumMedia,type FamilyDirectory,type FamilyAlbum,type FamilyMediaItem} from '@havana/shared';
 import PrivateThumbnail from '../shared/PrivateThumbnail';
 import FamilyMediaGallery,{familyPrivateMediaUrl} from './FamilyMediaGallery';
 import {useFamilyLive} from '../../services/use-family-live';
@@ -136,7 +136,7 @@ export default function MemberFamily({token}:{token:string}){
   </>:<>
    {directory?.albums.length?<div className="hn-family-grid">
     {directory.albums.map((person,index)=><FamilyAlbumCard key={person.actorId} album={person} token={token}
-     loading={familyCoverLoadPriority(index)} onOpen={()=>setSelected(person.actorId)}/>)}
+     loading={familyCoverLoadPriority(index)} onOpen={()=>{void logMemberActivity(token,'module.open','family.album:'+person.actorId,'iphone');setSelected(person.actorId);}}/>)}
    </div>:<p className="hn-family-empty">No hay integrantes autorizados para mostrar.</p>}
    <div className="hn-family-inline-book" aria-label="Revista de Familia HAVANA NICE">
     <Suspense fallback={<p className="hn-family-empty" role="status">Abriendo revista…</p>}>
