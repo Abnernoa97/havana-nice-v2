@@ -35,3 +35,19 @@ test('PWA distinguishes unsupported Android contexts from iOS Home Screen requir
  assert.match(worker,/caches\.delete/);
  assert.doesNotMatch(worker,/auth_token|localStorage\.clear\(/);
 });
+
+test('iPhone consent is presented on authorized entry, with one shared push owner and a direct user gesture',()=>{
+ const shell=read('apps/pwa/src/features/chat/PwaChatSurface.tsx');
+ const hook=read('apps/pwa/src/features/notices/usePwaPush.ts');
+ const visual=read('apps/pwa/src/app/VisualApp.tsx');
+ const ui=read('apps/pwa/src/features/notices/MemberNotices.tsx');
+ assert.match(shell,/usePwaPush\(readerRoute\?undefined:session\?\.token\)/);
+ assert.match(shell,/needsPushConsent=!!session&&!readerRoute&&!restoringAccess&&!pushDeferred&&push\.state==='ready'/);
+ assert.match(shell,/onClick=\{\(\)=>\{setPushDeferred\(true\);void push\.enable\(\);\}\}/);
+ assert.match(shell,/Ahora no/);
+ assert.match(hook,/Notification\.permission==='granted'\?Promise\.resolve\('granted'\):Notification\.requestPermission\(\)/);
+ assert.match(hook,/await bind\(token,restored\)/);
+ assert.match(hook,/if\(currentToken\.current!==token\)return/);
+ assert.match(visual,/<MemberNotices token=\{token\} calendarRevision=\{calendarRevision\} push=\{push\}/);
+ assert.doesNotMatch(ui,/usePwaPush\(|push\.disable\(|>Desactivar</);
+});

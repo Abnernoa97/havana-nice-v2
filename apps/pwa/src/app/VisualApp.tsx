@@ -4,6 +4,7 @@ import MemberProfilePanel from '../features/profile/MemberProfilePanel';
 import PrivateProfileAvatar from '../features/profile/PrivateProfileAvatar';
 import '../features/profile/profile.css';
 import {usePwaUnreadNotices} from '../features/notices/usePwaUnreadNotices';
+import type {PwaPushControl} from '../features/notices/usePwaPush';
 import {MEMBER_MODULES,type MemberScreen} from '@havana/shared';
 // Each module is a separate on-demand production chunk. The HOME shell and
 // existing authorized session stay mounted; no routes, APIs or data flow change.
@@ -22,6 +23,7 @@ type Props={
   preview?:boolean;
   token?:string;
   calendarRevision?:number;
+  push?:PwaPushControl;
   actorId?:string;
 };
 const notes:Record<Exclude<MemberScreen,'chat'|'home'>,string>={
@@ -34,7 +36,7 @@ const notes:Record<Exclude<MemberScreen,'chat'|'home'>,string>={
 };
 // Reuses the existing visual shell for the member HOME after successful login.
 // /visual.html remains presentation-only; it cannot open Chat or issue a session.
-function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,calendarRevision=0}:Props){
+function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,calendarRevision=0,push}:Props){
   const [profileOpen,setProfileOpen]=useState(false);
   const [audioOpened,setAudioOpened]=useState(active==='audio'||active==='home');
   const [storyEpoch,setStoryEpoch]=useState(0);
@@ -132,7 +134,7 @@ function VisualApp({displayName,active,onNavigate,preview=false,token,actorId,ca
             screen==='repertoire'&&token?<MemberRepertoire token={token}/>:
             screen==='musicians'&&token?<MemberMusicians token={token}/>:
             screen==='family'&&token?<MemberFamily token={token}/>:
-            screen==='notices'&&token?<MemberNotices token={token} calendarRevision={calendarRevision}/>:
+            screen==='notices'&&token&&push?<MemberNotices token={token} calendarRevision={calendarRevision} push={push}/>:
             screen==='audio'?null:
             <div className="visual-empty">
              <span className="visual-empty-icon" aria-hidden="true">◇</span>

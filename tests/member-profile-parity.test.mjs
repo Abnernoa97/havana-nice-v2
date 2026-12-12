@@ -48,3 +48,15 @@ test('Notifications remain bottom, Audio opens from Repertorio, and the top hold
  assert.match(pwa,/retryPhoto/);
  assert.match(read('apps/pwa/src/features/home/TeamStoriesStrip.tsx'),/PrivateProfileAvatar/);
 });
+
+test('Android accepts decodable images and converts them to the unchanged private JPEG avatar contract',()=>{
+ const native=read('apps/android/features/profile/useNativeMemberProfile.ts');
+ assert.match(native,/mediaTypes:\['images'\]/);
+ assert.doesNotMatch(native,/asset\.mimeType|Elige una fotografía JPG/);
+ assert.match(native,/ImageManipulator\.manipulateAsync\(asset\.uri,actions,\{compress:\.84,format:ImageManipulator\.SaveFormat\.JPEG\}/);
+ assert.match(native,/resize:\{width:512,height:512\}/);
+ assert.match(native,/file\.size>1_500_000/);
+ assert.match(native,/'Content-Type':'image\/jpeg'/);
+ assert.match(native,/if\(prepared\?\.exists\)prepared\.delete\(\)/);
+ assert.doesNotMatch(native,/original\.delete\(/);
+});

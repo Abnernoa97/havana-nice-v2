@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {AppState} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import {File,UploadType} from 'expo-file-system';
 import {getMusicianDirectory,getTeamProfiles,MemberProfileApiError,
  HAVANA_V2_DEV_API_BASE_URL as API,openFamilyRealtime,FAMILY_WS_HANDSHAKE_TIMEOUT_MS,
@@ -96,21 +97,32 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
  const choosePhoto=useCallback(async()=>{
   if(saving)return;
   setError('');
+  setSaving(true);
+  let prepared:File|undefined;
   try{
    const perm=await ImagePicker.requestMediaLibraryPermissionsAsync();
    if(!perm.granted)throw Error('Permite el acceso a tus fotografías.');
    const result=await ImagePicker.launchImageLibraryAsync({
     mediaTypes:['images'],allowsMultipleSelection:false,allowsEditing:true,
-    aspect:[1,1],quality:0.16
+    aspect:[1,1],quality:1
    });
    if(result.canceled||!result.assets?.length)return;
    const asset=result.assets[0]!;
-   const file=new File(asset.uri);
-   if(!file.exists)throw Error('No se pudo abrir la fotografía.');
-   const mime=(asset.mimeType||'image/jpeg').toLowerCase();
-   if(mime!=='image/jpeg')throw Error('Elige una fotografía JPG para tu perfil.');
-   if(!file.size||file.size>1_500_000)throw Error('La foto es demasiado grande. Prueba otra.');
-   setSaving(true);
+   const original=new File(asset.uri);
+   if(!original.exists)throw Error('No se pudo abrir la fotografía.');
+   // Any image the Android picker/decoder supports is accepted, then normalized
+   // to the existing secure 512px JPEG avatar contract (never alter the original).
+   let result:ImageManipulator.ImageResult;
+   try{
+    const side=Math.min(asset.width,asset.height);
+    const actions:ImageManipulator.Action[]=side>0&&asset.width!==asset.height?
+     [{crop:{originX:Math.floor((asset.width-side)/2),originY:Math.floor((asset.height-side)/2),width:side,height:side}},{resize:{width:512,height:512}}]:
+     [{resize:{width:512,height:512}}];
+    result=await ImageManipulator.manipulateAsync(asset.uri,actions,{compress:.84,format:ImageManipulator.SaveFormat.JPEG});
+   }catch{throw Error('No se pudo preparar esta imagen. Elige otra fotografía.');}
+   const file=new File(result.uri);prepared=file;
+   if(!file.exists||!file.size||file.size>1_500_000||file.type!=='image/jpeg')
+    throw Error('No se pudo preparar la fotografía para tu perfil.');
    const task=file.createUploadTask(API+'/api/profile/me/photo',{
     httpMethod:'PUT',uploadType:UploadType.BINARY_CONTENT,
     headers:{Authorization:'Bearer '+token,'Content-Type':'image/jpeg','Content-Length':String(file.size)}
@@ -125,7 +137,7 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
    }finally{task.release();}
    await refresh();
   }catch(e){setError(e instanceof Error?e.message:'No se pudo seleccionar la foto.');}
-  finally{setSaving(false);}
+  finally{try{if(prepared?.exists)prepared.delete();}catch{}setSaving(false);}
  },[token,saving,refresh]);
  const own=profiles.find(p=>p.actorId===actorId);
  return {profiles,own,phase,error,saving,choosePhoto,refresh,liveVersion};

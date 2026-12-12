@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {HAVANA_V2_DEV_API_BASE_URL as API} from '@havana/shared';
 
 // A single browser PushSubscription belongs to this installed PWA. It is
@@ -80,13 +80,16 @@ async function bind(token:string,subscription:PushSubscription){
   body:JSON.stringify({platform:'webpush',subscription:subscription.toJSON()})});
  if(!response.ok)throw Error('No se pudo registrar este teléfono.');
 }
-export function usePwaPush(token:string){
+export function usePwaPush(token:string|undefined){
+ const currentToken=useRef(token);currentToken.current=token;
+ const enabling=useRef(false);
  const [state,setState]=useState<PushState>('checking');
  const [error,setError]=useState('');
  const [testStatus,setTestStatus]=useState('');
  const [publicKey,setPublicKey]=useState<string|null>(null);
  useEffect(()=>{
   let active=true;setError('');setTestStatus('');setPublicKey(null);setState('checking');
+  if(!token)return()=>{active=false;};
   if(!supported()){setState('unavailable');return()=>{active=false;};}
   void (async()=>{
    try{
@@ -105,9 +108,15 @@ export function usePwaPush(token:string){
     }
     const subscription=await registration.pushManager.getSubscription();
     if(!active)return;
-    if(subscription&&Notification.permission==='granted'){
-     await bind(token,subscription);
-     if(active)setState('enabled');
+    if(Notification.permission==='granted'){
+     // Restore an already authorized subscription automatically when possible.
+     try{
+      const restored=subscription||await registration.pushManager.subscribe({
+       userVisibleOnly:true,applicationServerKey:keyBytes(opts.publicKey)});
+      if(!active||currentToken.current!==token)return;
+      await bind(token,restored);
+      if(active)setState('enabled');
+     }catch{if(active)setState('ready');}
     }else setState('ready');
    }catch{
     if(active){setState('pending');setError('Configuración push no disponible.');}
@@ -116,40 +125,29 @@ export function usePwaPush(token:string){
   return()=>{active=false;};
  },[token]);
  const enable=useCallback(async()=>{
-  if(!supported()||!publicKey)return;
-  // Keep permission request directly inside the user's button gesture;
-  // installed iPhone PWAs reject delayed/background permission prompts.
-  const ask=Notification.requestPermission();
+  if(!token||!supported()||!publicKey||enabling.current)return;
+  enabling.current=true;
+  // The native permission request must run synchronously in the initial button gesture.
   setState('checking');setError('');
   try{
-   if(await ask!=='granted'){setState('blocked');return;}
+   const ask=Notification.permission==='granted'?Promise.resolve('granted'):Notification.requestPermission();
+   const permission=await ask;
+   if(currentToken.current!==token)return;
+   if(permission!=='granted'){setState(permission==='denied'?'blocked':'ready');return;}
    const registration=await navigator.serviceWorker.ready;
+   if(currentToken.current!==token)return;
    const subscription=await registration.pushManager.getSubscription()||
     await registration.pushManager.subscribe({
      userVisibleOnly:true,applicationServerKey:keyBytes(publicKey)});
+   if(currentToken.current!==token)return;
    await bind(token,subscription);
-   setState('enabled');
+   if(currentToken.current===token)setState('enabled');
   }catch{
-   setState('error');setError('No se pudo activar. Comprueba los permisos de notificaciones.');
-  }
+   if(currentToken.current===token){setState('error');setError('No se pudo activar. Comprueba los permisos de notificaciones.');}
+  }finally{enabling.current=false;}
  },[token,publicKey]);
- const disable=useCallback(async()=>{
-  if(!supported())return;
-  setError('');
-  try{
-   const registration=await navigator.serviceWorker.ready;
-   const subscription=await registration.pushManager.getSubscription();
-   if(subscription){
-    const response=await fetch(API+'/api/push/devices',{method:'DELETE',
-     headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-     body:JSON.stringify({platform:'webpush',endpoint:subscription.endpoint})});
-    if(!response.ok)throw Error('No se pudo desvincular');
-    await subscription.unsubscribe();
-   }
-   setState('ready');
-  }catch{setError('No se pudieron desactivar las notificaciones.');}
- },[token]);
  const test=useCallback(async()=>{
+  if(!token||state!=='enabled')return;
   setTestStatus('');
   try{
    const reply=await fetch(API+'/api/push/test',{
@@ -158,6 +156,8 @@ export function usePwaPush(token:string){
    if(!reply.ok)throw Error('No se pudo programar la prueba.');
    setTestStatus('Prueba programada. Bloquea el teléfono para comprobarla.');
   }catch{setTestStatus('No se pudo programar la prueba. Intenta más tarde.');}
- },[token]);
- return {state,error,enable,disable,test,testStatus};
+ },[token,state]);
+ return {state,error,enable,test,testStatus};
 }
+
+export type PwaPushControl=ReturnType<typeof usePwaPush>;

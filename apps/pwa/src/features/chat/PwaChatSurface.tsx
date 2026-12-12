@@ -1,4 +1,6 @@
-import {lazy,Suspense,useLayoutEffect,useEffect,useRef} from 'react';
+import {lazy,Suspense,useLayoutEffect,useEffect,useRef,useState} from 'react';
+import {usePwaPush} from '../notices/usePwaPush';
+import '../profile/profile.css';
 import {getChatMenuState,logMemberActivity} from '@havana/shared';
 import type {PwaChatUI} from './usePwaChatController';
 import ChatTimeline from './ChatTimeline';
@@ -28,6 +30,10 @@ export default function PwaChatSurface({ui}:{ui:PwaChatUI}){
   send,draft,draftInput,typeText,openCamera
   }=ui;
   const calendarSignals=useMemberCalendarSignals(session?.token);
+  const push=usePwaPush(readerRoute?undefined:session?.token);
+  const [pushDeferred,setPushDeferred]=useState(false);
+  useEffect(()=>{setPushDeferred(false);},[session?.token]);
+  const needsPushConsent=!!session&&!readerRoute&&!restoringAccess&&!pushDeferred&&push.state==='ready';
   const priorPrivateSession=useRef(session?.token);
   useEffect(()=>{
    const prior=priorPrivateSession.current;
@@ -60,13 +66,21 @@ export default function PwaChatSurface({ui}:{ui:PwaChatUI}){
     });
   return (
     <>
+      {needsPushConsent&&<div className="hn-initial-push-overlay" role="dialog" aria-modal="true" aria-label="Activar avisos del equipo">
+       <section className="hn-profile-card">
+        <h2>Activa tus notificaciones</h2>
+        <p>Recibe los mensajes y novedades del equipo, incluso con el teléfono bloqueado.</p>
+        <button type="button" className="hn-profile-select" onClick={()=>{setPushDeferred(true);void push.enable();}}>Activar notificaciones</button>
+        <button type="button" className="hn-initial-push-later" onClick={()=>setPushDeferred(true)}>Ahora no</button>
+       </section>
+      </div>}
       {session&&calendarSignals.notice&&<button type="button"
        className="hn-calendar-live-alert" role="status"
        onClick={calendarSignals.dismiss}>HAVANANICE-CALENDARIO📆</button>}
       {session&&activeScreen!=='chat'&&<Suspense fallback={<div className="visual-shell" role="status">Abriendo espacio del equipo…</div>}>
         {readerRoute?<PwaReaderRoute token={session.token} route={readerRoute} onClose={closeReader}/>:
          <VisualApp displayName={session.displayName} actorId={session.actorId}
-          active={activeScreen} token={session.token} calendarRevision={calendarSignals.revision} onNavigate={navigateTo}/>}
+          active={activeScreen} token={session.token} calendarRevision={calendarSignals.revision} onNavigate={navigateTo} push={push}/>}
       </Suspense>}
       {(!session||activeScreen==='chat')&&<div className="member-chat-visible">
     <main className="chat-app" onTouchStart={event=>{

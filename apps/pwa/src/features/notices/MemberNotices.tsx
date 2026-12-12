@@ -2,15 +2,14 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {getMemberNotices,markMemberNoticesRead,memberNoticeMessage,
  type MemberNotice,MemberNoticeApiError} from '@havana/shared';
 import {useFamilyLive} from '../../services/use-family-live';
-import {usePwaPush,pwaPushUnavailableMessage,pwaPushDiagnostics} from './usePwaPush';
+import {pwaPushUnavailableMessage,pwaPushDiagnostics,type PwaPushControl} from './usePwaPush';
 import './member-notices.css';
 
-export default function MemberNotices({token,calendarRevision=0}:{token:string;calendarRevision?:number}){
+export default function MemberNotices({token,calendarRevision=0,push}:{token:string;calendarRevision?:number;push:PwaPushControl}){
  const [items,setItems]=useState<MemberNotice[]>([]);
  const [unread,setUnread]=useState(0);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
- const push=usePwaPush(token);
  const request=useRef(0);
  const refresh=useCallback(async()=>{
   const id=++request.current;
@@ -46,7 +45,6 @@ export default function MemberNotices({token,calendarRevision=0}:{token:string;c
    {push.state==='enabled'?<>
     <span>Notificaciones del teléfono activadas</span>
     <button type="button" onClick={()=>void push.test()}>Probar aviso</button>
-    <button type="button" onClick={()=>void push.disable()}>Desactivar</button>
    </>:push.state==='ready'?<>
     <span>Recibe las novedades del equipo incluso con la aplicación cerrada.</span>
     <button type="button" onClick={()=>void push.enable()}>Activar notificaciones</button>

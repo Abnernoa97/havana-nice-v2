@@ -48,7 +48,7 @@ test('Both notification tabs use one authenticated contract and the existing Fam
  const worker=read('cloudflare/src/index.ts');
  const handler=read('cloudflare/src/modules/notices/member-notifications.js');
  assert.match(read('apps/android/app/NativeMemberHome.tsx'),/<NativeNotices activity=\{activity\} push=\{push\}/);
- assert.match(read('apps/pwa/src/app/VisualApp.tsx'),/<MemberNotices token=\{token\} calendarRevision=\{calendarRevision\}/);
+ assert.match(read('apps/pwa/src/app/VisualApp.tsx'),/<MemberNotices token=\{token\} calendarRevision=\{calendarRevision\} push=\{push\}/);
  const inboxHook=read('apps/android/features/notices/useNativeUnreadNotices.ts');
  assert.match(inboxHook,/getMemberNotices\(token,API,signal\)/);
  assert.match(inboxHook,/markMemberNoticesRead\(token,id\)/);
