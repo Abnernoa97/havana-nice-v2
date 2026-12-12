@@ -4,6 +4,28 @@ type Media=NonNullable<ChatMessage['media']>;
 
 const MAX_ORIGINAL_IMAGE_BYTES=100*1024*1024;
 const pendingPhotos=new Map<string,Promise<string>>();
+// Keep verified originals only; no eviction of drafts or other app files.
+// No up-front allocation. The established transient cache remains the fallback.
+const PERSISTENT_BUDGET=512*1024*1024;
+const FREE_RESERVE=256*1024*1024;
+const PERSISTENT_PREFIX='hn-v2-chat-retained-v1-';
+let retainedBytes:number|undefined;
+const ownerScope=(actorId:string)=>/^[A-Za-z0-9:_-]{1,64}$/.test(actorId)?
+ actorId.replace(/_/g,'_u').replace(/:/g,'_c'):'';
+function reservePersistentPhoto(bytes:number):boolean{
+ try{
+  if(!Number.isSafeInteger(bytes)||bytes<=0||Paths.availableDiskSpace<bytes+FREE_RESERVE)return false;
+  if(retainedBytes===undefined){
+   retainedBytes=Paths.document.list().reduce((sum,entry)=>
+    sum+(entry instanceof File&&entry.name.startsWith(PERSISTENT_PREFIX)?entry.size||0:0),0);
+  }
+  if(retainedBytes+bytes>PERSISTENT_BUDGET)return false;
+  retainedBytes+=bytes;return true;
+ }catch{return false;}
+}
+function releasePersistentReservation(bytes:number){
+ if(retainedBytes!==undefined)retainedBytes=Math.max(0,retainedBytes-bytes);
+}
 const PARTIAL_TRANSFER_TTL=24*60*60*1000;
 let lastPartialTransferSweep=0;
 
@@ -25,19 +47,54 @@ function pruneAbandonedPhotoTransfers(){
 }
 
 const identifier=(value:string)=>value.replace(/[^0-9a-f-]/gi,'').slice(0,36);
-export const photoPath=(media:Media)=>{const ext=media.mimeType==='image/png'?'png':media.mimeType==='image/webp'?'webp':media.mimeType==='image/heic'||media.mimeType==='image/heif'?'heic':'jpg';return new File(Paths.cache,'hn-v2-chat-photo-'+identifier(media.assetId)+'-'+media.sizeBytes+'.'+ext);};
+const legacyPhotoPath=(media:Media)=>{const ext=media.mimeType==='image/png'?'png':media.mimeType==='image/webp'?'webp':media.mimeType==='image/heic'||media.mimeType==='image/heif'?'heic':'jpg';return new File(Paths.cache,'hn-v2-chat-photo-'+identifier(media.assetId)+'-'+media.sizeBytes+'.'+ext);};
+function persistentPhotoPath(media:Media,actorId:string):File|null{
+ const owner=ownerScope(actorId);
+ if(!owner)return null;
+ return new File(Paths.document,PERSISTENT_PREFIX+owner+'--'+legacyPhotoPath(media).name);
+}
+export function photoPath(media:Media,actorId=''):File{
+ try{
+  const kept=persistentPhotoPath(media,actorId);
+  if(kept?.exists&&kept.size===media.sizeBytes)return kept;
+ }catch{/* Keep the previous fast path available. */}
+ return legacyPhotoPath(media);
+}
+async function commitVerifiedPhoto(media:Media,source:File,actorId:string):Promise<string>{
+ let kept:File|null=null;
+ try{kept=persistentPhotoPath(media,actorId);}catch{}
+ if(kept&&reservePersistentPhoto(media.sizeBytes)){
+  let retained=false;
+  try{
+   if(kept.exists){
+    if(kept.size===media.sizeBytes){releasePersistentReservation(media.sizeBytes);retained=true;return kept.uri;}
+   }else{
+    await source.move(kept);
+    if(kept.exists&&kept.size===media.sizeBytes){retained=true;return kept.uri;}
+   }
+  }catch{/* A storage failure must not change the established cache path. */}
+  finally{if(!retained)releasePersistentReservation(media.sizeBytes);}
+ }
+ const cached=legacyPhotoPath(media);
+ if(cached.exists&&cached.size===media.sizeBytes)return cached.uri;
+ if(cached.exists)cached.delete();
+ if(!source.exists||source.size!==media.sizeBytes)throw Error('No se recibió la fotografía completa');
+ await source.move(cached);
+ if(!cached.exists||cached.size!==media.sizeBytes)throw Error('No se verificó la fotografía original');
+ return cached.uri;
+}
 
 // The private app cache is best effort: no Google credentials, device tokens or
 // private signed URLs are persisted. Complete originals are atomic on disk.
 // A failed/partial download is NEVER opened as a photograph.
-export async function cacheWholePhoto(media:Media,remoteUrl:string){
+export async function cacheWholePhoto(media:Media,remoteUrl:string,actorId=''){
  if(media.sizeBytes<=0||media.sizeBytes>MAX_ORIGINAL_IMAGE_BYTES)
   throw Error('Fotografía no admitida');
- const key=identifier(media.assetId)+':'+media.sizeBytes;
+ const key=actorId+'|'+identifier(media.assetId)+':'+media.sizeBytes;
  const existing=pendingPhotos.get(key);
  if(existing)return existing;
  const work=(async()=>{
-  const cached=photoPath(media);
+  const cached=photoPath(media,actorId);
   if(cached.exists&&cached.size===media.sizeBytes)return cached.uri;
   if(cached.exists)cached.delete();
   pruneAbandonedPhotoTransfers();
@@ -46,12 +103,9 @@ export async function cacheWholePhoto(media:Media,remoteUrl:string){
    const finished=await File.downloadFileAsync(remoteUrl,temporary,{idempotent:true});
    if(!finished.exists||finished.size!==media.sizeBytes)
     throw Error('No se recibió la fotografía completa');
-   await finished.move(cached);
-   if(!cached.exists||cached.size!==media.sizeBytes)
-    throw Error('No se verificó la fotografía original');
-   return cached.uri;
+   return await commitVerifiedPhoto(media,finished,actorId);
   }catch(error){
-   if(temporary.exists)temporary.delete();
+   if(temporary.exists&&temporary.name.startsWith('hn-v2-photo-transfer-'))temporary.delete();
    throw error;
   }
  })();
@@ -62,12 +116,12 @@ export async function cacheWholePhoto(media:Media,remoteUrl:string){
 
 
 // Seed only a server-confirmed sender photo; preserve the selected original.
-export async function seedConfirmedNativePhoto(media:Media,uri:string):Promise<void>{
+export async function seedConfirmedNativePhoto(media:Media,uri:string,actorId=''):Promise<void>{
  if(media.kind!=='photo'||media.sizeBytes<=0||media.sizeBytes>10*1024*1024)return;
- const key=identifier(media.assetId)+':'+media.sizeBytes;
+ const key=actorId+'|'+identifier(media.assetId)+':'+media.sizeBytes;
  if(pendingPhotos.has(key))return;
  const work=(async()=>{
-  const cached=photoPath(media);
+  const cached=photoPath(media,actorId);
   if(cached.exists&&cached.size===media.sizeBytes)return cached.uri;
   if(cached.exists)cached.delete();
   const source=new File(uri);
@@ -76,10 +130,8 @@ export async function seedConfirmedNativePhoto(media:Media,uri:string):Promise<v
   try{
    await source.copy(temporary);
    if(!temporary.exists||temporary.size!==media.sizeBytes)throw Error('Copia incompleta');
-   await temporary.move(cached);
-   if(!cached.exists||cached.size!==media.sizeBytes)throw Error('Copia no verificada');
-   return cached.uri;
-  }finally{if(temporary.exists&&temporary.uri!==cached.uri)try{temporary.delete();}catch{}}
+   return await commitVerifiedPhoto(media,temporary,actorId);
+  }finally{if(temporary.exists&&temporary.name.startsWith('hn-v2-photo-transfer-'))try{temporary.delete();}catch{}}
  })();
  pendingPhotos.set(key,work);
  try{await work;}catch{/* Already committed on R2. */}

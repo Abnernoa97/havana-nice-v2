@@ -30,8 +30,8 @@ test('memory cache evicts least-recently-used preview under a strict byte budget
  assert.equal(CHAT_PREVIEW_MEMORY_LIMIT_BYTES,16*1024*1024);
 });
 test('disk cache has bounded lifetime and storage, never saves full original',()=>{
- assert.equal(CHAT_PREVIEW_DISK_LIMIT_BYTES,48*1024*1024);
- assert.equal(CHAT_PREVIEW_DISK_MAX_ITEMS,80);
+ assert.equal(CHAT_PREVIEW_DISK_LIMIT_BYTES,128*1024*1024);
+ assert.equal(CHAT_PREVIEW_DISK_MAX_ITEMS,320);
  assert.equal(CHAT_PREVIEW_TTL_MS,14*24*60*60*1000);
  const huge=new Blob([new Uint8Array(9*1024*1024)]);
  rememberChatPhotoPreview('memory-test',photo('oversized'),huge);

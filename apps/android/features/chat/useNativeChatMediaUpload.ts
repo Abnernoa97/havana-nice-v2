@@ -138,7 +138,7 @@ export function useNativeChatMediaUpload({
      if(!current())return;
      const ready=preparedItems.get(item.id)??item;
      const media={assetId:result.id,kind:ready.kind,mimeType:ready.mimeType,sizeBytes:ready.sizeBytes,name:ready.name};
-     if(item.kind==='photo')await seedConfirmedNativePhoto(media,item.uri);
+     if(item.kind==='photo')await seedConfirmedNativePhoto(media,item.uri,session.actorId);
      if(!current())return;
      confirmMediaMessage(media,result.seq);
      confirmUploadedMedia(item.id);

@@ -167,7 +167,7 @@ test('PWA keeps a private, bounded preview cache and never stores signed grants'
    hook.indexOf('requestChatMediaUrl(media.assetId,token,controller.signal)'));
  assert.match(hook,/URL\.revokeObjectURL\(previewUrl\)/);
  assert.match(cache,/crypto\.subtle\.digest\('SHA-256'/);
- assert.match(cache,/CHAT_PREVIEW_DISK_LIMIT_BYTES=48\*1024\*1024/);
+ assert.match(cache,/CHAT_PREVIEW_DISK_LIMIT_BYTES=128\*1024\*1024/);
  assert.match(cache,/CHAT_PREVIEW_TTL_MS=14\*24\*60\*60\*1000/);
  assert.doesNotMatch(cache,/localStorage|sessionStorage|remoteUrl|grantUrl/);
 });
@@ -340,4 +340,14 @@ test('Large Android videos enter the queue only after a verified durable native 
  assert.doesNotMatch(stage,/COPY_BUDGET|readBytes|base64|transcod|source.delete/);
  assert.match(store,/items.filter\(item=>item.kind==='photo'&&isNativePendingStaged\(item\)\)/);
  assert.match(surface,/!editing&&mediaPicking&&selectedMedia.length>0/);
+});
+
+test('iPhone preview disk writes are encrypted and recently viewed entries are retained first',()=>{
+ const cache=read('apps/pwa/src/features/chat/chat-photo-thumbnail-cache.ts');
+ assert.match(cache,/crypto\.subtle\.encrypt\(\{name:'AES-GCM',iv\}/);
+ assert.match(cache,/crypto\.subtle\.decrypt\(\{name:'AES-GCM',iv:record\.iv\}/);
+ assert.match(cache,/put\(\{payload,iv,mime:blob\.type,storedAt:Date\.now\(\)\}/);
+ assert.doesNotMatch(cache,/put\(\{blob,storedAt/);
+ assert.match(cache,/entries\.sort\(\(a,b\)=>b\.lastUsed-a\.lastUsed\)/);
+ assert.match(cache,/if\(record\.blob\)void storeChatPhotoPreview/);
 });

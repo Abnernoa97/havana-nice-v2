@@ -239,7 +239,7 @@ test('Native photos and videos run in separate modules with preserved quality',(
   assert.match(photo,/cached\.exists&&cached\.size===media\.sizeBytes/);
   assert.match(photo,/setPhoto\(uri\)/);
   assert.match(photo,/<Modal visible=\{!onOpen&&enlarged&&!!photo\}/);
-  assert.match(photo,/cacheWholePhoto\(media,signed\)/);
+  assert.match(photo,/cacheWholePhoto\(media,signed,session\.actorId\)/);
   assert.match(film,/useVideoPlayer/);
   assert.match(film,/<VideoView player=\{player\} nativeControls/);
   assert.match(film,/surfaceType="surfaceView"/);
@@ -339,10 +339,28 @@ test('Android visual messages are frameless and smaller without changing origina
  assert.match(media,/Math\.min\(250,Math\.floor\(\(screenWidth-36\)\*\.64\)\)/);
  assert.match(photo,/Math\.round\(screenHeight\*\.42\)/);
  assert.match(photo,/resizeMode=\{compact\?'cover':'contain'\}/);
- assert.match(photo,/cacheWholePhoto\(media,signed\)/);
+ assert.match(photo,/cacheWholePhoto\(media,signed,session\.actorId\)/);
  assert.match(surface,/const chatOffline=!!session&&activeScreen==='chat'&&connection!=='en vivo'/);
  assert.match(surface,/setTimeout\(\(\)=>setShowConnectionHint\(true\),15000\)/);
  assert.match(surface,/return\(\)=>clearTimeout\(timer\)/);
  assert.match(surface,/chatOffline&&showConnectionHint\?<Pressable/);
  assert.match(surface,/retryAttempts\.current = 0; connect\(session\)/);
+});
+
+test('Native verified originals may persist without changing transport, quality or drafts',()=>{
+ const cache=read('apps/android/storage/chatPhotoCache.ts');
+ const gallery=read('apps/android/features/chat/NativeChatGallery.tsx');
+ const upload=read('apps/android/features/chat/useNativeChatMediaUpload.ts');
+ assert.match(cache,/PERSISTENT_BUDGET=512\*1024\*1024/);
+ assert.match(cache,/FREE_RESERVE=256\*1024\*1024/);
+ assert.match(cache,/Paths\.availableDiskSpace<bytes\+FREE_RESERVE/);
+ assert.match(cache,/retainedBytes\+bytes>PERSISTENT_BUDGET/);
+ assert.match(cache,/new File\(Paths\.document,PERSISTENT_PREFIX\+owner/);
+ assert.match(cache,/kept\?\.exists&&kept\.size===media\.sizeBytes/);
+ assert.match(cache,/return legacyPhotoPath\(media\)/);
+ assert.match(cache,/return await commitVerifiedPhoto\(media,finished,actorId\)/);
+ assert.match(cache,/return await commitVerifiedPhoto\(media,temporary,actorId\)/);
+ assert.match(gallery,/photoPath\(media,session\.actorId\)/);
+ assert.match(upload,/seedConfirmedNativePhoto\(media,item\.uri,session\.actorId\)/);
+ assert.doesNotMatch(cache,/Paths\.document\.delete|Paths\.cache\.delete|new WebSocket/);
 });

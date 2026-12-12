@@ -85,7 +85,7 @@ test('Native mosaic avoids redundant dimensions and Android photo fade',()=>{
  assert.match(photo,/setPhoto\(uri\);[\s\S]*?if\(compact\)return;[\s\S]*?Image.getSize\(uri/);
  assert.match(photo,/if\(known\)\{setRatio\(known\);return;\}/);
  assert.match(photo,/<Image source=\{\{uri:photo\}\} fadeDuration=\{0\}/);
- assert.match(photo,/cacheWholePhoto\(media,signed\)/);
+ assert.match(photo,/cacheWholePhoto\(media,signed,session\.actorId\)/);
 });
 
 

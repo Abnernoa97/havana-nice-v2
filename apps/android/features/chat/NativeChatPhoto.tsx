@@ -42,14 +42,14 @@ export default function NativeChatPhoto({
      },()=>{if(active){setPhoto('');setError('No se pudo visualizar la fotografía');}});
    };
    void (async()=>{
-     const cached=photoPath(media);
+     const cached=photoPath(media,session.actorId);
      if(cached.exists&&cached.size===media.sizeBytes){
        display(cached.uri);return;
      }
      // Only request a grant when the verified original is not already cached.
      const signed=await requestNativeChatMediaUrl(media.assetId,session.token,abort.signal);
      if(!active||abort.signal.aborted)return;
-     const local=await cacheWholePhoto(media,signed);
+     const local=await cacheWholePhoto(media,signed,session.actorId);
      if(active)display(local);
    })().catch(()=>{if(active&&!abort.signal.aborted)setError('Archivo no disponible');});
    return()=>{active=false;abort.abort();};

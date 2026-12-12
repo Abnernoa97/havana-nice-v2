@@ -17,7 +17,7 @@ function Frame({media,session,warmUrl,onControlsChange}:{media:Media;session:Cha
   setUrl('');setError('');
   void (async()=>{
    if(media.kind==='photo'){
-    const cached=photoPath(media);
+    const cached=photoPath(media,session.actorId);
     if(cached.exists&&cached.size===media.sizeBytes)return cached.uri;
    }
    return warmUrl||await requestNativeChatMediaUrl(media.assetId,session.token,abort.signal);
