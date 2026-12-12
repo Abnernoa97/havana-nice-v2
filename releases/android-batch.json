@@ -1,10 +1,10 @@
 {
   "approved": true,
   "releaseMode": "explicit-batch",
-  "version": "0.0.48",
-  "versionCode": 48,
-  "notes": "O0–O5: centered private notices, fullscreen, iPhone read alerts and header parity; shared Chat persistence, edits, presence and recovery; Admin hooks; cache policy/integrity. Audit 90/90, Pages exact SHA live, unchanged Worker/D1/R2. Physical QA pending; preserve signed 0.0.47.",
-  "foundationRunId": 48935996286,
-  "foundationCommit": "da30c724b0e2eb4d858b87f859b195003fa47704",
-  "workerVersion": "aa4603f4-f23c-496d-8c0b-4a527ff1fc03"
+  "version": "0.0.49",
+  "versionCode": 49,
+  "notes": "ABC: cancelable session checks, 300-message Android history, durable photo/video/voice selections, offline audio and Family directory/covers, R2 expired multipart recovery. HN native notifications and module titles. CI 90/90; exact Worker v116 active with 10 bindings. Physical QA and remaining performance/background targets pending. Preserve 0.0.48.",
+  "foundationRunId": 48943525497,
+  "foundationCommit": "cdd98d64de99fb70e994e6d0e3a9b3cd91691c95",
+  "workerVersion": "9758d7c0-b05f-4490-815d-d81cda3f0e2b"
 }
