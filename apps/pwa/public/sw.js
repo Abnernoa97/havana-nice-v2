@@ -81,7 +81,7 @@ self.addEventListener('push',event=>{
  event.waitUntil(self.registration.showNotification(title,{
   body,icon:'/icons/havana-nice-192.png',badge:'/icons/havana-nice-192.png',
   tag:typeof data.id==='string'?data.id.slice(0,60):kind+':'+targetId,renotify:false,
-  data:{kind,targetId,url:'/?push=notices'}
+  data:{kind,targetId}
  }));
 });
 self.addEventListener('notificationclick',event=>{
@@ -95,6 +95,6 @@ self.addEventListener('notificationclick',event=>{
   if(app){
    await app.focus();
    app.postMessage({type:'havana-push-open',kind:data.kind,targetId:data.targetId});
-  }else await self.clients.openWindow('/?push=notices');
+  }else await self.clients.openWindow('/?push='+encodeURIComponent(typeof data.kind==='string'?data.kind.slice(0,60):'activity'));
  })());
 });

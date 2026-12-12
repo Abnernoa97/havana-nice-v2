@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {parsePwaReaderHash,type MemberScreen,type PwaReaderTarget} from '@havana/shared';
+import {parsePwaReaderHash,memberNoticeDestination,type MemberScreen,type PwaReaderTarget} from '@havana/shared';
 
 // HOME, Chat history and reader hash have a single browser navigation owner.
 // Navigating away only dismisses transient Chat UI; sessions and media survive.
@@ -9,8 +9,7 @@ export function usePwaMemberNavigation({onChatExit}:{onChatExit:()=>void}){
   // Existing approved ChatSession is the APP access; HOME adds no login or storage.
   // Only member navigation owns the screen. Camera and unsent photos cannot redirect HOME.
   const [activeScreen,setActiveScreen]=useState<MemberScreen>(
-   ()=>new URLSearchParams(window.location.search).get('push')==='notices'?
-    'notices':'home');
+   ()=>memberNoticeDestination(new URLSearchParams(window.location.search).get('push')));
   const previousScreen=useRef<MemberScreen>('home');
   // Reset stale Chat history on a normal launch; keep a real camera recovery.
   useEffect(()=>{
@@ -32,12 +31,12 @@ export function usePwaMemberNavigation({onChatExit}:{onChatExit:()=>void}){
   // the ONE existing member navigation owner, never a separate router.
   useEffect(()=>{
     const url=new URL(window.location.href);
-    if(url.searchParams.get('push')==='notices'){
+    if(url.searchParams.has('push')){
       url.searchParams.delete('push');
       window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
     }
     const onPush=(event:MessageEvent)=>{
-      if(event.data?.type==='havana-push-open')navigateTo('notices');
+      if(event.data?.type==='havana-push-open')navigateTo(memberNoticeDestination(event.data.kind));
     };
     navigator.serviceWorker?.addEventListener('message',onPush);
     return()=>navigator.serviceWorker?.removeEventListener('message',onPush);

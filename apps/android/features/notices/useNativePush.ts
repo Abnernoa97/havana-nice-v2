@@ -4,7 +4,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {AppState,Linking,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
-import {HAVANA_V2_DEV_API_BASE_URL as API,type MemberScreen} from '@havana/shared';
+import {HAVANA_V2_DEV_API_BASE_URL as API,memberNoticeDestination,type MemberScreen} from '@havana/shared';
 
 export const HAVANA_PUSH_CHANNEL='havana-team-activity';
 const PUSH_DISABLED_KEY='havana-v2:android-push-disabled';
@@ -24,12 +24,7 @@ Notifications.setNotificationHandler({
 function targetScreen(payload:unknown):MemberScreen{
  const kind=typeof (payload as {kind?:unknown}|null)?.kind==='string'?
   (payload as {kind:string}).kind:'';
- if(kind.startsWith('chat.'))return 'chat';
- if(kind.startsWith('story.')||kind==='profile.photo')return 'home';
- if(kind.startsWith('family.'))return 'family';
- if(kind.startsWith('calendar.'))return 'calendar';
- if(kind.startsWith('repertoire.'))return 'repertoire';
- return 'notices';
+ return memberNoticeDestination(kind);
 }
 async function requestPush(token:string,method:'GET'|'POST'|'DELETE',path:string,body?:object){
  const response=await fetch(API+path,{

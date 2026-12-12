@@ -150,3 +150,12 @@ test('Independent badges and scoped mark-all use one inbox per platform',()=>{
  }
  assert.ok(read('packages/shared/src/member-notifications.ts').includes("(!id&&scope?'/'+scope:'')"));
 });
+
+test('Push opens the actual module and explicit admin notices open the admin inbox',()=>{
+ const exports={};const source=read('packages/shared/src/member-notifications.ts').replace(/import \{HAVANA_V2_DEV_API_BASE_URL as API\} from '\.\/api-base';/,"const API='https://example.invalid';");
+ runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Date,Error});
+ for(const [kind,screen] of Object.entries({'admin.announcement':'notices','chat.reaction':'chat','story.comment':'home','profile.photo':'home','book.updated':'family','calendar.event':'calendar','repertoire.updated':'repertoire','family.media':'family'}))assert.equal(exports.memberNoticeDestination(kind),screen);
+ assert.equal(exports.memberNoticeDestination(null),'home');
+ assert.match(read('apps/pwa/src/app/usePwaMemberNavigation.ts'),/navigateTo\(memberNoticeDestination\(event\.data\.kind\)\)/);
+ assert.match(read('apps/android/features/notices/useNativePush.ts'),/return memberNoticeDestination\(kind\)/);
+});

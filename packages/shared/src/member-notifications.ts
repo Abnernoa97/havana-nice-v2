@@ -54,3 +54,14 @@ export function memberNoticeMessage(item:Pick<MemberNotice,'name'|'kind'|'emoji'
   default:return 'Nueva actividad del equipo';
  }
 }
+
+// Keep notification clicks aligned with their real module, not the Admin inbox.
+export function memberNoticeDestination(kind:unknown):'notices'|'chat'|'home'|'family'|'calendar'|'repertoire'{
+ if(kind==='admin.announcement'||kind==='notices')return 'notices';
+ if(typeof kind!=='string')return 'home';
+ if(kind.startsWith('chat.'))return 'chat';
+ if(kind.startsWith('family.')||kind==='book.updated')return 'family';
+ if(kind.startsWith('calendar.'))return 'calendar';
+ if(kind.startsWith('repertoire.'))return 'repertoire';
+ return 'home';
+}
