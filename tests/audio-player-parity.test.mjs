@@ -268,8 +268,8 @@ test('iPhone Audio starts on the real user gesture and never shows a false red a
  assert.match(pwa,/aria-busy=\{isBuffering\}/);
  assert.match(pwa,/onClick=\{\(\)=>\{if\(i!==selected\)playTrack\(i\);else toggle\(\);\}\}/);
  assert.match(pwa,/preload="metadata"/);
- assert.match(pwa,/cacheKey=\{"audio-cover:"\+current\.id\}/);
- assert.match(pwa,/cacheKey=\{"audio-cover:"\+track\.id\}/);
+ assert.match(pwa,/cacheKey=\{"audio-cover:"\+current\.id\+":"\+\(current\.coverVersion\|\|"direct"\)\}/);
+ assert.match(pwa,/cacheKey=\{"audio-cover:"\+track\.id\+":"\+\(track\.coverVersion\|\|"direct"\)\}/);
  assert.doesNotMatch(pwa,/setPreparedCovers\(\{\}\)/);
  assert.doesNotMatch(cover,/localStorage|sessionStorage/);
 });

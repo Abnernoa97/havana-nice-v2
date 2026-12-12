@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {BOOK_GRANT_RENEW_MS,getBookPages,type BookPage} from '@havana/shared';
+import {BOOK_GRANT_RENEW_MS,getBookPages,BookApiError,type BookPage} from '@havana/shared';
 import BookReader from './BookReader';
 
 export default function MemberBook({token,tick=0}:{token:string;tick?:number}){
@@ -13,7 +13,10 @@ export default function MemberBook({token,tick=0}:{token:string;tick?:number}){
    const result=await getBookPages(token);
    if(id===version.current){setPages(result);setError('');}
   }catch(e){
-   if(id===version.current)setError(e instanceof Error?e.message:'No se pudo abrir el libro.');
+   if(id===version.current){
+    if(e instanceof BookApiError&&(e.status===401||e.status===403))setPages([]);
+    setError(e instanceof Error?e.message:'No se pudo abrir el libro.');
+   }
   }finally{if(id===version.current)setLoading(false);}
  },[token]);
  useEffect(()=>{
@@ -24,6 +27,7 @@ export default function MemberBook({token,tick=0}:{token:string;tick?:number}){
   return()=>{version.current++;window.removeEventListener('online',resume);
    document.removeEventListener('visibilitychange',resume);};
  },[refresh,tick]);
+ useEffect(()=>{setPages([]);setLoading(true);setError('');},[token]);
  // One renewal ahead of the Worker's expiring R2 grants. The magazine stays
  // mounted, so a long reading session never flashes blank after ten minutes.
  useEffect(()=>{

@@ -47,5 +47,5 @@ test('Safari image reductions are strictly background work, one-at-a-time',()=>{
  assert.doesNotMatch(source,/onLoad=\{persist\}|useEffect\(\(\)=>\{.*canvas/);
  const audio=read('apps/pwa/src/features/audio/MemberAudio.tsx');
  assert.doesNotMatch(audio,/setPreparedCovers|prepareAudioCover/);
- assert.match(audio,/PrivateThumbnail token=\{token\} cacheKey=\{"audio-cover:"\+current\.id\}/);
+ assert.match(audio,/PrivateThumbnail token=\{current\.coverVersion\?token:undefined\} cacheKey=\{"audio-cover:"\+current\.id\+":"\+\(current\.coverVersion\|\|"direct"\)\}/);
 });

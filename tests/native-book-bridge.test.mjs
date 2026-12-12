@@ -110,3 +110,21 @@ test('Embedded Calendar memory provides viewport height for complete next/previo
  assert.match(reader,/aria-label="Página siguiente"/);
  assert.match(reader,/new PageFlip\(/);
 });
+
+test('BOOK decoded leaves retain their exact representation through grant renewal',async()=>{
+ const {syncBookImage}=await import('../apps/pwa/src/features/book/book-image-version.ts');
+ let error;
+ const image={src:'https://worker.example/old',complete:true,naturalWidth:1200,dataset:{bookVersion:'a'.repeat(64)},addEventListener:(type,fn)=>{if(type==='error')error=fn;}};
+ syncBookImage(image,'https://worker.example/new','a'.repeat(64));
+ assert.equal(image.src,'https://worker.example/old');
+ error();assert.equal(image.src,'https://worker.example/new');
+ syncBookImage(image,'https://worker.example/changed','b'.repeat(64));
+ assert.equal(image.src,'https://worker.example/changed');
+ assert.equal(image.dataset.bookVersion,'b'.repeat(64));
+ image.complete=false;
+ syncBookImage(image,'https://worker.example/cold','b'.repeat(64));
+ assert.equal(image.src,'https://worker.example/cold');
+ syncBookImage(image,'https://worker.example/legacy');
+ assert.equal(image.src,'https://worker.example/legacy');
+ assert.equal(image.dataset.bookVersion,undefined);
+});

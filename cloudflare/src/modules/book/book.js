@@ -57,9 +57,11 @@ async function listBook(env,admin,origin){
  const rows=result.results||[];
  const grants=await issueBookGrants(env,rows,admin,'reader');
  const originals=admin?await issueBookGrants(env,rows,true,'original'):[];
+ const versions=await Promise.all(rows.map(row=>sha256Hex(row.optimized_key||('original:'+row.id))));
  return reply({section:'BOOK HAVANA NICE',pages:rows.map((row,i)=>({
   id:row.id,url:grants[i],fit:row.fit,position:row.position,
   published:!!row.published,
+  mediaVersion:versions[i],
   ...(admin?{
    originalUrl:originals[i],sizeBytes:row.size_bytes,
    optimizedSizeBytes:row.optimized_key?row.optimized_size_bytes:0,

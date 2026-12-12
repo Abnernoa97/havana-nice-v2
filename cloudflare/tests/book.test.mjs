@@ -109,6 +109,10 @@ test('private WebP derivatives never overwrite originals, and both count toward 
  assert.equal(original.size_bytes,1200);
  const oldMember=await(await x.api('/api/book/pages')).json();
  const originalGrant=oldMember.pages[0].url;
+ assert.match(oldMember.pages[0].mediaVersion,/^[a-f0-9]{64}$/);
+ const again=await(await x.api('/api/book/pages')).json();
+ assert.equal(again.pages[0].mediaVersion,oldMember.pages[0].mediaVersion);
+ assert.notEqual(again.pages[0].url,originalGrant);
  const optimized=new Uint8Array(180);optimized.set(Buffer.from('RIFF'),0);
  optimized.set(Buffer.from('WEBP'),8);
  const address='/api/book/admin/pages/'+id+'/optimized';
@@ -126,6 +130,7 @@ test('private WebP derivatives never overwrite originals, and both count toward 
  assert.equal(x.objects.size,2);
  assert.equal((await x.api(originalGrant)).headers.get('content-type'),'image/jpeg');
  const light=await(await x.api('/api/book/pages')).json();
+ assert.notEqual(light.pages[0].mediaVersion,oldMember.pages[0].mediaVersion);
  assert.equal(light.pages.length,1);
  assert.notEqual(light.pages[0].url,originalGrant);
  const response=await x.api(light.pages[0].url);

@@ -10,6 +10,7 @@ export interface BookPage {
  fit:'cover'|'contain';
  position:number;
  published:boolean;
+ mediaVersion?:string; // Opaque version of the actual reader representation, not a grant.
  sizeBytes?:number; // Admin-only R2 master bytes
  originalUrl?:string; // Admin-only, expiring, private original capability
  optimizedSizeBytes?:number; // 0 means original fallback
@@ -26,7 +27,7 @@ export async function getBookPages(token:string,admin=false):Promise<BookPage[]>
  const res=await fetch(url(admin),{cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
  const data=await res.json() as BookDirectory&{error?:string};
  if(!res.ok)throw new BookApiError(data.error||'No se pudo cargar BOOK HAVANA NICE.',res.status);
- return data.pages||[];
+ return (data.pages||[]).map(page=>({...page,...(typeof page.mediaVersion==='string'&&/^[a-f0-9]{64}$/.test(page.mediaVersion)?{}:{mediaVersion:undefined})}));
 }
 export function bookMediaUrl(value:string|null|undefined):string|null{
  if(!value)return null;

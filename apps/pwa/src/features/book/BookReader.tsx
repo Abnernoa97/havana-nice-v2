@@ -3,6 +3,7 @@ import type {PointerEvent as ReactPointerEvent} from 'react';
 import {PageFlip} from 'page-flip';
 import {bookMediaUrl,type BookPage} from '@havana/shared';
 import './book.css';
+import {syncBookImage} from './book-image-version';
 
 type FlipEvent={data:number|string};
 type BookEngine={
@@ -72,14 +73,13 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
  const syncMedia=useCallback((data:BookPage[])=>{
   const mount=mountRef.current;
   if(!mount)return;
-  const images=new Map(data.map(item=>[item.id,bookMediaUrl(item.url)]));
+  const images=new Map(data.map(item=>[item.id,item]));
   mount.querySelectorAll<HTMLImageElement>('img[data-book-id]').forEach(img=>{
-   const next=images.get(img.dataset.bookId||'');
-   if(next&&img.src!==next)img.src=next;
+   const item=images.get(img.dataset.bookId||'');
+   if(item)syncBookImage(img,bookMediaUrl(item.url),item.mediaVersion);
   });
   const cover=mount.querySelector<HTMLImageElement>('img[data-book-cover]');
-  const next=bookMediaUrl(data[0]?.url);
-  if(cover&&next&&cover.src!==next)cover.src=next;
+  if(cover)syncBookImage(cover,bookMediaUrl(data[0]?.url),data[0]?.mediaVersion);
  },[]);
 
  // A decoded landscape image gets a full editorial mount instead of being
@@ -325,7 +325,7 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
   const cover=bookMediaUrl(pages[0]?.url);
   return <>
   <div className={'hn-book-leaf hn-book-front'+(pages[0]?.fit==='contain'?' hn-book-contain':'')} data-density="soft">
-   {cover?<img src={cover} alt="" data-book-cover="true" loading="eager" decoding="async" fetchPriority="high"/>:null}
+   {cover?<img src={cover} alt="" data-book-cover="true" data-book-version={pages[0]?.mediaVersion} loading="eager" decoding="async" fetchPriority="high"/>:null}
    <div className="hn-book-cover-shade"/>
    <div className="hn-book-cover-heading"><small>{edition==='calendar'?'THE MEMORY EDITION':'THE PRIVATE EDITION'}</small>
     <strong>{edition==='calendar'?'EVENT MEMORIES':<>HAVANA<br/>NICE</>}</strong>
@@ -338,7 +338,7 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
    const url=bookMediaUrl(item.url);
    return <div key={item.id} data-book-fit={item.fit}
     className={'hn-book-leaf hn-book-photo '+(item.fit==='contain'?'hn-book-contain':'hn-book-cover-fit')} data-density="soft">
-    {url?<img src={url} data-book-id={item.id} alt={'Página '+(i+2)+' de BOOK HAVANA NICE'} loading={i<2?'eager':'lazy'} decoding="async" onLoad={event=>markPhotoLayout(event.currentTarget)}/>:null}
+    {url?<img src={url} data-book-id={item.id} data-book-version={item.mediaVersion} alt={'Página '+(i+2)+' de BOOK HAVANA NICE'} loading={i<2?'eager':'lazy'} decoding="async" onLoad={event=>markPhotoLayout(event.currentTarget)}/>:null}
     <span className="hn-book-folio">{String(i+2).padStart(2,'0')}</span>
    </div>;
   })}
