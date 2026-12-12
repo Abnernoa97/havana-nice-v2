@@ -55,6 +55,9 @@ test('Android accepts decodable images and converts them to the unchanged privat
  assert.doesNotMatch(native,/asset\.mimeType|Elige una fotografía JPG/);
  assert.match(native,/ImageManipulator\.manipulateAsync\(asset\.uri,actions,\{compress:\.84,format:ImageManipulator\.SaveFormat\.JPEG\}/);
  assert.match(native,/resize:\{width:512,height:512\}/);
+ assert.match(native,/const result=await ImagePicker\.launchImageLibraryAsync/);
+ assert.match(native,/normalized=await ImageManipulator\.manipulateAsync/);
+ assert.match(native,/new File\(normalized\.uri\)/);
  assert.match(native,/file\.size>1_500_000/);
  assert.match(native,/'Content-Type':'image\/jpeg'/);
  assert.match(native,/if\(prepared\?\.exists\)prepared\.delete\(\)/);
