@@ -50,11 +50,12 @@ test('Android HOME presentation keeps one session and direct native modules',()=
  assert.match(app,/onPress=\{\(\)=>onNavigate\(dest\)\}/);
  // The same authenticated profile owner now also dispatches Family cache invalidations.
  assert.match(app,/useNativeMemberProfile\(token,actorId,true,onFamilySignal\)/);
- assert.match(app,/const onFamilySignal=useCallback\(\(\)=>\{\s*familyLists\.invalidate\(\);setFamilyRevision/);
+ assert.match(app,/const onFamilySignal=useCallback\(\(authoritative=false\)=>\{\s*if\(authoritative\)invalidateNativeFamilyDirectory\(token\);\s*familyLists\.invalidate\(\);setFamilyRevision/);
  const profile=read('apps/android/features/profile/useNativeMemberProfile.ts');
  const family=read('apps/android/features/family/NativeFamily.tsx');
  assert.equal((profile.match(/openFamilyRealtime\(token,false,/g)||[]).length,1);
- assert.match(profile,/onFamilySignal\?\.\(\);void refresh\(\);setLiveVersion/);
+ assert.match(profile,/onFamilySignal\?\.\(event.type==='family.invalidate'\);void refresh\(\);setLiveVersion/);
+ assert.match(profile,/if\(event.code===4003\)onFamilySignal\?\.\(true\)/);
  assert.match(profile,/if\(!watchHome\)return/);
  assert.doesNotMatch(family,/openFamilyRealtime\(|new WebSocket/);
  assert.match(app,/NativeStories token=\{token\}/);

@@ -50,9 +50,17 @@ test('O4.2 retained file verification rejects missing, short and oversized files
  assert.equal(hasJpegBoundaryMarkers(Uint8Array.from([255,216,3,255,217])),true);
 });
 
-test('ABC offline cover path never creates a remote request or another member file',()=>{
- const source=readFileSync(new URL('../apps/android/storage/memberJpegCache.ts',import.meta.url),'utf8');
- assert.match(source,/if(localOnly&&p.url===''&&p.kind==='cover')/);
- assert.match(source,/try{const f=fileFor(p,true);return hasExactCacheFile/);
- assert.match(source,/if(!p.url)return null/);
+test('ABC offline cover uses only previously verified bytes for the exact member and version',async()=>{
+ const {api,requests}=setup();
+ const cover={owner:'member:one',kind:'cover',version:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',size:5,url:'https://worker.example/api/family/media/'+'b'.repeat(32)};
+ assert.equal(api.retainedJpeg({...cover,url:''}),null);
+ assert.equal(await api.fetchRetainedJpeg({...cover,url:''}),null);
+ assert.equal(requests(),0);
+ const path=await api.fetchRetainedJpeg(cover);assert.ok(path.startsWith('file:///document/'));
+ assert.equal(api.retainedJpeg({...cover,url:''}),path);
+ assert.equal(api.retainedJpeg({...cover,url:'',owner:'member:two'}),null);
+ assert.equal(api.retainedJpeg({...cover,url:'',version:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'}),null);
+ assert.equal(api.retainedJpeg({...photo,url:''}),null);
+ assert.equal(await api.fetchRetainedJpeg({...cover,url:''}),null);
+ assert.equal(requests(),1);
 });
