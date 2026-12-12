@@ -5,16 +5,16 @@
 ## 1. Estado comprobado
 
 - **Nomenclatura permanente:** iPhone = PWA instalable (única opción iOS del proyecto); Android = aplicación nativa APK; Admin = panel web independiente. En solicitudes del propietario, «iPhone» significa exclusivamente PWA, no iOS nativo. Mantener paridad funcional sin forzar motores idénticos.
-- **Git:** main única, sin PR. CI #489: 90/90.
-- **Android:** 0.0.50 firmada (CI 48946989755); 0.0.51 pendiente. QA físico pendiente.
+- **Git:** main única, sin PR. CI #502: 90/90 + handoff 4/4.
+- **Android:** 0.0.51 firmada; 0.0.52 autorizada, compilación y QA físico pendientes.
 - **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `21f7f14` confirmada por API; despliegue 11/12 exitoso. Chat visual sin marcos, mosaicos completos. Nueva autorización inicial de Web Push en el acceso autorizado; gesto explícito requerido por iOS. QA Safari físico pendiente.
-- **Worker:** v117 `e471514b-7d47-4198-9202-6b4e1f60c99d`, 10 bindings y SQLite DO intactos; respaldo v116. Migraciones 0044/0045 aditivas; historial en Git.
+- **Worker:** v118 `0f53dad4-8e0f-4b38-afc1-3033680d0550`, SHA-256 exacto #502, diez bindings idénticos, respaldo v117. Sin migraciones; salud HTTP pendiente de CI.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
 - **Local First:** #449 90/90; Android Audio 256 MiB; iPhone Audio 128, BOOK 96, video 96 MiB. APK 0.0.46 firmada (#60:25/25), push Estados y Admin confirmados. Lote 0.0.47 A–E #455 90/90: avisos leídos por ID, gesto perfil iPhone, BOOK Android, adjuntos privados, asignación masiva Calendario/Repertorio. Pages `2878cd9` publicada. QA físico pendiente; preservar Chat, caché y APK 0.0.46.
 - **ABC/HN:** 0.0.49 publicada CI 48944091026 26/26; respaldo 48. CI 48943525497 90/90, Worker v116 9758d7c0, diez bindings. Historial 300, originales/voz, Audio/Familia offline, R2 recuperable; QA físico pendiente.
 - **DEF/GHI:** CI 48946421977 y 48946772609 90/90, 0045 aplicada 2/2 registros, Worker v117 e471514b activo con diez bindings, rollback v116. G: AES-GCM AndroidKeyStore sin backup; H: logo 432px área segura y accesibilidad. I: APK 0.0.50 solicitada, QA físico pendiente; probar migración antes de distribuir. Ver ANDROID-DEVICE-QA.md.
 
-- **0.0.51:** CI 49002510946 (90/90); Familia: scroll vertical, giro BOOK horizontal y recorte; avisos: precarga fotos privadas. APK pendiente; preservar 0.0.50. Estados iPhone: JPEG sin fondo duplicado; Pages y QA físico pendientes.
+- **0.0.52 A–F:** gesto BOOK nativo, historial paginado Admin, actividad cifrada y lotes idempotentes, RAM catálogos; Pages #501 publicada. Firma y QA físico pendientes; conservar 0.0.51.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 
