@@ -3,7 +3,7 @@
   "releaseMode": "explicit-batch",
   "version": "0.0.51",
   "versionCode": 51,
-  "notes": "Android Family vertical scroll and isolated horizontal BOOK gestures, private notice photo warmup and shared grants. Foundation #489: 90 successful steps, zero failures. Worker unchanged from v117; preserve signed 0.0.50. Physical device QA pending; no Chat, storage schema or backend changes.",
+  "notes": "Android Family vertical scroll and isolated horizontal BOOK gestures, private notice photo warmup and shared grants. Foundation #489: 90 successful steps, zero failures. Worker unchanged from v117; preserve signed 0.0.50. Physical device QA pending; no Chat, storage schema or backend changes. Release documentation compacted to comply with existing audit guard; no runtime changes.",
   "foundationRunId": 49002510946,
   "foundationCommit": "a63eb9eaee309a17e4edcf85f2cfad9eaf398de2",
   "workerVersion": "e471514b-7d47-4198-9202-6b4e1f60c99d"
