@@ -56,3 +56,16 @@ export async function boundedLocalHistoryRead<T>(work:Promise<T|null>,ms=150):Pr
  try{return await Promise.race([work.catch(()=>null),new Promise<null>(resolve=>{timer=setTimeout(()=>resolve(null),ms);})]);}
  finally{if(timer!==undefined)clearTimeout(timer);}
 }
+
+// History writes are independent of the pending-message queue. Capture happens
+// after the existing debounce, and the owner is checked again at the actual
+// write boundary (a session may change while waiting for the previous write).
+export const CHAT_HISTORY_SAVE_DELAY_MS=650;
+export function prepareChatHistoryWrite(
+ owner:ChatSession,messages:readonly ChatMessage[],reactions:readonly ChatReaction[],receipts:readonly ChatReadReceipt[],
+ isCurrent:()=>boolean,write:(value:LocalChatHistory)=>Promise<void>,
+):(()=>Promise<void>)|null{
+ if(!isCurrent())return null;
+ const value=captureLocalChatHistory(owner,messages,reactions,receipts);
+ return async()=>{if(isCurrent())await write(value);};
+}

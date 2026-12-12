@@ -7,8 +7,8 @@ import {
   openChatSocket,reconcileChatMessages,startNamedChatSession,restoreNamedChatSession,
   recoverChatAccess,chatSessionExpired,ChatConnectionTimers,ChatResumeGate,
   withoutRemovedChatMessages,ChatHistoryRequestGate,requestOlderChatPage,requestChatSnapshot,
-  mergeOlderChatReactions,captureChatOfflineSnapshot,restoreChatOfflineOutbox,
-  captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
+  mergeOlderChatReactions,captureChatOfflineSnapshot,restoreChatOfflineOutbox,enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS,
+  prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
   reconcileChatSnapshot,applyChatIncomingEvent,
   type BackendHealth,type ChatMessage,type ChatServerEvent,type ChatSession,
   type ChatReaction,type ChatEmoji,type ChatReadReceipt,
@@ -88,7 +88,7 @@ export function usePwaChatController(){
   function clearLocalHistory(){
     historyReady.current=false;
     restoredHistoryRows.current=new Set();
-    historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(()=>saveLocalChatHistory(null)).catch(()=>{});
+    historyStorageQueue.current=enqueueChatStorageWrite(historyStorageQueue.current,()=>saveLocalChatHistory(null));
   }
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // C02: preserve the previous composer draft and wait for the server update.
@@ -137,7 +137,7 @@ export function usePwaChatController(){
       activeSession.current,outbox.current.values(),latestDraft.current,
       editingSnapshot.current,beforeEdit.current,
     );
-    storageQueue.current = storageQueue.current.catch(() => {}).then(() => saveLocalChat(value)).catch(() => {});
+    storageQueue.current = enqueueChatStorageWrite(storageQueue.current,()=>saveLocalChat(value));
   }
   // Only the mounted timeline may acknowledge a visible server sequence.
   // One watermark per live socket; reconnect may resend idempotently.
@@ -483,7 +483,7 @@ export function usePwaChatController(){
     latestDraft.current = draft;
     if(!restoredStorage.current || !activeSession.current)return;
     if(draftTimer.current)clearTimeout(draftTimer.current);
-    draftTimer.current=setTimeout(()=>{draftTimer.current=null;persist();},350);
+    draftTimer.current=setTimeout(()=>{draftTimer.current=null;persist();},CHAT_DRAFT_SAVE_DELAY_MS);
     return ()=>{if(draftTimer.current)clearTimeout(draftTimer.current);};
   },[draft]);
 
@@ -503,12 +503,11 @@ export function usePwaChatController(){
     if(!session||!historyReady.current||activeSession.current?.token!==session.token)return;
     const owner=session;
     const timer=setTimeout(()=>{
-      if(!historyReady.current||activeSession.current?.token!==owner.token)return;
-      const value=captureLocalChatHistory(owner,messages,reactions,receipts);
-      historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(async()=>{
-        if(historyReady.current&&activeSession.current?.token===owner.token)await saveLocalChatHistory(value,owner.token);
-      }).catch(()=>{});
-    },650);
+      const write=prepareChatHistoryWrite(owner,messages,reactions,receipts,
+        ()=>historyReady.current&&activeSession.current?.token===owner.token,
+        value=>saveLocalChatHistory(value,owner.token));
+      if(write)historyStorageQueue.current=enqueueChatStorageWrite(historyStorageQueue.current,write);
+    },CHAT_HISTORY_SAVE_DELAY_MS);
     return()=>clearTimeout(timer);
   },[session?.token,messages,reactions,receipts]);
 

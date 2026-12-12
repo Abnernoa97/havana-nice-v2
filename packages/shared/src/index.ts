@@ -245,6 +245,7 @@ export {requestOlderChatPage,requestChatSnapshot} from './chat-history-requests'
 // One offline snapshot format: existing IndexedDB/SQLite keys remain unchanged.
 export {captureChatOfflineSnapshot,restoreChatOfflineOutbox} from './chat-offline';
 export type {ChatOfflineSnapshot} from './chat-offline';
+export {enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS} from './chat-offline';
 
 // One linear-cost rendering index for replies, reactions and read receipts.
 export {buildChatDisplayIndex} from './chat-display';
@@ -263,6 +264,7 @@ export type {MemberActivityType} from './member-activity';
 
 export {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT} from './chat-local-history';
 export type {LocalChatHistory} from './chat-local-history';
+export {prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS} from './chat-local-history';
 
 export {MemberCatalogCache,CATALOG_OFFLINE_LABEL} from './member-catalog-cache';
 export type {CatalogLoader,CatalogKey,CatalogResult} from './member-catalog-cache';

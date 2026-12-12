@@ -10,8 +10,8 @@ import {
   reconcileChatMessages,reconcileChatSnapshot,applyChatIncomingEvent,startNamedChatSession,
   restoreNamedChatSession,recoverChatAccess,chatSessionExpired,ChatConnectionTimers,ChatResumeGate,
   withoutRemovedChatMessages,ChatHistoryRequestGate,requestOlderChatPage,requestChatSnapshot,mergeOlderChatReactions,
-  captureChatOfflineSnapshot,restoreChatOfflineOutbox,
-  captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
+  captureChatOfflineSnapshot,restoreChatOfflineOutbox,enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS,
+  prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
   type ChatMessage,type ChatServerEvent,type ChatSession,type ChatReaction,type ChatEmoji,type ChatReadReceipt,
   type MemberScreen,
 } from '@havana/shared';
@@ -98,7 +98,7 @@ export function useNativeChatController(){
   function clearLocalHistory(){
     historyReady.current=false;
     restoredHistoryRows.current=new Set();
-    historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(()=>saveNativeChatHistory(null)).catch(()=>{});
+    historyStorageQueue.current=enqueueChatStorageWrite(historyStorageQueue.current,()=>saveNativeChatHistory(null));
   }
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // C02: preserve the previous composer draft and wait for the server update.
@@ -163,7 +163,7 @@ export function useNativeChatController(){
       activeSession.current,outbox.current.values(),latestDraft.current,
       editingSnapshot.current,beforeEdit.current,
     );
-    storageQueue.current = storageQueue.current.catch(() => {}).then(() => saveNativeLocalChat(value)).catch(() => {});
+    storageQueue.current = enqueueChatStorageWrite(storageQueue.current,()=>saveNativeLocalChat(value));
   }
 
   // Only the mounted timeline may acknowledge a visible server sequence.
@@ -565,7 +565,7 @@ export function useNativeChatController(){
     latestDraft.current = draft;
     if(!restoredStorage.current || !activeSession.current)return;
     if(draftTimer.current)clearTimeout(draftTimer.current);
-    draftTimer.current=setTimeout(()=>{draftTimer.current=null;persistLocal();},350);
+    draftTimer.current=setTimeout(()=>{draftTimer.current=null;persistLocal();},CHAT_DRAFT_SAVE_DELAY_MS);
     return ()=>{if(draftTimer.current)clearTimeout(draftTimer.current);};
   },[draft]);
 
@@ -576,12 +576,11 @@ export function useNativeChatController(){
     if(!session||!historyReady.current||activeSession.current?.token!==session.token)return;
     const owner=session;
     const timer=setTimeout(()=>{
-      if(!historyReady.current||activeSession.current?.token!==owner.token)return;
-      const value=captureLocalChatHistory(owner,messages,reactions,receipts);
-      historyStorageQueue.current=historyStorageQueue.current.catch(()=>{}).then(async()=>{
-        if(historyReady.current&&activeSession.current?.token===owner.token)await saveNativeChatHistory(value);
-      }).catch(()=>{});
-    },650);
+      const write=prepareChatHistoryWrite(owner,messages,reactions,receipts,
+        ()=>historyReady.current&&activeSession.current?.token===owner.token,
+        value=>saveNativeChatHistory(value));
+      if(write)historyStorageQueue.current=enqueueChatStorageWrite(historyStorageQueue.current,write);
+    },CHAT_HISTORY_SAVE_DELAY_MS);
     return()=>clearTimeout(timer);
   },[session?.token,messages,reactions,receipts]);
 

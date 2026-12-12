@@ -3,7 +3,7 @@ import {readNativeSource} from './helpers/native-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {captureChatOfflineSnapshot,restoreChatOfflineOutbox} from '../packages/shared/src/chat-offline.ts';
+import {captureChatOfflineSnapshot,restoreChatOfflineOutbox,enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS} from '../packages/shared/src/chat-offline.ts';
 
 const session={token:'private-token',actorId:'member:fer',displayName:'Fer',expiresAt:'2100-01-01T00:00:00.000Z'};
 const message=(id,deliveryStatus='sending')=>({
@@ -62,7 +62,7 @@ test('one snapshot and restore policy is consumed by both V2 client controllers'
  assert.match(index,/export \{captureChatOfflineSnapshot,restoreChatOfflineOutbox\} from '\.\/chat-offline'/);
 });
 
-import {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT} from '../packages/shared/src/chat-local-history.ts';
+import {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT,prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS} from '../packages/shared/src/chat-local-history.ts';
 test('Local history is bounded, confirmed-only, scoped and contains no signed URLs or local files',()=>{
  const rows=Array.from({length:140},(_,i)=>({...message('m'+(i+1)),seq:i+1,pending:false,failed:false}));
  rows.push({...rows[0],seq:141,deletedAt:'deleted'},{...rows[1],seq:142,pending:true});
@@ -105,5 +105,36 @@ test('History persistence is independent of existing outbox and transport',()=>{
   assert.match(owner,/function revokeCurrentAccess\(\) \{\s*clearLocalHistory\(\)/);
   assert.match(owner,/historyReady\.current=true/);
   assert.match(owner,/captureChatOfflineSnapshot\(/);
+ }
+});
+
+test('O2.1 persistence queues preserve write order and recover after failures',async()=>{
+ const order=[];let release;
+ const first=enqueueChatStorageWrite(Promise.resolve(),async()=>{order.push('start');await new Promise(resolve=>{release=resolve;});order.push('finish');throw Error('disk');});
+ const second=enqueueChatStorageWrite(first,()=>{order.push('next');});
+ await Promise.resolve();await Promise.resolve();assert.deepEqual(order,['start']);
+ release();await second;assert.deepEqual(order,['start','finish','next']);
+ assert.equal(CHAT_DRAFT_SAVE_DELAY_MS,350);
+ assert.equal(CHAT_HISTORY_SAVE_DELAY_MS,650);
+});
+test('O2.1 history snapshot captures only current owner and rechecks before actual write',async()=>{
+ let current=true;const writes=[];
+ const row={...message('confirmed'),seq:11,pending:false,failed:false};
+ const args=[session,[row],[],[],()=>current,async value=>{writes.push(value);}];
+ const write=prepareChatHistoryWrite(...args);
+ assert.ok(write);row.text='changed after capture';
+ await write();assert.equal(writes[0].messages[0].text,'Hola');
+ const queued=prepareChatHistoryWrite(...args);assert.ok(queued);
+ current=false;await queued();assert.equal(writes.length,1);
+ assert.equal(prepareChatHistoryWrite(...args),null);
+});
+test('O2.1 both original persistence adapters use shared scheduling without changing storage keys or owners',()=>{
+ for(const file of ['apps/android/features/chat/useNativeChatController.ts','apps/pwa/src/features/chat/usePwaChatController.ts']){
+  const code=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  assert.match(code,/enqueueChatStorageWrite\(storageQueue.current/);
+  assert.match(code,/enqueueChatStorageWrite\(historyStorageQueue.current/);
+  assert.match(code,/prepareChatHistoryWrite\(owner,messages,reactions,receipts/);
+  assert.match(code,/\},CHAT_DRAFT_SAVE_DELAY_MS\)/);
+  assert.match(code,/\},CHAT_HISTORY_SAVE_DELAY_MS\)/);
  }
 });

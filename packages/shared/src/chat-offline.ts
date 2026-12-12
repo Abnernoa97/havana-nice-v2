@@ -34,3 +34,10 @@ export function restoreChatOfflineOutbox(
   message.clientMessageId,{...message,pending:true,deliveryStatus:'queued' as const},
  ]));
 }
+
+// Shared best-effort serialization: a failed write never poisons the next one.
+// The caller keeps the queue and chooses its original storage adapter.
+export function enqueueChatStorageWrite(previous:Promise<void>,write:()=>void|Promise<void>):Promise<void>{
+ return previous.catch(()=>{}).then(write).catch(()=>{});
+}
+export const CHAT_DRAFT_SAVE_DELAY_MS=350;
