@@ -250,3 +250,17 @@ test('member activity resolves assigned calendar and album metadata from authori
  assert.equal(await log('book'),201);assert.equal(await log('profile',false),401);assert.equal(await log('arbitrary text'),400);
  assert.equal(writes.length,4);
 });
+
+
+test('activity batches authenticate once, validate size and preserve stable actor-bound event ids on retry',async()=>{
+ const {handleMemberActivity}=await import('../src/modules/admin/member-activity.js');
+ let checks=0;const rows=new Map();let batchCalls=0;
+ const DB={prepare:sql=>({bind:(...args)=>({sql,args})}),batch:async statements=>{batchCalls++;return statements.map(s=>{assert.match(s.sql,/INSERT OR IGNORE/);const fresh=!rows.has(s.args[0]);rows.set(s.args[0],s.args);return {meta:{changes:fresh?1:0}};});}};
+ const event={id:'client-activity-abcdefgh123456',type:'module.open',target:'chat',at:Date.now()-1000};
+ const send=async events=>{const req=new Request(BASE+'/api/member/activity',{method:'POST',body:JSON.stringify({events})});const res=await handleMemberActivity(req,{DB},new URL(req.url),'',(body,status=200)=>Response.json(body,{status}),async()=>{checks++;return {actorId:actor};});return {status:res.status,body:await res.json()};};
+ const first=await send([event]);assert.equal(first.status,200);assert.deepEqual(first.body.accepted,[event.id]);
+ const retry=await send([event]);assert.deepEqual(retry.body.accepted,[event.id]);assert.equal(rows.size,1);assert.equal(batchCalls,2);assert.equal(checks,2);
+ assert.equal([...rows.values()][0][5],event.at);
+ assert.equal((await send(Array(17).fill(event))).status,400);
+ assert.equal((await send([event,event])).status,400);
+});

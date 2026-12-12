@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec
 class HavanaPrivateStorageModule : Module() {
   private val alias = "havananice.v2.private-storage.v1"
   private val allowed = setOf("havana-v2-chat-local-v1", "havana-v2-chat-confirmed-history-v1",
-    "havana-v2-member-catalogs-v1", "havana-v2-family-directory-v1")
+    "havana-v2-member-catalogs-v1", "havana-v2-family-directory-v1", "havana-v2-member-activity-v1")
   private val maxBytes = 4 * 1024 * 1024
   @Synchronized private fun key(create: Boolean): SecretKey {
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

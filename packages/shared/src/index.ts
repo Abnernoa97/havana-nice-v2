@@ -265,8 +265,8 @@ export type {PwaReaderTarget} from './book-route';
 export {groupChatMediaMessages} from './chat-media-cluster';
 export {selectChatGalleryMedia} from './chat-gallery-selection';
 
-export {logMemberActivity} from './member-activity';
-export type {MemberActivityType} from './member-activity';
+export {logMemberActivity,configureMemberActivityStorage,setMemberActivitySession,flushMemberActivity} from './member-activity';
+export type {MemberActivityType,ActivityDisk,ActivityEvent} from './member-activity';
 
 export {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT} from './chat-local-history';
 export type {LocalChatHistory} from './chat-local-history';

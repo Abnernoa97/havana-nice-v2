@@ -100,7 +100,7 @@ export class ChatRoom {
     if (new URL(request.url).pathname === '/admin-invalidate' && request.method === 'POST') {
       let event: {topic?:unknown}|null=null;
       try{event=await request.json() as {topic?:unknown};}catch{}
-      if(typeof event?.topic!=='string'||!['requests','members'].includes(event.topic))return respond({error:'Invalid topic'},400);
+      if(typeof event?.topic!=='string'||!['requests','members','activity'].includes(event.topic))return respond({error:'Invalid topic'},400);
       await this.invalidateAdmins(event.topic);
       return respond({ok:true},200);
     }

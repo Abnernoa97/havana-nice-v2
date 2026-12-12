@@ -89,7 +89,7 @@ assert.deepEqual(children('apps/android/features'),
  ['audio','book','calendar','chat','family','musicians','notices','profile','repertoire','shared','stories','updates']);
 assert.deepEqual(children('apps/android/features/updates'),['NativeUpdateBanner.tsx','android-update-policy.ts']);
 assert.deepEqual(children('apps/android/hooks'),['useNativeKeyboardVisibility.ts','useNativeMemberNavigation.ts']);
-assert.deepEqual(children('apps/android/storage'),['chatPendingMedia.ts','chatPhotoCache.ts','chatStorage.ts','memberAudioCache.ts','memberCatalogCache.ts','memberJpegCache.ts','privateStorage.ts','storyPhotoCache.ts']);
+assert.deepEqual(children('apps/android/storage'),['chatPendingMedia.ts','chatPhotoCache.ts','chatStorage.ts','memberActivityCache.ts','memberAudioCache.ts','memberCatalogCache.ts','memberJpegCache.ts','privateStorage.ts','storyPhotoCache.ts']);
 assert.deepEqual(children('apps/android/styles'),['chat-styles.ts']);
 assert.deepEqual(children('apps/android/services'),
  ['native-calendar-live.ts','native-chat-binary-upload.ts','native-chat-r2-upload.ts','native-chat-socket.ts','native-chat-video-poster.ts']);
