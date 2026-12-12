@@ -5,7 +5,7 @@ import {
   setOutgoingChatStatus,projectOutgoingChatStatus,clearChatAckTimer,pauseChatOutbox,
   confirmChatOutgoingMessage,flushChatOutbox,newClientMessageId,createQueuedChatMessage,
   openChatSocket,reconcileChatMessages,startNamedChatSession,restoreNamedChatSession,
-  recoverChatAccess,chatSessionExpired,ChatConnectionTimers,ChatResumeGate,
+  recoverChatAccess,resumeChatConnection,chatSessionExpired,ChatConnectionTimers,completeChatHandshake,ChatResumeGate,
   withoutRemovedChatMessages,ChatHistoryRequestGate,requestOlderChatPage,requestChatSnapshot,
   mergeOlderChatReactions,captureChatOfflineSnapshot,restoreChatOfflineOutbox,enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS,
   prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
@@ -312,12 +312,7 @@ export function usePwaChatController(){
     );
     ws.onopen = () => {
       if (disposed.current || socket.current !== ws) return;
-      connectionTimers.current.clearHandshake();
-      retryCount.current = 0;
-      connectionTimers.current.clearRetry();
-      setConnection('en vivo');
-      setError('');
-      refresh(next);
+      completeChatHandshake(connectionTimers.current,retryCount,setConnection,setError,()=>refresh(next));
     };
     ws.onmessage = event => {
       if (disposed.current || socket.current !== ws) return;
@@ -432,14 +427,9 @@ export function usePwaChatController(){
         request,next.token,activeSession.current?.token,
         !disposed.current&&document.visibilityState==='visible'&&navigator.onLine
       );
-      void restoreNamedChatSession(next).then(valid => {
-        if(!validResponse())return;
-        if(!valid){revokeCurrentAccess();return;}
-        if(!socket.current || socket.current.readyState !== WebSocket.OPEN)
-          connectLatest.current(valid);
-        else refreshLatest.current();
-      }).catch(() => {
-        if(validResponse())connectLatest.current(next);
+      void resumeChatConnection(next,restoreNamedChatSession(next),{
+        validResponse,hasOpenSocket:()=>socket.current?.readyState===WebSocket.OPEN,
+        reconnect:valid=>connectLatest.current(valid),refresh:()=>refreshLatest.current(),revoke:revokeCurrentAccess,
       });
     };
     const offline = () => {

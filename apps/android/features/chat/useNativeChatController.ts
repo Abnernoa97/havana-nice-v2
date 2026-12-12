@@ -8,7 +8,7 @@ import {
   getChatMessagePermissions,checkChatEditDecision,chatDeletePayload,submitChatEdit,setOutgoingChatStatus,projectOutgoingChatStatus,
   clearChatAckTimer,pauseChatOutbox,confirmChatOutgoingMessage,flushChatOutbox,newClientMessageId,createQueuedChatMessage,
   reconcileChatMessages,reconcileChatSnapshot,applyChatIncomingEvent,startNamedChatSession,
-  restoreNamedChatSession,recoverChatAccess,chatSessionExpired,ChatConnectionTimers,ChatResumeGate,
+  restoreNamedChatSession,recoverChatAccess,resumeChatConnection,chatSessionExpired,ChatConnectionTimers,completeChatHandshake,ChatResumeGate,
   withoutRemovedChatMessages,ChatHistoryRequestGate,requestOlderChatPage,requestChatSnapshot,mergeOlderChatReactions,
   captureChatOfflineSnapshot,restoreChatOfflineOutbox,enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS,
   prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
@@ -365,12 +365,7 @@ export function useNativeChatController(){
     );
     ws.onopen = () => {
       if (disposed.current || socket.current !== ws) return;
-      connectionTimers.current.clearHandshake();
-      retryAttempts.current = 0;
-      connectionTimers.current.clearRetry();
-      setConnection('en vivo');
-      setError('');
-      syncMessages(next); // also recovers messages missed in background
+      completeChatHandshake(connectionTimers.current,retryAttempts,setConnection,setError,()=>syncMessages(next));
     };
     ws.onmessage = event => {
       if (disposed.current || socket.current !== ws) return;
@@ -504,16 +499,11 @@ export function useNativeChatController(){
           request,currentSession.token,activeSession.current?.token,
           !disposed.current&&appLifecycle.current==='active'
         );
-        void runNativeTransferStep('Restaurar conexión',8000,()=>restoreNamedChatSession(currentSession)).then(valid => {
-          if(!validResponse())return;
-          if (!valid) {revokeCurrentAccess();return;}
-          const ws = socket.current;
-          if (!ws || ws.readyState !== WebSocket.OPEN) connectLatest.current(valid);
-          else syncLatest.current();
-        }).catch(() => {
-          // Without a network connection, preserve the existing local session.
-          if(validResponse())connectLatest.current(currentSession);
-        });
+        void resumeChatConnection(currentSession,
+          runNativeTransferStep('Restaurar conexión',8000,()=>restoreNamedChatSession(currentSession)),{
+            validResponse,hasOpenSocket:()=>socket.current?.readyState===WebSocket.OPEN,
+            reconnect:valid=>connectLatest.current(valid),refresh:()=>syncLatest.current(),revoke:revokeCurrentAccess,
+          });
       } else if (state === 'background') {
         connectionTimers.current.clearHandshake();
         persistLocal();

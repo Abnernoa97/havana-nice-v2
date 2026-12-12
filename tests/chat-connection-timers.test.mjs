@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ChatConnectionTimers} from '../packages/shared/src/chat-connection-timers.ts';
+import {ChatConnectionTimers,completeChatHandshake} from '../packages/shared/src/chat-connection-timers.ts';
 
 function fakeClock(){
  const jobs=new Map();let next=0;
@@ -74,4 +74,14 @@ test('callbacks already queued before cancel cannot resurrect a previous socket'
  for(const callback of current)callback();
  assert.equal(retried,1);
  assert.equal(stalled,1);
+});
+
+test('O2.4 open handshake clears old timers and attempts before refreshing the original session',()=>{
+ const clock=fakeClock(),timers=new ChatConnectionTimers(clock.clock),attempts={current:4},events=[];
+ timers.scheduleRetry(4,()=>events.push('retry'));
+ timers.watchHandshake(()=>true,()=>events.push('stalled'));
+ completeChatHandshake(timers,attempts,v=>events.push(v),v=>events.push(v),()=>{
+  assert.equal(attempts.current,0);assert.equal(clock.jobs.size,0);events.push('refresh');
+ });
+ assert.deepEqual(events,['en vivo','','refresh']);
 });

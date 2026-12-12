@@ -22,3 +22,28 @@ export async function recoverChatAccess(
     return {state:'offline',session:saved};
   }
 }
+
+// Resume validation consumes the same already-started promise, and checks the
+// owner's generation, token and foreground gate on both success and failure.
+// Socket, validation transport, navigation and offline storage remain platform-owned.
+type ResumeChatConnectionOptions={
+ validResponse:()=>boolean;
+ hasOpenSocket:()=>boolean;
+ reconnect:(session:ChatSession)=>void;
+ refresh:()=>void;
+ revoke:()=>void;
+};
+export function resumeChatConnection(
+ saved:ChatSession,validation:Promise<ChatSession|null>,options:ResumeChatConnectionOptions,
+):Promise<void>{
+ const {validResponse,hasOpenSocket,reconnect,refresh,revoke}=options;
+ return validation.then(valid=>{
+  if(!validResponse())return;
+  if(!valid){revoke();return;}
+  if(!hasOpenSocket())reconnect(valid);
+  else refresh();
+ }).catch(()=>{
+  // Network failure retains the current local session, not a new login.
+  if(validResponse())reconnect(saved);
+ });
+}

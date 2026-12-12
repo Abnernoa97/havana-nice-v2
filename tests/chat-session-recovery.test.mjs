@@ -3,7 +3,7 @@ import {readNativeSource} from './helpers/native-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {recoverChatAccess} from '../packages/shared/src/chat-session-recovery.ts';
+import {recoverChatAccess,resumeChatConnection} from '../packages/shared/src/chat-session-recovery.ts';
 
 const saved={token:'existing-private-token',actorId:'member:fer',displayName:'Fer',expiresAt:'2100-01-01T00:00:00Z'};
 const read=path=>path==='apps/android/app/NativeApp.tsx'?
@@ -70,4 +70,34 @@ test('Android launch retains recovery validation, removes unused health fetch an
  assert.match(native,/restoreNamedChatSession\(currentSession\)/);
  assert.match(native,/if \(state === 'active' && currentSession\) \{[\s\S]{0,150}startupConnect\.current=null;/);
  assert.match(native,/console\.info\('\[HAVANA startup\]',\{storageMs,validationMs,totalMs:Date\.now\(\)-started,outcome\}\)/);
+});
+
+test('O2.4 foreground resume uses fresh authorization, refreshes open socket and preserves offline session',async()=>{
+ const fresh={...saved,token:'fresh-token'},events=[];
+ let current=true,open=false;
+ const callbacks={validResponse:()=>current,hasOpenSocket:()=>open,
+  reconnect:session=>events.push(['connect',session]),refresh:()=>events.push(['refresh']),revoke:()=>events.push(['revoke'])};
+ await resumeChatConnection(saved,Promise.resolve(fresh),callbacks);
+ assert.deepEqual(events,[['connect',fresh]]);
+ open=true;events.length=0;
+ await resumeChatConnection(saved,Promise.resolve(fresh),callbacks);
+ assert.deepEqual(events,[['refresh']]);
+ events.length=0;
+ await resumeChatConnection(saved,Promise.resolve(null),callbacks);
+ assert.deepEqual(events,[['revoke']]);
+ events.length=0;
+ await resumeChatConnection(saved,Promise.reject(Error('offline')),callbacks);
+ assert.deepEqual(events,[['connect',saved]]);
+ current=false;events.length=0;
+ await resumeChatConnection(saved,Promise.resolve(fresh),callbacks);
+ await resumeChatConnection(saved,Promise.resolve(null),callbacks);
+ await resumeChatConnection(saved,Promise.reject(Error('offline')),callbacks);
+ assert.deepEqual(events,[]);
+});
+test('O2.4 a late validation cannot resurrect a previous member',async()=>{
+ let resolve,current=true;const calls=[];
+ const work=new Promise(r=>{resolve=r;});
+ const result=resumeChatConnection(saved,work,{validResponse:()=>current,hasOpenSocket:()=>false,
+  reconnect:()=>calls.push('connect'),refresh:()=>calls.push('refresh'),revoke:()=>calls.push('revoke')});
+ current=false;resolve(saved);await result;assert.deepEqual(calls,[]);
 });

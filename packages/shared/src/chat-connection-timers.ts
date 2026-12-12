@@ -61,3 +61,18 @@ export class ChatConnectionTimers {
   this.clearHandshake();
  }
 }
+
+// Identical successful-handshake transition, with the original timer and
+// attempt ref owned by the caller. No extra connection or network request.
+export function completeChatHandshake(
+ timers:ChatConnectionTimers,attempts:{current:number},
+ setConnection:(value:string)=>void,setError:(value:string)=>void,
+ refresh:()=>void,
+):void{
+ timers.clearHandshake();
+ attempts.current=0;
+ timers.clearRetry();
+ setConnection('en vivo');
+ setError('');
+ refresh();
+}

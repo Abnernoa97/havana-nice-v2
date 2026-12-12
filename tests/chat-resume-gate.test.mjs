@@ -26,14 +26,19 @@ test('a changed member token and a revoked session always reject stale replies',
  assert.equal(gate.isRequestCurrent(request),false);
 });
 test('both platforms guard success, failure, startup restoration and logout',()=>{
+ const recovery=readFileSync(new URL('../packages/shared/src/chat-session-recovery.ts',import.meta.url),'utf8');
+ assert.match(recovery,/if\(!validResponse\(\)\)return/);
+ assert.match(recovery,/if\(validResponse\(\)\)reconnect\(saved\)/);
  for(const path of ['apps/pwa/src/app/App.tsx','apps/android/app/NativeApp.tsx']){
   const source=path==='apps/android/app/NativeApp.tsx'?readNativeSource(import.meta.url):path==='apps/pwa/src/app/App.tsx'?readPwaSource(import.meta.url):readFileSync(new URL('../'+path,import.meta.url),'utf8');
   assert.match(source,/resumeGate=useRef\(new ChatResumeGate\(\)\)/);
   assert.match(source,/startupGate=useRef\(new ChatResumeGate\(\)\)/);
   assert.match(source,/const request=resumeGate\.current\.begin\(\)/);
   assert.match(source,/const validResponse=\(\)=>resumeGate\.current\.isCurrent\(/);
-  assert.match(source,/if\(!validResponse\(\)\)return/);
-  assert.match(source,/if\(validResponse\(\)\)connectLatest\.current\(/);
+  assert.match(source,/void resumeChatConnection\(/);
+  assert.match(source,/validResponse,hasOpenSocket:\(\)=>socket.current\?\.readyState===WebSocket.OPEN/);
+  assert.match(source,/reconnect:valid=>connectLatest.current\(valid\)/);
+  assert.match(source,/revoke:revokeCurrentAccess/);
   assert.match(source,/const restoration=startupGate\.current\.begin\(\)/);
   assert.match(source,/!startupGate\.current\.isRequestCurrent\(restoration\)/);
   assert.match(source,/resumeGate\.current\.invalidate\(\)/);
