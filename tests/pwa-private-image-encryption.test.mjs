@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -26,7 +27,7 @@ function simulatedSafari(){
  const indexedDB={open:()=>queueRequest(db)};
  const load=()=>{
   const exports={};
-  runInNewContext(code,{exports,indexedDB,crypto:webcrypto,Blob,TextEncoder,Uint8Array,
+  runInNewContext(code,{exports,require:name=>{if(name==='@havana/shared')return cachePolicy;throw Error(name);},indexedDB,crypto:webcrypto,Blob,TextEncoder,Uint8Array,
    Date,Promise,Map,Array,Error,Number});
   return exports;
  };

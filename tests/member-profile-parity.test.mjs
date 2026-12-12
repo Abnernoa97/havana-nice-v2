@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -68,7 +69,8 @@ test('Android accepts decodable images and converts them to the unchanged privat
 
 test('Versioned native photos are bounded, scoped and optional; original upload remains untouched',()=>{
  const cache=read('apps/android/storage/memberJpegCache.ts'),ui=read('apps/android/features/shared/NativeRetainedImage.tsx');
- assert.match(cache,/MAX_ITEM=1_500_000,MAX_DISK=64\*1024\*1024,MAX_FILES=80/);
+ assert.match(cache,/const \{max:MAX_ITEM,budget:MAX_DISK,items:MAX_FILES,age:MAX_AGE\}=NATIVE_CACHE_POLICY\.memberJpeg/);
+ assert.deepEqual(cachePolicy.NATIVE_CACHE_POLICY.memberJpeg,{max:1_500_000,budget:64*1024*1024,items:80,age:48*60*60*1000});
  assert.match(cache,/jobs\.size>=2/);
  assert.match(cache,/result\.size!==p\.size/);
  assert.match(cache,/remote\.origin!==base\.origin/);

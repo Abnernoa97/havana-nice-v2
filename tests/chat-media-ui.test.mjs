@@ -1,3 +1,4 @@
+import * as cachePolicy from '../packages/shared/src/cache-policy.ts';
 import ts from 'typescript';
 import {runInNewContext} from 'node:vm';
 import {readPwaSource} from './helpers/pwa-source.mjs';
@@ -259,7 +260,8 @@ test('Native photos and videos run in separate modules with preserved quality',(
 test('Native photo cache housekeeping touches only abandoned V2 transfers',()=>{
   const photo=read('apps/android/features/chat/NativeChatPhoto.tsx');
   const cache=read('apps/android/storage/chatPhotoCache.ts');
-  assert.match(cache,/PARTIAL_TRANSFER_TTL=24\*60\*60\*1000/);
+  assert.match(cache,/PARTIAL_TRANSFER_TTL=NATIVE_CACHE_POLICY\.chatPhoto\.partialTtl/);
+  assert.equal(cachePolicy.NATIVE_CACHE_POLICY.chatPhoto.partialTtl,24*60*60*1000);
   assert.match(cache,/function pruneAbandonedPhotoTransfers\(\)/);
   assert.match(cache,/Paths\.cache\.list\(\)/);
   assert.match(cache,/entry instanceof File/);
@@ -353,8 +355,10 @@ test('Native verified originals may persist without changing transport, quality 
  const cache=read('apps/android/storage/chatPhotoCache.ts');
  const gallery=read('apps/android/features/chat/NativeChatGallery.tsx');
  const upload=read('apps/android/features/chat/useNativeChatMediaUpload.ts');
- assert.match(cache,/PERSISTENT_BUDGET=512\*1024\*1024/);
- assert.match(cache,/FREE_RESERVE=256\*1024\*1024/);
+ assert.match(cache,/PERSISTENT_BUDGET=NATIVE_CACHE_POLICY\.chatPhoto\.budget/);
+ assert.equal(cachePolicy.NATIVE_CACHE_POLICY.chatPhoto.budget,512*1024*1024);
+ assert.match(cache,/FREE_RESERVE=NATIVE_CACHE_FREE_RESERVE/);
+ assert.equal(cachePolicy.NATIVE_CACHE_FREE_RESERVE,256*1024*1024);
  assert.match(cache,/Paths\.availableDiskSpace<bytes\+FREE_RESERVE/);
  assert.match(cache,/retainedBytes\+bytes>PERSISTENT_BUDGET/);
  assert.match(cache,/new File\(Paths\.document,PERSISTENT_PREFIX\+owner/);
@@ -389,7 +393,7 @@ function mockNativePhotoStorage({freeBytes=1024*1024*1024,failRetainedMove=false
  const exports={};
  runInNewContext(ts.transpileModule(read('apps/android/storage/chatPhotoCache.ts'),{
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
- }).outputText,{exports,require:name=>{if(name==='expo-file-system')return {File:MockFile,Paths};throw Error(name);},Date,Map,Number,Math,Error,Promise,Array});
+ }).outputText,{exports,require:name=>{if(name==='expo-file-system')return {File:MockFile,Paths};if(name==='@havana/shared')return cachePolicy;throw Error(name);},Date,Map,Number,Math,Error,Promise,Array});
  return {api:exports,files,get downloads(){return downloads;},get copies(){return copies;}};
 }
 const retainedMedia={assetId:'0123456789abcdef0123456789abcdef',kind:'photo',mimeType:'image/jpeg',name:'photo.jpg',sizeBytes:4096};
