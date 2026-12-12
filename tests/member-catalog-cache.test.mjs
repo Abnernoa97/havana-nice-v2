@@ -91,3 +91,20 @@ test('ABC Family directory stores only member metadata and stable cover identity
  await assert.rejects(cold.loader('a','family:directory')(async()=>{throw Error('403');},()=>{},()=>true),/403/);
  await tick();assert.equal(await backing.read('a'),null);
 });
+
+
+test('same-session catalog RAM avoids redundant decrypt/read, but still checks live authority',async()=>{
+ let reads=0,writes=0,requests=0,now=10000;
+ const backing=disk(),store={read:async token=>{reads++;return backing.read(token);},write:async(token,value)=>{writes++;return backing.write(token,value);}};
+ const cache=new MemberCatalogCache(store,()=>now);
+ const fetch=async()=>{requests++;return [event('authorized')];};
+ await cache.loader('a','calendar')(fetch,()=>{},()=>true);await tick();
+ assert.equal(reads,1);assert.equal(writes,1);
+ await cache.loader('a','calendar')(fetch,()=>{},()=>true);await tick();
+ assert.equal(reads,1);assert.equal(requests,2);
+ cache.invalidate('a');await tick();
+ await cache.loader('a','calendar')(fetch,()=>{},()=>true);await tick();
+ assert.equal(reads,2);
+ await assert.rejects(cache.loader('b','calendar')(async()=>{throw new TypeError('offline');},()=>assert.fail('private cache leaked'),()=>true));
+ assert.equal(reads,3);
+});

@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,AppState,Modal,Pressable,StyleSheet,Text,useWindowDimensions,View} from 'react-native';
 import {WebView} from 'react-native-webview';
+import {logMemberActivity} from '@havana/shared';
 import {BOOK_ORIGIN,BOOK_READER_URL,bookContextDeliveryScript,trustedBookUrl} from './book-bridge';
 
 // Android owns the ONE musician session and native navigation. The existing
@@ -70,6 +71,10 @@ export default function NativeBook({token,refreshKey,onClose,calendarEventId,cal
     }
     else if(message.phase==='session')updatePhase('session-received');
     else if(message.phase==='pages')updatePhase('pages-loading');
+    return;
+   }
+   if(message.type==='havana-v2-book-activity'){
+    if(!calendarEventId&&message.action==='book.open'&&(phaseRef.current==='session-received'||phaseRef.current==='pages-loading')&&AppState.currentState==='active')void logMemberActivity(token,'module.open','book','android');
     return;
    }
    if(message.type!=='havana-v2-book-status')return;

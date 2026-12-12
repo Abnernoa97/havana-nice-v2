@@ -38,7 +38,12 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
  useEffect(()=>{
   if(!memberToken||edition!=='book'||page<=0||recordedBook.current)return;
   recordedBook.current=true;
-  void logMemberActivity(memberToken,'module.open','book',document.querySelector('.hn-native-book-shell')?'android':'iphone');
+  if(document.querySelector('.hn-native-book-shell')){
+   const bridge=(window as Window&{ReactNativeWebView?:{postMessage:(value:string)=>void}}).ReactNativeWebView;
+   // Only a fixed event, never credentials, is sent through the native bridge.
+   if(bridge)bridge.postMessage(JSON.stringify({type:'havana-v2-book-activity',action:'book.open'}));
+   else void logMemberActivity(memberToken,'module.open','book','android');
+  }else void logMemberActivity(memberToken,'module.open','book','iphone');
  },[memberToken,edition,page]);
  const [turning,setTurning]=useState(false);
  const [failure,setFailure]=useState(false);

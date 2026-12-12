@@ -69,6 +69,7 @@ export class MemberCatalogCache{
  private requests=new Map<CatalogKey,number>();
  private nextRequest=0;
  private owner:string|undefined;
+ private hot:{rows:Entry[];at:number}|null=null;
  private disk:CatalogDisk;
  private now:()=>number;
  constructor(disk:CatalogDisk,now=()=>Date.now()){this.disk=disk;this.now=now;}
@@ -76,11 +77,21 @@ export class MemberCatalogCache{
   const next=this.queue.catch(()=>{}).then(job);this.queue=next;return next;
  }
  private activate(token:string){
-  if(this.owner!==token){this.owner=token;this.epoch++;this.requests.clear();}
+  if(this.owner!==token){this.owner=token;this.epoch++;this.requests.clear();this.hot=null;}
  }
  invalidate(token:string){
-  this.activate(token);this.epoch++;this.requests.clear();
+  this.activate(token);this.epoch++;this.requests.clear();this.hot=null;
   void this.serial(()=>this.disk.write(token,null)).catch(()=>{});
+ }
+ // Only a short, sanitized same-session RAM copy; network authorization and
+ // the existing offline fallback rules remain authoritative.
+ private async readEntries(token:string,epoch:number):Promise<Entry[]>{
+  if(this.owner!==token||this.epoch!==epoch)return [];
+  const now=this.now();
+  if(this.hot&&now>=this.hot.at&&now-this.hot.at<10000)return this.hot.rows.filter(row=>now>=row.at&&now-row.at<=MAX_AGE);
+  const rows=entries(await this.disk.read(token),now);
+  if(this.owner!==token||this.epoch!==epoch)return [];
+  this.hot={rows,at:now};return rows;
  }
  // Session changes and confirmed assignment invalidations cancel old disk work.
  loader<T>(token:string,key:CatalogKey):CatalogLoader<T>{
@@ -94,7 +105,7 @@ export class MemberCatalogCache{
    let finished=false,cached:T|undefined;
    const read=this.serial(async()=>{
     if(!valid())return;
-    const rows=entries(await this.disk.read(token),this.now()).find(x=>x.key===key)?.rows;
+    const rows=(await this.readEntries(token,epoch)).find(x=>x.key===key)?.rows;
     if(valid()&&!finished&&rows){cached=rows as T;paint(cached);}
    }).catch(()=>{});
    try{
@@ -105,12 +116,15 @@ export class MemberCatalogCache{
      const fresh:Entry={key,at:this.now(),rows};
      void this.serial(async()=>{
       if(!owned())return;
-      const old=entries(await this.disk.read(token),this.now()).filter(x=>x.key!==key);
+      const old=(await this.readEntries(token,epoch)).filter(x=>x.key!==key);
       if(!owned())return;
       const next=[fresh,...old.sort((a,b)=>b.at-a.at)].slice(0,MAX_ENTRIES);
       // Never truncate a list: omit the cache entry instead of inventing a partial catalog.
       while(next.length&&JSON.stringify(next).length>MAX_CHARS)next.pop();
-      if(owned())await this.disk.write(token,next);
+      if(owned()){
+       await this.disk.write(token,next);
+       if(owned())this.hot={rows:next,at:this.now()};
+      }
      }).catch(()=>{});
     }
     return {data,offline:false};

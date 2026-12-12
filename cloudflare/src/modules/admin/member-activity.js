@@ -32,7 +32,7 @@ async function resolveActivity(env,actor,action,target){
 async function batchActivity(env,actor,body,platform,respond,origin){
  if(!Array.isArray(body.events)||body.events.length<1||body.events.length>MAX_BATCH)
   return respond({error:'Lote de actividad inválido'},400,origin);
- const now=Date.now(),accepted=[],rejected=[],statements=[],seen=new Set();
+ const now=Date.now(),accepted=[],rejected=[],statements=[],seen=new Set(),resolved=new Map();
  for(const event of body.events){
   if(!event||typeof event.id!=='string'||!/^[-a-z0-9]{20,80}$/i.test(event.id)||seen.has(event.id))
    return respond({error:'Identificador de actividad inválido'},400,origin);
@@ -40,7 +40,9 @@ async function batchActivity(env,actor,body,platform,respond,origin){
   if(!validAction(event.type,event.target)||!Number.isSafeInteger(event.at)||event.at<now-MAX_AGE||event.at>now+60000){rejected.push(event.id);continue;}
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(actor.actorId+':'+event.id));
   const id=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
-  const result=await resolveActivity(env,actor,event.type,event.target);
+  const key=event.type+':'+event.target;
+  let result=resolved.get(key);
+  if(!result){result=await resolveActivity(env,actor,event.type,event.target);resolved.set(key,result);}
   if(result.status!==200){rejected.push(event.id);continue;}
   statements.push(env.DB.prepare('INSERT OR IGNORE INTO member_activity_events (id,actor_id,event_type,target_id,detail,occurred_at,platform) VALUES(?,?,?,?,?,?,?)')
    .bind(id,actor.actorId,event.type,event.target,result.detail,Math.min(event.at,now),platform));
@@ -58,7 +60,7 @@ export async function handleMemberActivity(request,env,url,origin,respond,verify
  const actor=await verifySession(env,token);
  if(!actor)return respond({error:'No autorizado'},401,origin);
  let body;
- try{const raw=await request.text();if(raw.length>12000)return respond({error:'Lote demasiado grande'},413,origin);body=JSON.parse(raw);}
+ try{if(Number(request.headers.get('content-length')||0)>12000)return respond({error:'Lote demasiado grande'},413,origin);const raw=await request.text();if(raw.length>12000)return respond({error:'Lote demasiado grande'},413,origin);body=JSON.parse(raw);}
  catch{return respond({error:'Solicitud inválida'},400,origin);}
  const platform=request.headers.get('x-havana-platform')==='android'?'Android nativo':'iPhone PWA';
  try{
