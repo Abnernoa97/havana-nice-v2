@@ -17,17 +17,21 @@ test('The administrator uses the musician HOME editorial system, not a separate 
  assert.match(entry,/import '\.\.\/styles\/home\/home.css'/);
  assert.match(entry,/import '\.\.\/styles\/admin\/admin-editorial.css'/);
  assert.match(shared,/\.visual-bottom-nav/);
- assert.match(ui,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+ assert.match(ui,/\.hn-admin-minimal \.a-bottom\.visual-bottom-nav\{grid-template-columns:repeat\(5,minmax\(0,1fr\)\)\}/);
  assert.doesNotMatch(admin,/Tu espacio de trabajo|visual-welcome|Servidor conectado/);
 });
 
-test('The six navigation destinations are real; Admin retains the only secure management channel',()=>{
+test('Home-first navigation and settings are real; Admin retains the only secure management channel',()=>{
  const admin=read('apps/pwa/src/app/AdminApp.tsx');
  const access=read('apps/pwa/src/features/admin/AdminChatAccess.tsx');
  const server=read('cloudflare/src/modules/admin/admin-auth.js');
- assert.match(admin,/type WorkTab=Exclude<Tab,'home'>/);
- assert.match(admin,/AdminChatAccess section=\{tab==='home'\?'access':tab\}/);
+ assert.match(admin,/type WorkTab=Exclude<Tab,'home'\|'settings'>/);
+ assert.match(admin,/AdminChatAccess section=\{tab==='home'\?'access':tab\} onOpenAccess=\{\(\)=>navigate\('access'\)\} onOpenMemory=\{\(\)=>navigate\('memory'\)\}/);
  assert.match(admin,/id:'memory'/);
+ assert.match(admin,/id:'home',name:'Home'/);
+ assert.match(admin,/id:'settings',name:'Ajustes'/);
+ assert.match(admin,/quickTabs\.map\(navButton\)/);
+ assert.match(access,/if\(section==='settings'\)return/);
  assert.match(admin,/id:'access'/);
  assert.match(access,/adminLogin\(password\)/);
  assert.match(access,/restoreAdminDevice\(\)/);
