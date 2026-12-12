@@ -2,10 +2,10 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {getMemberNotices,markMemberNoticesRead,memberNoticeMessage,
  type MemberNotice,MemberNoticeApiError} from '@havana/shared';
 import {useFamilyLive} from '../../services/use-family-live';
-import {pwaPushUnavailableMessage,pwaPushDiagnostics,type PwaPushControl} from './usePwaPush';
+import type {PwaPushControl} from './usePwaPush';
 import './member-notices.css';
 
-export default function MemberNotices({token,calendarRevision=0,push}:{token:string;calendarRevision?:number;push:PwaPushControl}){
+export default function MemberNotices({token,calendarRevision=0}:{token:string;calendarRevision?:number;push:PwaPushControl}){
  const [items,setItems]=useState<MemberNotice[]>([]);
  const [unread,setUnread]=useState(0);
  const [loading,setLoading]=useState(true);
@@ -40,28 +40,6 @@ export default function MemberNotices({token,calendarRevision=0,push}:{token:str
   <div className="hn-notices-header">
    <div><h2>Tu actividad</h2><p>{unread} {unread===1?'aviso sin leer':'avisos sin leer'}</p></div>
    <button type="button" onClick={()=>void refresh()}>Actualizar actividad</button>
-  </div>
-  <div className="hn-push-control" role="status">
-   {push.state==='enabled'?<>
-    <span>Notificaciones del teléfono activadas</span>
-    <button type="button" onClick={()=>void push.test()}>Probar aviso</button>
-   </>:push.state==='ready'?<>
-    <span>Recibe las novedades del equipo incluso con la aplicación cerrada.</span>
-    <button type="button" onClick={()=>void push.enable()}>Activar notificaciones</button>
-   </>:push.state==='blocked'?
-    <span>Las notificaciones están bloqueadas. Actívalas en los ajustes del teléfono.</span>:
-    push.state==='unavailable'?<>
-    <span>{pwaPushUnavailableMessage()}</span>
-    <small className="hn-push-diagnostics">{pwaPushDiagnostics()}</small>
-   </>:push.state==='pending'?<>
-    <span>El servidor todavía no confirmó las claves para Web Push. Actualizar la PWA no cambia los permisos del teléfono.</span>
-    <small className="hn-push-diagnostics">{pwaPushDiagnostics()}</small>
-   </>:
-    push.state==='error'?
-    <button type="button" onClick={()=>void push.enable()}>Reintentar activación</button>:
-    <span>Comprobando notificaciones del teléfono…</span>}
-   {push.error&&<small>{push.error}</small>}
-   {push.testStatus&&<small>{push.testStatus}</small>}
   </div>
   {unread>0&&<button className="hn-notices-readall" type="button"
    onClick={()=>void mark()}>Marcar todas como leídas</button>}

@@ -11,9 +11,9 @@ test('Android FCM is part of the SINGLE native shell, not a new login or Chat so
  assert.match(shell,/useNativePush\(session\?\.token\?\?null,navigateTo\)/);
  assert.match(shell,/onNavigate=\{navigateTo\} push=\{push\}/);
  assert.match(home,/active==='notices'\?<NativeNotices/);
- assert.match(notices,/push\.enable\(\)/);
+ assert.doesNotMatch(notices,/push\.(enable|test|openSettings|disable)\(|Probar aviso|Ajustes de Android|Avisos con la pantalla bloqueada/);
  assert.doesNotMatch(notices,/Desactivar avisos|push\.disable\(\)/);
- assert.match(notices,/push\.openSettings\(\)/);
+ 
  assert.match(hook,/Notifications\.getDevicePushTokenAsync\(\)/);
  assert.match(hook,/liveSession\.current!==currentToken/);
  assert.match(hook,/revokeFcm\(prior\.session,prior\.device\)/);
@@ -26,7 +26,7 @@ test('Android FCM is part of the SINGLE native shell, not a new login or Chat so
  assert.match(hook,/Storage\.setItem\(PUSH_DISABLED_KEY,'1'\)/);
  assert.match(hook,/Storage\.getItem\(PUSH_DISABLED_KEY\)/);
  assert.match(hook,/requestPush\(token,'POST','\/api\/push\/test'\)/);
- assert.match(notices,/push\.test\(\)/);
+ 
  assert.match(hook,/Notifications\.getPermissionsAsync\(\)/);
  assert.match(hook,/Authorization:'Bearer '\+token/);
  assert.match(hook,/platform:'android-fcm'/);

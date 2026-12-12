@@ -18,11 +18,11 @@ test('PWA distinguishes unsupported Android contexts from iOS Home Screen requir
  assert.match(hook,/pwaPushDiagnostics/);
  assert.match(hook,/registration\.pushManager\.getSubscription/);
  assert.doesNotMatch(hook,/['\"]PushManager['\"] in window&&/);
- assert.match(ui,/pwaPushUnavailableMessage\(\)/);
+ assert.doesNotMatch(ui,/pwaPushUnavailableMessage\(|Probar aviso|hn-push-control|push\.(test|enable|disable)\(/);
  assert.doesNotMatch(ui,/Para recibir avisos en iPhone, añade HAVANA NICE a la pantalla de inicio/);
  assert.match(ui,/avisos sin leer/);
- assert.match(ui,/hn-push-diagnostics/);
- assert.match(ui,/pwaPushDiagnostics\(\)/);
+ 
+ 
  assert.doesNotMatch(ui,/>Actualizar PWA</);
  assert.doesNotMatch(ui,/updateInstalledPwa/);
  assert.match(ui,/Actualizar actividad/);

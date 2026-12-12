@@ -91,6 +91,7 @@ jobs:
         run: |
           npx --no-install expo-modules-autolinking resolve --platform android > "$RUNNER_TEMP/hn-expo-modules.json"
           grep -F 'expo.modules.havanavideo.HavanaVideoCompressionModule' "$RUNNER_TEMP/hn-expo-modules.json"
+          grep -F 'expo.modules.havanaupdate.HavanaAppUpdateModule' "$RUNNER_TEMP/hn-expo-modules.json"
 
       - name: Export the actual production Android JS and images before Gradle
         run: npm run export -w @havana/android
