@@ -4,7 +4,11 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const ui=read('../src/app/AdminApp.tsx');
 const directory=read('../src/features/admin/AdminMemberDirectory.tsx');
-const panel=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
+const accessController=read('../src/features/admin/AdminChatAccess.tsx');
+const heartbeat=read('../src/features/admin/useAdminHeartbeat.ts');
+const realtimeOwner=read('../src/features/admin/useAdminRealtime.ts');
+const readAdminAccess=()=>[accessController,heartbeat,realtimeOwner].join('\n');
+const panel=readAdminAccess()+'\n'+directory;
 const api=read('../src/services/admin-api.ts');
 const backend=read('../../../cloudflare/src/index.ts');
 const pwaController=read('../src/features/chat/usePwaChatController.ts');
@@ -14,7 +18,7 @@ const adminAuth=read('../../../cloudflare/src/modules/admin/admin-auth.js');
 const memberAdmin=read('../../../cloudflare/src/modules/admin/member-admin.js');
 
 test('Admin musician roster ignores stale fetches after deletes, additions, or logout',()=>{
- const access=read('../src/features/admin/AdminChatAccess.tsx');
+ const access=readAdminAccess();
  assert.match(access,/const rosterRequest=useRef\(0\)/);
  assert.match(access,/const request=\+\+rosterRequest\.current/);
  assert.match(access,/if\(request!==rosterRequest\.current\)return/);
@@ -51,7 +55,7 @@ test('Admin home exposes all eight active modules through one persistent authent
  assert.doesNotMatch(ui,/setTab\('requests'\)|setTab\('devices'\)/);
 });
 test('Admin member directory is presentation-only and preserves every action in one controller',()=>{
- const source=read('../src/features/admin/AdminChatAccess.tsx');
+ const source=readAdminAccess();
  assert.match(source,/import AdminMemberDirectory from '\.\/AdminMemberDirectory'/);
  assert.match(source,/<AdminMemberDirectory[\s\S]*onToggleMember=\{toggleMember\}[\s\S]*onRemoveMember=\{removeMember\}[\s\S]*onReleaseInstallation=\{releaseInstallation\}[\s\S]*onInspectMemberData=\{inspectMemberData\}/);
  for(const label of ['Músicos autorizados','Actividad registrada','Liberar dispositivo','Ver datos asociados','Eliminar definitivamente a']){
@@ -91,7 +95,7 @@ test('admin cannot leak credential or store privileged session in browser',()=>{
  assert.match(api,/cache:'no-store'/);
 });
 test('Admin recovers a stalled private WebSocket without a duplicate session or socket',()=>{
- const source=read('../src/features/admin/AdminChatAccess.tsx');
+ const source=readAdminAccess();
  assert.match(source,/watchdog=setTimeout\(/);
  assert.match(source,/opened.readyState===WebSocket.OPEN/);
  assert.match(source,/\},9000\)/);
@@ -138,7 +142,7 @@ test('Admin session-management API remains authenticated and excludes the curren
 test('Administrator frontend defers new versions while its session or unsaved form is active',()=>{
  const main=read('../src/app/admin-main.tsx');
  const admin=read('../src/app/AdminApp.tsx');
- const access=read('../src/features/admin/AdminChatAccess.tsx');
+ const access=readAdminAccess();
  assert.match(main,/adminSessionActive==='true'/);
  assert.match(main,/formHasDraft/);
  assert.match(main,/adminUpdatePending='true'/);
@@ -148,7 +152,7 @@ test('Administrator frontend defers new versions while its session or unsaved fo
 });
 
 test('Admin retains an authorized session during network outages and retries on resume',()=>{
- const access=read('../src/features/admin/AdminChatAccess.tsx');
+ const access=readAdminAccess();
  const api=read('../src/services/admin-api.ts');
  assert.match(api,/export class AdminApiError extends Error/);
  assert.match(api,/export function isAdminUnauthorized/);
@@ -160,7 +164,7 @@ test('Admin retains an authorized session during network outages and retries on 
 });
 
 test('Access to musicians uses only server-confirmed list changes and fresh history',()=>{
- const access=read('../src/features/admin/AdminChatAccess.tsx');
+ const access=readAdminAccess();
  const deletion=access.indexOf('await adminRemoveMember(session.token,person.actor_id,person.display_name)');
  const confirmedDelete=access.indexOf('setMembers(previous=>previous.filter(item=>item.actor_id!==person.actor_id))');
  assert.ok(deletion>0&&confirmedDelete>deletion,'Do not remove a musician from UI before server confirmation');
@@ -205,7 +209,7 @@ test('Admin heartbeat refreshes only the visible online session and cleans up on
 });
 
 test('Administrator reconnects safely after offline and background without duplicate sockets',()=>{
- const panel=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
+ const panel=readAdminAccess()+'\n'+directory;
  assert.match(panel,/const previous=socket;\s*clearWatchdog\(\);socket=null; \/\/ The next foreground\/online event may connect immediately\./);
  assert.match(panel,/if\(previous&&previous\.readyState!==WebSocket\.CLOSED\)previous\.close\(\)/);
  assert.match(panel,/if\(!active\|\|socket!==opened\)return/);
@@ -225,7 +229,7 @@ test('Admin history normalizes reduced Chrome device identifiers on the server a
 });
 
 test('musician removal requires authenticated D1 preview and confirmation',()=>{
- const ui=read('../src/features/admin/AdminChatAccess.tsx');
+ const ui=readAdminAccess();
  const api=read('../src/services/admin-api.ts');
  const server=read('../../../cloudflare/src/modules/admin/member-admin.js');
  const route=read('../../../cloudflare/src/index.ts');
@@ -244,7 +248,7 @@ test('musician removal requires authenticated D1 preview and confirmation',()=>{
 });
 
 test('member data inspection can be verified without pressing irreversible trash',()=>{
- const app=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
+ const app=readAdminAccess()+'\n'+directory;
  const api=read('../src/services/admin-api.ts');
  const inspect=app.indexOf('async function inspectMemberData(person:AdminMember)');
  const trash=app.indexOf('async function removeMember(person:AdminMember)');
@@ -265,13 +269,13 @@ test('member data inspection can be verified without pressing irreversible trash
 });
 
 test('read-only account audit does not carry data into logout',()=>{
- const app=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
+ const app=readAdminAccess()+'\n'+directory;
  assert.match(app,/setExpanded\(''\);setHistory\(\{\}\);setHistoryErrors\(\{\}\);setImpact\(\{\}\);setImpactErrors\(\{\}\)/);
  assert.match(app,/delete next\[person\.actor_id\]/);
 });
 
 test('Admin deletion covers Chat R2 attachments, Familia albums and safe retry',()=>{
- const panel=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
+ const panel=readAdminAccess()+'\n'+directory;
  const api=read('../src/services/admin-api.ts');
  const backend=read('../../../cloudflare/src/modules/admin/member-admin.js');
  const route=read('../../../cloudflare/src/index.ts');
@@ -290,7 +294,7 @@ test('Admin deletion covers Chat R2 attachments, Familia albums and safe retry',
 });
 
 test('member counters do not mistake D1 session rows for live connected phones',()=>{
- const panel=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
+ const panel=readAdminAccess()+'\n'+directory;
  assert.match(panel,/Credenciales de acceso/);
  assert.match(panel,/Las credenciales registradas no equivalen a teléfonos conectados/);
  assert.match(panel,/Las reacciones incluyen las vinculadas al músico o a sus mensajes/);
@@ -298,7 +302,7 @@ test('member counters do not mistake D1 session rows for live connected phones',
 });
 
 test('one-musician one-installation alerts never display bearer tokens and release is separate from trash',()=>{
- const panel=read('../src/features/admin/AdminChatAccess.tsx')+'\n'+directory;
+ const panel=readAdminAccess()+'\n'+directory;
  const api=read('../src/services/admin-api.ts');
  const worker=read('../../../cloudflare/src/index.ts');
  assert.match(panel,/Intentos de acceso duplicado/);
@@ -319,7 +323,7 @@ test('one-musician one-installation alerts never display bearer tokens and relea
 test('legacy device approval endpoints and UIs are permanently removed',()=>{
  const worker=read('../../../cloudflare/src/index.ts');
  const api=read('../../../packages/shared/src/index.ts');
- const access=read('../src/features/admin/AdminChatAccess.tsx');
+ const access=readAdminAccess();
  for(const code of [worker,api,access]){
   assert.doesNotMatch(code,/device_approval_required|PendingChatDeviceEnrollment|device\/request|device\/status|admin\/device-requests|chat\/pwa\/session/);
  }
@@ -331,7 +335,7 @@ test('legacy device approval endpoints and UIs are permanently removed',()=>{
 
 test('Administrator Chat uses the existing authenticated session, not a musician login',()=>{
  const frame=read('../src/app/AdminApp.tsx');
- const access=read('../src/features/admin/AdminChatAccess.tsx');
+ const access=readAdminAccess();
  const viewer=read('../src/features/chat/AdminChatGeneral.tsx');
  const api=read('../src/services/admin-api.ts');
  const worker=read('../../../cloudflare/src/index.ts');
@@ -353,4 +357,21 @@ test('Admin login form accepts normal 8+ character passwords and agrees with Wor
  assert.ok(panel.includes('required minLength={8} maxLength={256}/>'));
  assert.ok(!panel.includes('minLength={40}'));
  assert.ok(panel.includes('adminLogin(password)'));
+});
+
+test('O3.1 session lifetime and real-time ownership are separate, with one mounted controller',()=>{
+ assert.equal((accessController.match(/useAdminHeartbeat\(session,setSession\)/g)||[]).length,1);
+ assert.equal((accessController.match(/useAdminRealtime\(\{session,refreshMembers,refreshDuplicateAlerts,setSession,setError,setRealtime,setChatEvent\}\)/g)||[]).length,1);
+ assert.doesNotMatch(accessController,/openAdminRealtime\(|adminHeartbeat\(|adminCloseOnExit\(|setInterval\(/);
+ assert.equal((realtimeOwner.match(/openAdminRealtime\(session.token,/g)||[]).length,1);
+ assert.match(realtimeOwner,/retry=Math.min\(15000,retry\*2\)/);
+ assert.match(realtimeOwner,/\},9000\)/);
+ assert.match(realtimeOwner,/if\(e.code===4003\)\{setSession\(null\)/);
+ assert.doesNotMatch(realtimeOwner,/adminLogin\(|adminLogout\(|adminRemoveMember\(|new WebSocket\(|setInterval\(/);
+ assert.equal((heartbeat.match(/window.setInterval\(pulse,25000\)/g)||[]).length,1);
+ assert.match(heartbeat,/if\(!live\|\|running\|\|document.hidden\|\|!navigator.onLine\)return/);
+ assert.match(heartbeat,/current=>current\?\.token===token\?null:current/);
+ assert.match(heartbeat,/if\(!event.persisted\)adminCloseOnExit\(token\)/);
+ assert.match(heartbeat,/\[session\?\.token\]/);
+ assert.doesNotMatch(heartbeat,/openAdminRealtime|adminLogin\(|adminRemoveMember\(/);
 });
