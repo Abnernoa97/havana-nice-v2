@@ -205,8 +205,13 @@ test('M09: four-column Familia viewer accepts only authorized Worker file grants
  assert.match(ui,/url\.origin!==base\.origin/);
  assert.match(ui,/\/api\/family\/media\//);
  assert.match(ui,/<dialog ref=\{modal\}/);
- assert.match(ui,/<FamilyVideo file=\{current\.file\} poster=\{current\.thumbnail\} alt=\{current\.alt\}\/>/);
- assert.match(ui,/<video ref=\{ref\} src=\{file\} poster=\{poster\|\|undefined\} playsInline preload="metadata"/);
+ assert.match(ui,/<FamilyVideo file=\{current\.file\} poster=\{current\.thumbnail\} alt=\{current\.alt\} id=\{current\.id\}\s+sizeBytes=\{current\.sizeBytes\} mimeType=\{current\.mimeType\} memberToken=\{memberToken\}\/>/);
+ assert.match(ui,/candidate&&validRetainedMedia\(candidate\)/);
+ assert.match(ui,/if\(memberToken&&item\)void readRetainedMediaByIdentity\(memberToken,item,controller\.signal\)/);
+ assert.match(ui,/if\(!blob\|\|controller\.signal\.aborted\)return/);
+ assert.match(ui,/objectUrl=URL\.createObjectURL\(blob\);ready\.current=objectUrl/);
+ assert.match(ui,/if\(ready\.current&&!rejected\.current&&!local&&\(video\.currentTime===0\|\|video\.ended\)\)/);
+ assert.match(ui,/<video ref=\{ref\} src=\{local\|\|file\} poster=\{poster\|\|undefined\} playsInline preload="metadata"/);
  assert.match(ui,/className="hn-family-center-play"/);
  assert.match(ui,/className="hn-family-playing-pause"/);
  assert.match(ui,/<img src=\{item\.thumbnail\} alt="" loading=\{index<6\?\'eager\':\'lazy\'\}/);

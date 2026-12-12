@@ -16,8 +16,8 @@ export function familyPrivateMediaUrl(value:string|null|undefined):string|null{
  }catch{return null;}
 }
 
-type ReadyItem={id:string;kind:'photo'|'video';thumbnail:string|null;file:string;alt:string;sizeBytes?:number;mimeType?:string};
-function FamilyVideo({file,poster,alt,id,sizeBytes,mimeType,memberToken}:{file:string;poster:string|null;alt:string;id:string;sizeBytes?:number;mimeType?:string;memberToken?:string}){
+type ReadyItem={id:string;kind:'photo'|'video';thumbnail:string|null;file:string;alt:string;sizeBytes:number|undefined;mimeType:string|undefined};
+function FamilyVideo({file,poster,alt,id,sizeBytes,mimeType,memberToken}:{file:string;poster:string|null;alt:string;id:string;sizeBytes:number|undefined;mimeType:string|undefined;memberToken:string|undefined}){
  const ref=useRef<HTMLVideoElement>(null);
  const [playing,setPlaying]=useState(false);
  const [local,setLocal]=useState('');

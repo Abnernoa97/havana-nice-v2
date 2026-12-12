@@ -191,7 +191,7 @@ test('iPhone videos obtain full playback grants only from the opened gallery',()
  assert.match(media,/hn-chat-video-cover/);
  assert.match(gallery,/preload="metadata"/);
  assert.match(gallery,/<video key=\{url\} src=\{url\} preload="metadata" playsInline controls\b/);
- assert.match(gallery,/onError=\{\(\)=>setError\('Este video no puede reproducirse en Safari con su formato actual\.'\)\}/);
+ assert.match(gallery,/onError=\{\(\)=>\{if\(local&&remote\)\{setLocal\(false\);setUrl\(remote\);\}else setError\('Este video no puede reproducirse en Safari con su formato actual\.'\);\}\}/);
  assert.match(gallery,/requestChatMediaUrl\(media\.assetId,token,abort\.signal\)/);
  assert.doesNotMatch(preview,/videoGrant|videoRequest|setVisible/);
  assert.match(css,/\.hn-chat-image-button\{position:relative;display:block;aspect-ratio:1\/1/);
