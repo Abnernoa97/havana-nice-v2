@@ -66,7 +66,7 @@ function actionLabel(item:AdminMemberHistory['events'][number]):string{
  return 'Desconectó del Chat';
 }
 
-function ActivityHistory({person,value,loading,error,load}:{person:AdminMember;value?:AdminMemberHistory;loading:boolean;error?:string;load:Props['onLoadHistory']}){
+function ActivityHistory({person,value,loading,error,load}:{person:AdminMember;value:AdminMemberHistory|undefined;loading:boolean;error:string|undefined;load:Props['onLoadHistory']}){
  const [kind,setKind]=useState<NonNullable<AdminMemberHistoryQuery['kind']>>('all');
  const [platform,setPlatform]=useState<NonNullable<AdminMemberHistoryQuery['platform']>>('all');
  const [from,setFrom]=useState(''),[to,setTo]=useState('');

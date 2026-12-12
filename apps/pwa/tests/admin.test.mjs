@@ -175,7 +175,7 @@ test('Access to musicians uses only server-confirmed list changes and fresh hist
  assert.match(access,/setHistory\(previous=>\{const next=\{\.\.\.previous\};delete next\[person\.actor_id\];return next;\}\)/);
  assert.match(directory,/historyErrors\[person\.actor_id\]/);
  assert.match(access,/No se pudo consultar el historial en Cloudflare/);
- assert.match(directory,/role="alert">\{historyErrors\[person\.actor_id\]\}/);
+ assert.match(directory,/role="alert">\{error\}/);
 });
 
 test('only Administrator-created active names reach the session-minting endpoint',()=>{
@@ -224,8 +224,9 @@ test('Administrator reconnects safely after offline and background without dupli
 });
 
 test('Admin history normalizes reduced Chrome device identifiers on the server and hides K in the directory',()=>{
- assert.match(memberAdmin,/CASE WHEN device_model='K' AND operating_system='Android 10' THEN 'Android \(versión no disponible\)' ELSE operating_system END AS operating_system/);
- assert.match(memberAdmin,/CASE WHEN device_model='K' THEN NULL ELSE device_model END AS device_model/);
+ const historyServer=read('../../../cloudflare/src/modules/admin/member-history.js');
+ assert.match(historyServer,/CASE WHEN device_model='K' AND operating_system='Android 10' THEN 'Android \(versión no disponible\)' ELSE operating_system END AS operating_system/);
+ assert.match(historyServer,/CASE WHEN device_model='K' THEN NULL ELSE device_model END AS device_model/);
  assert.match(directory,/event\.device_model&&event\.device_model!=='K'/);
 });
 

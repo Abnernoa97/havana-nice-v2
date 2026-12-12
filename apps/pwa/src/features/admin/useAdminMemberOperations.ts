@@ -69,13 +69,13 @@ export function useAdminMemberOperations({session,name,busy,setName,setBusy,setS
      setHistory(previous=>{
       if(!query.cursor||!previous[id])return {...previous,[id]:value};
       const old=previous[id],known=new Set(old.events.map(event=>event.event_id).filter(Boolean));
-      return {...previous,[id]:{...old,...value,summary:value.summary||old.summary,
+      return {...previous,[id]:{...old,...value,...(value.summary?{summary:value.summary}:{}),
        events:[...old.events,...value.events.filter(event=>!event.event_id||!known.has(event.event_id))]}};
      });
    }catch(reason){
      if(!current())return;
      if(isAdminUnauthorized(reason)){setSession(null);setError('Tu sesión de Administrador expiró.');return;}
-     setHistoryErrors(previous=>({...previous,[id]:'No se pudo consultar el historial. Conservamos la última consulta; reintenta.'}));
+     setHistoryErrors(previous=>({...previous,[id]:'No se pudo consultar el historial en Cloudflare. Conservamos la última consulta; reintenta.'}));
    }finally{if(current())setHistoryLoading('');}
  }
  async function toggleMember(person:AdminMember){
@@ -211,8 +211,8 @@ export function useAdminMemberOperations({session,name,busy,setName,setBusy,setS
  }
 
  function resetMemberData(){
-   historyRequest.current++;setHistoryLoading('');
    setMembers([]);setLoaded(false);
+   historyRequest.current++;setHistoryLoading('');
    setExpanded('');setHistory({});setHistoryErrors({});setImpact({});setImpactErrors({});setDuplicateAlerts([]);setCleanupRetry(null);
  }
  return {members,loaded,expanded,history,historyLoading,historyErrors,impact,impactLoading,impactErrors,
