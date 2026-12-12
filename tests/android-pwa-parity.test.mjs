@@ -51,12 +51,16 @@ test('one private Repertoire invalidation channel synchronizes Admin, PWA and An
  assert.match(room,/type:'repertoire.invalidate'/);
  assert.match(browserTransport,/watchRepertoire\(token/);
  assert.match(browserTransport,/if\(message\.type==='calendar.invalidate'\)onInvalidate\('changed'\)/);
- assert.match(nativeTransport,/if\(event\.type==='repertoire.invalidate'\)onInvalidate\(\)/);
+ assert.match(nativeTransport,/if\(event\.type==='repertoire.invalidate'\)onInvalidate\('repertoire'\)/);
  assert.match(nativeTransport,/if\(event\.type==='calendar.invalidate'\)onInvalidate\('changed'\)/);
  assert.match(admin,/void refreshAll\(\); \/\/ Carga D1 inmediata/);
  assert.match(admin,/watchRepertoire\(token,true/);
  assert.match(member,/void refresh\(\);/);
- assert.match(member,/watchRepertoire\(token,false/);
+ assert.doesNotMatch(member,/watchRepertoire\(|watchCalendar\(|new WebSocket/);
+ assert.match(member,/\[refresh,calendarRevision\]/);
+ assert.match(read('apps/pwa/src/features/calendar/useMemberCalendarSignals.ts'),/watchCalendar\(token,false,reason/);
+ assert.match(read('apps/pwa/src/app/VisualApp.tsx'),/<MemberRepertoire token=\{token\} calendarRevision=\{calendarRevision\}/);
+ assert.match(browserTransport,/repertoire\.invalidate.*onInvalidate\('repertoire'\)/);
  assert.doesNotMatch(android,/watchNativeRepertoire|watchNativeCalendar|new WebSocket/);
  assert.match(android,/list\.load\(\(\)=>getRepertoireSongs\(token\)\)/);
  assert.match(read('apps/android/features/calendar/useNativeCalendarSignals.ts'),/lists\.invalidate\(\)/);

@@ -25,7 +25,9 @@ export class MemberCatalogCache{
  private requests=new Map<CatalogKey,number>();
  private nextRequest=0;
  private owner:string|undefined;
- constructor(private disk:CatalogDisk,private now=()=>Date.now()){}
+ private disk:CatalogDisk;
+ private now:()=>number;
+ constructor(disk:CatalogDisk,now=()=>Date.now()){this.disk=disk;this.now=now;}
  private serial<T>(job:()=>Promise<T>):Promise<T>{
   const next=this.queue.catch(()=>{}).then(job);this.queue=next;return next;
  }

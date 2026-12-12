@@ -10,7 +10,7 @@ function EventRepertoire({token,eventId,revision}:{token:string;eventId:string;r
  const [error,setError]=useState('');
  useEffect(()=>{
   let alive=true;setItems([]);setLoading(true);setError('');
-  void pwaCatalogCache.loader<RepertoireEventItem[]>(token,'event:'+eventId)(()=>getEventRepertoire(token,eventId),rows=>{if(alive){setItems(rows);setLoading(false);}},()=>alive).then(result=>{if(alive){setItems(result.data);setError(result.offline?'Sin conexión · información guardada':'');}})
+  void pwaCatalogCache.loader<RepertoireEventItem[]>(token,`event:${eventId}`)(()=>getEventRepertoire(token,eventId),rows=>{if(alive){setItems(rows);setLoading(false);}},()=>alive).then(result=>{if(alive){setItems(result.data);setError(result.offline?'Sin conexión · información guardada':'');}})
    .catch(e=>{if(alive){setItems([]);setError(e instanceof Error?e.message:'No se pudo cargar el repertorio.');}})
    .finally(()=>{if(alive)setLoading(false);});
   return()=>{alive=false;};
