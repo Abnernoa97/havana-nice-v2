@@ -103,7 +103,8 @@ test('Cold Android launch uses the real HAVANA NICE icon and branded loading scr
  assert.equal(app.icon,icon);
  assert.equal(app.splash.image,icon);
  assert.equal(app.splash.backgroundColor,'#0D2A23');
- assert.equal(app.android.adaptiveIcon.foregroundImage,icon);
+ assert.equal(app.android.adaptiveIcon.foregroundImage,'../pwa/public/icons/havana-nice-android-adaptive.png');
+ assert.ok(existsSync(new URL('../apps/pwa/public/icons/havana-nice-android-adaptive.png',import.meta.url)));
  assert.equal(app.android.adaptiveIcon.backgroundColor,'#0D2A23');
  assert.ok(existsSync(new URL('../apps/pwa/public/icons/havana-nice-512.png',import.meta.url)));
  const shell=read('apps/android/features/chat/NativeChatSurface.tsx');
