@@ -12,7 +12,7 @@ const installer=Platform.OS==='android'?requireOptionalNativeModule<Installer>('
 
 // One check per app launch, then on returning to the foreground (throttled).
 // The app remains usable without network, authorization or an update.
-export default function NativeUpdateBanner({hidden=false,busy=false}:{hidden?:boolean;busy?:boolean}){
+export default function NativeUpdateBanner({hidden=false,busy=false,revision=0}:{hidden?:boolean;busy?:boolean;revision?:number}){
  const [update,setUpdate]=useState<AndroidUpdate|null>(null);
  const [error,setError]=useState('');
  const [ready,setReady]=useState<string|null>(null);
@@ -40,7 +40,7 @@ export default function NativeUpdateBanner({hidden=false,busy=false}:{hidden?:bo
   void check();
   const listener=AppState.addEventListener('change',state=>{if(state==='active')void check();});
   return()=>{live=false;listener.remove();pending?.abort();};
- },[]);
+ },[revision]);
  useEffect(()=>{
   if(busy)installer?.cancel();
  },[busy]);

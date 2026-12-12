@@ -134,7 +134,9 @@ test('Native foreground inbox owns one polling loop, no push changes or screen f
  assert.match(hook,/const update=\(state:string\|null\|undefined\)=>/);
  assert.match(hook,/store\.setActive\(state==='active'\)/);
  assert.match(hook,/getMemberNotices\(token,API,signal\)/);
- assert.match(hook,/store\.setActive\(false\);listener\.remove\(\);clearInterval\(fallback\)/);
+ assert.match(hook,/store\.setActive\(false\);listener\.remove\(\);if\(fallback!==null\)clearInterval\(fallback\)/);
+ assert.match(hook,/if\(fallback!==null\)\{clearInterval\(fallback\);fallback=null;\}/);
+ assert.match(hook,/if\(state==='active'\)\{\s*void store.refresh\(true\);\s*fallback=setInterval/);
  assert.equal((hook.match(/setInterval\(/g)||[]).length,1);
  assert.doesNotMatch(view,/getMemberNotices|markMemberNoticesRead|openFamilyRealtime|setInterval|useEffect/);
  assert.match(view,/disabled=\{marking\} onPress=\{\(\)=>void mark\(item\.id\)\}/);

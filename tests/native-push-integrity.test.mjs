@@ -9,7 +9,7 @@ test('Android FCM is part of the SINGLE native shell, not a new login or Chat so
  const shell=read('apps/android/features/chat/NativeChatSurface.tsx');
  const home=read('apps/android/app/NativeMemberHome.tsx');
  const notices=read('apps/android/features/notices/NativeNotices.tsx');
- assert.match(shell,/useNativePush\(session\?\.token\?\?null,navigateTo\)/);
+ assert.match(shell,/useNativePush\(session\?\.token\?\?null,navigateTo,\(\)=>setUpdateRevision/);
  assert.match(shell,/onNavigate=\{navigateTo\} push=\{push\}/);
  assert.match(home,/active==='notices'\?<NativeNotices/);
  assert.doesNotMatch(notices,/push\.(enable|test|openSettings|disable)\(|Probar aviso|Ajustes de Android|Avisos con la pantalla bloqueada/);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
+import {recentVerifiedAndroidRelease,queueVerifiedAndroidRelease} from '../src/modules/notices/android-release-notices.js';
 import {handleMemberPushApi,queueNoticePush} from '../src/modules/notices/push-center.js';
 import {encryptWebPush,sendWebPush,sendFcmPush,dispatchDuePush} from '../src/modules/notices/push-delivery.js';
 
@@ -18,6 +19,7 @@ function dbFixture(){
  raw.exec('CREATE TABLE chat_sessions(actor_id TEXT,token_hash TEXT,expires_at INTEGER)');
  raw.exec('CREATE TABLE chat_single_device_owners(actor_id TEXT,token_hash TEXT)');
  raw.exec(readFileSync(new URL('../migrations/0038_member_push_center.sql',import.meta.url),'utf8'));
+ raw.exec(readFileSync(new URL('../migrations/0045_android_push_version.sql',import.meta.url),'utf8'));
  const hash=createHash('sha256').update(token).digest('hex');
  raw.prepare('INSERT INTO chat_members VALUES(?,?,1)').run('member:fer','Fer');
  raw.prepare('INSERT INTO chat_sessions VALUES(?,?,?)').run('member:fer',hash,Date.now()+600000);
@@ -193,4 +195,34 @@ test('FCM retains the private routing identifiers and adds only the public offic
   return Response.json({name:'fake-message'});
  });
  assert.equal(result.ok,true);assert.equal(sent,1);
+});
+
+test('DEF: verified Android release queues once only for authorized outdated devices',async()=>{
+ const {raw,env,api}=dbFixture(),now=Date.now();
+ env.FCM_SERVICE_ACCOUNT_JSON='configured';
+ const release={tag_name:'v2-android-current',draft:false,prerelease:false,assets:[{
+  name:'HAVANA-NICE-V2-LATEST.apk',label:'HAVANA NICE V2 0.0.50 (code 50)',state:'uploaded',size:78_000_000,
+  digest:'sha256:'+'a'.repeat(64),updated_at:new Date(now-1000).toISOString(),
+  browser_download_url:'https://github.com/Abnernoa97/havana-nice-v2/releases/download/v2-android-current/HAVANA-NICE-V2-LATEST.apk'
+ }]};
+ const get=async()=>Response.json(release);
+ assert.deepEqual(recentVerifiedAndroidRelease(release,now),{version:'0.0.50',code:50});
+ assert.equal(recentVerifiedAndroidRelease({...release,draft:true},now),null);
+ assert.equal(recentVerifiedAndroidRelease(release,now+86400000),null);
+ for(const patch of [{label:null},{label:'HAVANA NICE V2 0.0.49 (code 49)'},{digest:null},{state:'new'},{browser_download_url:'https://evil.example/x'}])
+  assert.equal(recentVerifiedAndroidRelease({...release,assets:[{...release.assets[0],...patch}]},now),null);
+ const key=await browserKey();
+ assert.equal((await api('POST','/api/push/devices',{platform:'webpush',subscription:key.subscription})).status,201);
+ assert.equal((await api('POST','/api/push/devices',{platform:'android-fcm',token:'a'.repeat(80)})).status,201);
+ assert.equal((await api('POST','/api/push/devices',{platform:'android-fcm',token:'b'.repeat(80),versionCode:50})).status,201);
+ assert.equal(await queueVerifiedAndroidRelease(env,get,now),1);
+ assert.equal(await queueVerifiedAndroidRelease(env,get,now),0);
+ const rows=raw.prepare('SELECT q.kind,q.target_id,q.notice_id,d.platform FROM member_push_outbox q JOIN member_push_devices d ON d.id=q.device_id').all();
+ assert.deepEqual(rows.map(r=>({...r})),[{kind:'app.update',target_id:'50',notice_id:'android-release:50',platform:'android-fcm'}]);
+ assert.equal((await api('POST','/api/push/devices',{platform:'android-fcm',token:'a'.repeat(80),versionCode:50})).status,201);
+ assert.ok(raw.prepare('SELECT abandoned_at FROM member_push_outbox').get().abandoned_at);
+ raw.prepare('DELETE FROM chat_single_device_owners').run();
+ release.assets[0].label='HAVANA NICE V2 0.0.51 (code 51)';
+ assert.equal(await queueVerifiedAndroidRelease(env,get,now),0);
+ raw.close();
 });

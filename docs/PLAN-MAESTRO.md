@@ -11,7 +11,8 @@
 - **Worker:** `aa4603f4-f23c-496d-8c0b-4a527ff1fc03` activo 100 %, 10 bindings y SQLite DO intactos; respaldo `7ca4d9a4-eaa2-4ad4-a1f6-20c8d15fbd64`. Migración 0044: dos tablas añadidas, ninguna eliminada. SHA256 `081dd223f8414b11a2c17892e8981efd669621a78ed9e5d56e22df3e303a8d74`. QA vivo en lote APK.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
 - **Local First:** #449 90/90; Android Audio 256 MiB; iPhone Audio 128, BOOK 96, video 96 MiB. APK 0.0.46 firmada (#60:25/25), push Estados y Admin confirmados. Lote 0.0.47 A–E #455 90/90: avisos leídos por ID, gesto perfil iPhone, BOOK Android, adjuntos privados, asignación masiva Calendario/Repertorio. Pages `2878cd9` publicada. QA físico pendiente; preservar Chat, caché y APK 0.0.46.
-- **ABC/HN:** CI 48943525497 90/90, SHA cdd98d64. Android: validación cancelable, historial 300/500k, originales y voz persistentes, Audio/portadas Familia offline, recuperación R2 10024 sin cambiar UUID; HN y títulos por módulo. Worker v116 9758d7c0 activo 100%, diez bindings, respaldo aa4603f4, sin migraciones. APK 0.0.49 solicitada; conservar 0.0.48. QA físico, metas de arranque, originales Familia offline, fondo y avisos de actualización aún pendientes.
+- **ABC/HN:** 0.0.49 publicada CI 48944091026 26/26; respaldo 48. CI 48943525497 90/90, Worker v116 9758d7c0, diez bindings. Historial 300, originales/voz, Audio/Familia offline, R2 recuperable; QA físico pendiente.
+- **DEF inicial:** avisos Android 50+ con release verificada, versión instalada y dedupe; migración aditiva 0045 pendiente. Buzón sin timer en fondo y playlist estable. CI/QA pendientes.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 

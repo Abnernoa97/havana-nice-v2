@@ -135,6 +135,15 @@ export async function handleMemberPushApi(request,env,url,origin,verifySession){
    'SELECT id FROM member_push_devices WHERE actor_id=? AND revoked_at IS NULL '+
    'ORDER BY updated_at DESC,id DESC LIMIT -1 OFFSET 10)'
   ).bind(now,actor.actorId).run();
+  if(platform==='android-fcm'&&Number.isSafeInteger(data?.versionCode)&&data.versionCode>=1&&data.versionCode<=2147483647){
+   // An old client omits the version and keeps the existing registration path.
+   await env.DB.batch([
+    env.DB.prepare('UPDATE member_push_devices SET android_version_code=? WHERE id=? AND actor_id=? AND session_hash=?')
+     .bind(data.versionCode,id,actor.actorId,sessionHash),
+    env.DB.prepare("UPDATE member_push_outbox SET abandoned_at=? WHERE device_id=? AND recipient_id=? AND kind='app.update' AND delivered_at IS NULL AND abandoned_at IS NULL AND CAST(target_id AS INTEGER)<=?")
+     .bind(now,id,actor.actorId,data.versionCode)
+   ]);
+  }
   return json({ok:true,platform},201,origin);
  }catch{return json({error:'No se pudo registrar el dispositivo'},503,origin);}
 }

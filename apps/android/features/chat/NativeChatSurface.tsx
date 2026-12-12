@@ -37,7 +37,8 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
    return()=>clearTimeout(timer);
   },[chatOffline]);
   const calendarSignals=useNativeCalendarSignals(session?.token);
-  const push=useNativePush(session?.token??null,navigateTo);
+  const [updateRevision,setUpdateRevision]=React.useState(0);
+  const push=useNativePush(session?.token??null,navigateTo,()=>setUpdateRevision(n=>n+1));
   React.useEffect(()=>{keepNativeVideoGrantOwner(session?.token);return()=>keepNativeVideoGrantOwner(undefined);},[session?.token]);
   const reactWithEffect=(message:ChatMessage,emoji:ChatEmoji,origin:{x:number;y:number})=>{
     setReactionBurst({id:++reactionBurstId.current,emoji,...origin});
@@ -215,7 +216,7 @@ export default function NativeChatSurface({ui}:{ui:ReturnType<typeof useNativeCh
       {session&&<NativeAudio token={session.token} key={session.token} owner={session.actorId} visible={activeScreen==='audio'}
         onClose={()=>navigateTo('repertoire')}/>}
       {session&&activeScreen==='chat'&&<NativeChatReactionShower burst={reactionBurst}/>}
-      <NativeUpdateBanner hidden={restoringAccess||keyboardOpen} busy={mediaUploading||mediaPicking||voiceSending}/>
+      <NativeUpdateBanner hidden={restoringAccess||keyboardOpen} busy={mediaUploading||mediaPicking||voiceSending} revision={updateRevision}/>
     </SafeAreaView>
   );
 }

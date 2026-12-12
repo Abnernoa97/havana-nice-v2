@@ -409,3 +409,10 @@ test('ABC: Android restores metadata through its existing private catalog and us
  assert.match(native,/const source=retainedAudio\(track,owner\)\|\|remote/);
  assert.match(native,/e instanceof AudioApiError&&\(e.status===401\|\|e.status===403\)/);
 });
+
+test('DEF: unchanged native playlist sources do not clear or restart the player',()=>{
+ const native=read('apps/android/features/audio/NativeAudio.tsx');
+ const effect=native.slice(native.indexOf('const sources=tracks.map'),native.indexOf('},[tracks,player,owner])'));
+ assert.ok(effect.indexOf('if(loadedPlaylist.current===signature)return')<effect.indexOf('player.clear()'));
+ assert.match(effect,/loadedPlaylist.current=signature/);
+});

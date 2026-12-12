@@ -23,7 +23,7 @@ test('One nonblocking Android banner is mounted below the app without affecting 
  const banner=read('apps/android/features/updates/NativeUpdateBanner.tsx');
  const workflow=read('.github/workflows/v2-android-apk.yml');
  assert.equal((surface.match(/<NativeUpdateBanner\b/g)||[]).length,1);
- assert.match(surface,/<NativeUpdateBanner hidden=\{restoringAccess\|\|keyboardOpen\} busy=\{mediaUploading\|\|mediaPicking\|\|voiceSending\}/);
+ assert.match(surface,/<NativeUpdateBanner hidden=\{restoringAccess\|\|keyboardOpen\} busy=\{mediaUploading\|\|mediaPicking\|\|voiceSending\} revision=\{updateRevision\}/);
  assert.match(banner,/INSTALLED_CODE=appConfig\.expo\.android\.versionCode/);
  assert.match(banner,/AppState\.addEventListener\('change'/);
  assert.doesNotMatch(banner,/Linking|openURL/);
@@ -52,4 +52,15 @@ test('One nonblocking Android banner is mounted below the app without affecting 
  assert.ok(workflow.indexOf('Verify stable independent APK link')<workflow.indexOf('Advertise the verified Android release'));
  assert.match(workflow,/apk-signature-gate\.py/);
  assert.match(workflow,/-f label="\$LABEL"/);
+});
+
+test('DEF: newer update notices use the verified installer, never automatic installation',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const push=read('apps/android/features/notices/useNativePush.ts'),banner=read('apps/android/features/updates/NativeUpdateBanner.tsx');
+ assert.match(push,/versionCode:appConfig.expo.android.versionCode/);
+ assert.match(push,/if\(data\?\.kind==='app.update'\)/);
+ assert.match(push,/code>appConfig.expo.android.versionCode/);
+ assert.match(push,/navigate.current\('home'\);update.current\?\.\(\)/);
+ assert.match(banner,/\},\[revision\]\)/);
+ assert.match(banner,/if\(!update\|\|busy\|\|opening.current\)return/);
 });

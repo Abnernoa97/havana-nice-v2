@@ -42,6 +42,7 @@ export default function NativeAudio({token,owner,visible,onClose}:{
  },[status.playing,current?.id,token]);
 
  const catalogGeneration=useRef(0);
+ const loadedPlaylist=useRef<string|null>(null);
  const refresh=useCallback(async(force=false)=>{
   const generation=++catalogGeneration.current;
   const current=()=>catalogGeneration.current===generation;
@@ -68,13 +69,18 @@ export default function NativeAudio({token,owner,visible,onClose}:{
  useEffect(()=>{void refresh();},[refresh]);
  useEffect(()=>()=>{catalogGeneration.current++;clearAudioTracksCache(token);clearNativeAudio();},[token]);
  useEffect(()=>{
-  const wasPlaying=player.playing;
-  player.clear();
-  for(const track of tracks){
+  const sources=tracks.map(track=>{
    const remote=privateAudioUrl(track.audioUrl);
    const source=retainedAudio(track,owner)||remote;
-   if(source)player.add({uri:source});
-  }
+   return {id:track.id,source};
+  });
+  // Identical sources are a metadata refresh, not a playback restart.
+  const signature=JSON.stringify(sources);
+  if(loadedPlaylist.current===signature)return;
+  const wasPlaying=player.playing;
+  player.clear();
+  for(const item of sources)if(item.source)player.add({uri:item.source});
+  loadedPlaylist.current=signature;
   if(wasPlaying&&tracks.length)player.play();
  },[tracks,player,owner]);
  useEffect(()=>{

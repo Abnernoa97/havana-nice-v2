@@ -4,6 +4,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {AppState,Linking,Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
+import appConfig from '../../app.json';
 import {HAVANA_V2_DEV_API_BASE_URL as API,memberNoticeDestination,type MemberScreen} from '@havana/shared';
 
 export const HAVANA_PUSH_CHANNEL='havana-team-activity';
@@ -15,10 +16,12 @@ type PushState='checking'|'ready'|'enabled'|'blocked'|'pending'|'unavailable'|'e
 type Config={androidReady:boolean};
 
 Notifications.setNotificationHandler({
- handleNotification:async()=>({
-  shouldShowBanner:true,shouldShowList:true,
-  shouldPlaySound:true,shouldSetBadge:false,
- })
+ handleNotification:async notification=>{
+  const data=notification.request.content.data;
+  const code=Number(data?.targetId);
+  const show=data?.kind!=='app.update'||(Number.isSafeInteger(code)&&code>appConfig.expo.android.versionCode);
+  return {shouldShowBanner:show,shouldShowList:show,shouldPlaySound:show,shouldSetBadge:false};
+ }
 });
 
 function targetScreen(payload:unknown):MemberScreen{
@@ -36,7 +39,7 @@ async function requestPush(token:string,method:'GET'|'POST'|'DELETE',path:string
  return response;
 }
 async function bindFcm(token:string,value:string){
- await requestPush(token,'POST','/api/push/devices',{platform:'android-fcm',token:value});
+ await requestPush(token,'POST','/api/push/devices',{platform:'android-fcm',token:value,versionCode:appConfig.expo.android.versionCode});
 }
 async function revokeFcm(token:string,value:string){
  await requestPush(token,'DELETE','/api/push/devices',{platform:'android-fcm',token:value});
@@ -54,13 +57,14 @@ export type NativePushControl={
  disable:()=>Promise<void>;test:()=>Promise<void>;openSettings:()=>Promise<void>;
 };
 
-export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)=>void):NativePushControl{
+export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)=>void,onUpdate?:()=>void):NativePushControl{
  const [state,setState]=useState<PushState>('checking');
  const [error,setError]=useState('');
  const [testStatus,setTestStatus]=useState('');
  const registered=useRef<{session:string;device:string}|null>(null);
  const navigate=useRef(onNavigate);
  navigate.current=onNavigate;
+ const update=useRef(onUpdate);update.current=onUpdate;
  const enabledSession=useRef<string|null>(null);
  const liveSession=useRef<string|null>(token);
  liveSession.current=token;
@@ -167,7 +171,14 @@ export function useNativePush(token:string|null,onNavigate:(screen:MemberScreen)
     });
   });
   const onResponse=(response:Notifications.NotificationResponse)=>{
-   if(active)navigate.current(targetScreen(response.notification.request.content.data));
+   if(!active||liveSession.current!==token)return;
+   const data=response.notification.request.content.data;
+   if(data?.kind==='app.update'){
+    const code=Number(data.targetId);
+    if(Number.isSafeInteger(code)&&code>appConfig.expo.android.versionCode){navigate.current('home');update.current?.();}
+    return;
+   }
+   navigate.current(targetScreen(data));
   };
   const tapped=Notifications.addNotificationResponseReceivedListener(onResponse);
   void Notifications.getLastNotificationResponseAsync().then(response=>{

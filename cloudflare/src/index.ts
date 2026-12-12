@@ -19,6 +19,7 @@ import {handleAnnouncementMedia,cleanupAnnouncementMedia} from './modules/notice
 import {handleMemberActivity} from './modules/admin/member-activity.js';
 import {handleMemberPushApi} from './modules/notices/push-center.js';
 import {dispatchDuePush,prunePushHistory} from './modules/notices/push-delivery.js';
+import {queueVerifiedAndroidRelease} from './modules/notices/android-release-notices.js';
 import {handleBookApi} from './modules/book/book.js';
 import {notifyFamilyClients} from './modules/family/family-realtime.js';
 import {handleChatMedia,readChatMedia,decorateChatMessages} from './modules/chat/chat-media.js';
@@ -310,6 +311,7 @@ export default {
     }
     // Reclaim expired stories independently of any musician opening HOME.
     ctx.waitUntil(prunePushHistory(env,150));
+    ctx.waitUntil(queueVerifiedAndroidRelease(env));
     ctx.waitUntil(cleanupAnnouncementMedia(env));
     ctx.waitUntil(cleanupExpiredStories(env,80));
     // Keep Audio housekeeping outside musician requests and first playback.

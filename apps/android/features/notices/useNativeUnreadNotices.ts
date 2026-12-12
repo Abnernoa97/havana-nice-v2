@@ -35,16 +35,18 @@ export function useNativeUnreadNotices(token:string,revision:number,visible:bool
   return()=>{live=false;sub.remove();};
  },[snapshot.inbox,token]);
  useEffect(()=>{
+  let fallback:ReturnType<typeof setInterval>|null=null;
   const update=(state:string|null|undefined)=>{
    store.setActive(state==='active');
-   if(state==='active')void store.refresh(true);
+   if(fallback!==null){clearInterval(fallback);fallback=null;}
+   if(state==='active'){
+    void store.refresh(true);
+    fallback=setInterval(()=>{if(AppState.currentState==='active')void store.refresh(true);},30_000);
+   }
   };
   update(AppState.currentState);
   const listener=AppState.addEventListener('change',update);
-  const fallback=setInterval(()=>{
-   if(AppState.currentState==='active')void store.refresh(true);
-  },30_000);
-  return()=>{store.setActive(false);listener.remove();clearInterval(fallback);};
+  return()=>{store.setActive(false);listener.remove();if(fallback!==null)clearInterval(fallback);};
  },[store]);
  useEffect(()=>{
   const old=previous.current;previous.current={store,revision};
