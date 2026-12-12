@@ -15,6 +15,9 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
  const [saving,setSaving]=useState(false);
  const [liveVersion,setLiveVersion]=useState(0);
  const request=useRef(0),active=useRef(true);
+ const priorGrants=useRef(new Map<string,{version:string;url:string;issuedAt:number}>());
+ const owner=useRef(token);
+ if(owner.current!==token){owner.current=token;priorGrants.current.clear();}
  const refresh=useCallback(async()=>{
   const id=++request.current;
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -23,7 +26,15 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
     timer=setTimeout(()=>reject(Error('Perfil sin respuesta')),8000);
    })]);
    if(!active.current||request.current!==id)return;
-   setProfiles(next);
+   const now=Date.now(),known=new Set(next.map(p=>p.actorId));
+   for(const id of priorGrants.current.keys())if(!known.has(id))priorGrants.current.delete(id);
+   const stable=next.map(p=>{
+    if(!p.photoUrl||!p.photoVersion){priorGrants.current.delete(p.actorId);return p;}
+    const previous=priorGrants.current.get(p.actorId);
+    if(previous?.version===p.photoVersion&&now-previous.issuedAt<8*60*1000)return {...p,photoUrl:previous.url};
+    priorGrants.current.set(p.actorId,{version:p.photoVersion,url:p.photoUrl,issuedAt:now});return p;
+   });
+   setProfiles(stable);
    setPhase(next.some(p=>p.actorId===actorId&&p.photoUrl)?'ready':'missing');
    setError('');
   }catch(e){
@@ -37,6 +48,7 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
     if(!active.current||request.current!==id)return;
     setPhase('legacy');setError('');
    }else{
+    if(e instanceof MemberProfileApiError&&(e.status===401||e.status===403)){priorGrants.current.clear();setProfiles([]);}
     setPhase('offline');
     setError('No se pudo consultar el perfil. Puedes seguir usando la aplicación.');
    }
@@ -135,10 +147,11 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
      throw Error(message);
     }
    }finally{task.release();}
+   priorGrants.current.delete(actorId);
    await refresh();
   }catch(e){setError(e instanceof Error?e.message:'No se pudo seleccionar la foto.');}
   finally{try{if(prepared?.exists)prepared.delete();}catch{}setSaving(false);}
- },[token,saving,refresh]);
+ },[token,actorId,saving,refresh]);
  const own=profiles.find(p=>p.actorId===actorId);
  return {profiles,own,phase,error,saving,choosePhoto,refresh,liveVersion};
 }

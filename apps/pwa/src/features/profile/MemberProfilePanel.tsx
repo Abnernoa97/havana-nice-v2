@@ -16,7 +16,7 @@ export default function MemberProfilePanel({name,photo,required,saving,error,onU
   <section className="hn-profile-card">
    {!required&&<button type="button" className="hn-profile-close" onClick={onClose} aria-label="Cerrar perfil">×</button>}
    <div className="hn-profile-picture">
-    <PrivateProfileAvatar photoUrl={photo?.photoUrl} name={name} token={token} actorId={photo?.actorId}
+    <PrivateProfileAvatar photoUrl={photo?.photoUrl} photoVersion={photo?.photoVersion} name={name} token={token} actorId={photo?.actorId}
      onImageFailure={onImageFailure}/>
    </div>
    <h2>{required?'Tu foto de perfil':'Mi perfil'}</h2>

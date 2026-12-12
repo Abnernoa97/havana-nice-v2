@@ -4,8 +4,8 @@ import PrivateProfileAvatar from '../profile/PrivateProfileAvatar';
 import {getWarmStoryPhoto,retainWarmStoryPhoto,invalidateWarmStoryPhoto,subscribeStoryPhotos} from '../stories/story-photo-pool';
 
 // A status is never visually mistaken for a new permanent profile picture.
-function StoryCover({story,name,profilePhoto,onError,onProfileError,token}:{
- story:MemberStory;name:string;profilePhoto:string|null;onError:(id:string)=>void;
+function StoryCover({story,name,profilePhoto,profileVersion,onError,onProfileError,token}:{
+ story:MemberStory;name:string;profilePhoto:string|null;profileVersion?:string|null|undefined;onError:(id:string)=>void;
  onProfileError:()=>void;token?:string|undefined;
 }){
  const chosen=useRef<{id:string;grant:string;src:string;displayed:boolean}|null>(null);
@@ -29,7 +29,7 @@ function StoryCover({story,name,profilePhoto,onError,onProfileError,token}:{
  const src=chosen.current.src;
  useEffect(()=>retainWarmStoryPhoto(src),[src]);
  return failedUrl===src?
-  <PrivateProfileAvatar photoUrl={profilePhoto} name={name} token={token} actorId={story.actorId}
+  <PrivateProfileAvatar photoUrl={profilePhoto} photoVersion={profileVersion} name={name} token={token} actorId={story.actorId}
    fallbackClassName="hn-moment-initial" onImageFailure={onProfileError}/>:
   <img src={src} alt={'Portada del estado de '+name} loading="eager" decoding="async" key={src}
    onLoad={()=>{if(chosen.current?.src===src)chosen.current.displayed=true;}}
@@ -70,7 +70,7 @@ export default function TeamStoriesStrip({displayName,actorId,profiles,preview,c
  const newest=(id:string|undefined)=>id?stories.filter(s=>s.actorId===id&&s.expiresAt>Date.now())
   .reduce<MemberStory|null>((recent,story)=>!recent||story.createdAt>recent.createdAt||
    (story.createdAt===recent.createdAt&&story.id>recent.id)?story:recent,null):null;
- const circle=(person:{actorId:string;name:string;photoUrl:string|null},own=false)=>{
+ const circle=(person:MemberProfile,own=false)=>{
   const story=newest(person.actorId);
   const count=person.actorId===actorId?0:stories.filter(s=>
    s.actorId===person.actorId&&s.expiresAt>Date.now()&&!seenIds.has(s.id)).length;
@@ -80,9 +80,9 @@ export default function TeamStoriesStrip({displayName,actorId,profiles,preview,c
      onClick={()=>onOpenStory(person.actorId)} disabled={!story}
      aria-label={story?'Ver '+count+' estados de '+person.name:'Sin estados de '+person.name}>
      <span className="hn-moment-photo">
-      {ready&&story?<StoryCover story={story} name={person.name} profilePhoto={person.photoUrl}
+      {ready&&story?<StoryCover story={story} name={person.name} profilePhoto={person.photoUrl} profileVersion={person.photoVersion}
        onError={onStoryPhotoError} token={token} onProfileError={()=>onPhotoError(person.actorId)}/>:
-       <PrivateProfileAvatar photoUrl={person.photoUrl} name={person.name} token={token} actorId={person.actorId}
+       <PrivateProfileAvatar photoUrl={person.photoUrl} photoVersion={person.photoVersion} name={person.name} token={token} actorId={person.actorId}
         fallbackClassName="hn-moment-initial"
         onImageFailure={()=>onPhotoError(person.actorId)}/>}
 
@@ -98,7 +98,7 @@ export default function TeamStoriesStrip({displayName,actorId,profiles,preview,c
  };
  return <div className="hn-moments-wrap">
   <div className="hn-moments-strip" aria-label="Estados del equipo">
-   {circle({actorId:actorId||'preview',name:me,photoUrl:mine?.photoUrl||null},true)}
+   {circle({actorId:actorId||'preview',name:me,photoUrl:mine?.photoUrl||null,photoVersion:mine?.photoVersion??null},true)}
    {visible.map(person=>circle(person))}
   </div>
  </div>;

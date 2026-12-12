@@ -64,6 +64,10 @@ test('Member upload creates one private R2 photo and signed team avatars',async(
  assert.equal(new URL(roster.profiles[0].photoUrl).origin,BASE);
  assert.match(new URL(roster.profiles[0].photoUrl).pathname,/^\/api\/profile\/photo\/[a-f0-9]{32}$/);
  assert.equal(roster.profiles[1].photoUrl,null);
+ assert.match(roster.profiles[0].photoVersion,/^[a-f0-9]{64}$/);
+ const renewed=await (await e.api('/api/profile/team')).json();
+ assert.equal(renewed.profiles[0].photoVersion,roster.profiles[0].photoVersion);
+ assert.notEqual(renewed.profiles[0].photoUrl,roster.profiles[0].photoUrl);
  assert.equal(JSON.stringify(roster).includes('profiles/member'),false,'R2 keys are never exposed');
  const asset=await e.api(roster.profiles[0].photoUrl,'GET','');
  assert.equal(asset.status,200);assert.equal(asset.headers.get('content-type'),'image/jpeg');

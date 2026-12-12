@@ -59,6 +59,10 @@ test('Familia R2: only admin-side validated metadata may persist and no public f
  assert.equal(sum[0].photoCount,1);
  assert.equal(sum[0].videoCount,0);
  assert.ok(/^\/api\/family\/media\/[a-f0-9]{32}$/.test(sum[0].coverUrl));
+ const renewed=await familyAlbumSummaries(env,[{actor_id:ACTOR,display_name:'Noa'}]);
+ assert.ok(sum[0].coverVersion);
+ assert.equal(renewed[0].coverVersion,sum[0].coverVersion);
+ assert.notEqual(renewed[0].coverUrl,sum[0].coverUrl);
  const media=await listFamilyMedia(env,ACTOR);
  assert.equal(media.length,1);
  assert.equal(media[0].kind,'photo');

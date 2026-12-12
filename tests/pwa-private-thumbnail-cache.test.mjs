@@ -35,7 +35,10 @@ test('Header avatar, story fallbacks and Audio use the same cache without mergin
  const member=read('apps/pwa/src/features/stories/MemberStories.tsx');
  const audio=read('apps/pwa/src/features/audio/MemberAudio.tsx');
  const main=read('apps/pwa/src/app/VisualApp.tsx');
- assert.match(avatar,/cacheKey=\{"profile:"\+\(actorId\|\|name\)\}/);
+ assert.match(avatar,/cacheKey=\{"profile:"\+\(actorId\|\|name\)\+":"\+\(photoVersion\|\|"direct"\)\}/);
+ assert.match(avatar,/token=\{photoVersion\?token:undefined\}/);
+ assert.match(familySource(),/album\.coverVersion\?<PrivateThumbnail/);
+ assert.match(main,/photoVersion=\{own\?\.photoVersion\}/);
  assert.match(member,/profiles=\{profiles\} token=\{token\}/);
  assert.match(audio,/cacheKey=\{"audio-cover:"\+current\.id\}/);
  assert.match(audio,/cacheKey=\{"audio-cover:"\+track\.id\}/);
@@ -52,3 +55,5 @@ test('Revoked/moved PWA session purges encrypted local cache while Android remai
 });
 
 function cacheSource(){return read('apps/pwa/src/services/private-image-cache.ts');}
+
+function familySource(){return read('apps/pwa/src/features/family/MemberFamily.tsx');}

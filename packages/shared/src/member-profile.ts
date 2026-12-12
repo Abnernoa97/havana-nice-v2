@@ -1,7 +1,7 @@
 import {HAVANA_V2_DEV_API_BASE_URL as API} from './api-base';
 
 // Canonical authorized musician identity; no second account, token or roster.
-export type MemberProfile={actorId:string;name:string;photoUrl:string|null};
+export type MemberProfile={actorId:string;name:string;photoUrl:string|null;photoVersion?:string|null};
 export class MemberProfileApiError extends Error{
  constructor(message:string,readonly status:number){super(message);this.name='MemberProfileApiError';}
 }
@@ -14,6 +14,7 @@ export async function getTeamProfiles(token:string,base=API):Promise<MemberProfi
  return (data.profiles||[]).map(profile=>({
   ...profile,
   photoUrl:resolvePrivatePhotoUrl(profile.photoUrl,base),
+  photoVersion:typeof profile.photoVersion==='string'&&/^[a-f0-9]{64}$/.test(profile.photoVersion)?profile.photoVersion:null,
  }));
 }
 export async function uploadMyProfilePhoto(

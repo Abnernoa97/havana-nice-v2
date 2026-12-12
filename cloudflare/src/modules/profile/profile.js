@@ -48,11 +48,12 @@ async function listProfiles(env,origin,workerOrigin){
   await env.DB.prepare(
    'INSERT INTO member_profile_grants(token_hash,actor_id,photo_key,expires_at) VALUES(?,?,?,?)'
   ).bind(hash,row.actor_id,row.photo_key,Date.now()+EXPIRES).run();
-  return AUTH_PREFIX+token;
+  return {url:AUTH_PREFIX+token,version:await sha256Hex(row.photo_key)};
  }));
  return json({profiles:rows.map((row,i)=>({
   actorId:row.actor_id,name:row.display_name,
-  photoUrl:grants[i]?new URL(grants[i],workerOrigin).toString():null
+  photoUrl:grants[i]?new URL(grants[i].url,workerOrigin).toString():null,
+  photoVersion:grants[i]?.version??null
  }))},200,origin);
 }
 async function uploadPhoto(request,env,actor,origin,ctx){

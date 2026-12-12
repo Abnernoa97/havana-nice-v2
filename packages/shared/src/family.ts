@@ -19,6 +19,7 @@ export interface FamilyAlbum {
  photoCount:number;
  videoCount:number;
  coverUrl:string|null;
+ coverVersion?:string;
  mediaReady:boolean;
 }
 /** One consistent count caption in musician and Admin galleries. */

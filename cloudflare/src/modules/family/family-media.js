@@ -282,6 +282,9 @@ export async function familyAlbumSummaries(env,rows){
  const urls=await issueFamilyGrants(env,coverRows.map(row=>({
   id:row.id,variant:row.kind==='video'?'poster':'original'
  })));
- coverRows.forEach((row,index)=>{byActor.get(row.actor_id).coverUrl=urls[index];});
+ coverRows.forEach((row,index)=>{const album=byActor.get(row.actor_id);album.coverUrl=urls[index];
+  // Original photo IDs are immutable; video posters can be replaced, so keep their direct path.
+  if(row.kind==='photo')album.coverVersion=row.id;
+ });
  return albums;
 }

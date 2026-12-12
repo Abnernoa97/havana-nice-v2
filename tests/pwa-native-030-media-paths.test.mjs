@@ -48,7 +48,12 @@ test('Family JPEGs are visible without IndexedDB or duplicate precoders',()=>{
  assert.match(family,/className="hn-family-album-photo" src=\{cover\}/);
  assert.match(family,/className="hn-family-cover-photo" src=\{cover\}/);
  assert.match(gallery,/<img src=\{item\.thumbnail\}/);
- assert.doesNotMatch(family+gallery,/new Image\(|PrivateThumbnail|readPrivateImage|setPreparedCovers/);
+ assert.doesNotMatch(family+gallery,/new Image\(|readPrivateImage|setPreparedCovers/);
+ assert.match(gallery,/memberToken&&item\.kind==='photo'\?<PrivateThumbnail/);
+ assert.match(family,/album\.coverVersion\?<PrivateThumbnail/);
+ const thumb=read('apps/pwa/src/features/shared/PrivateThumbnail.tsx');
+ assert.match(thumb,/const shown=local&&cached\?cached\.url:remote/);
+ assert.match(thumb,/window\.requestIdleCallback/);
 });
 test('Chat MOV and MP4 use Safari native video controls instead of custom JS play()',()=>{
  const gallery=read('apps/pwa/src/features/chat/ChatMediaGallery.tsx');
