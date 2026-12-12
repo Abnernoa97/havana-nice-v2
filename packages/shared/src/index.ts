@@ -109,9 +109,11 @@ export async function startNamedChatSession(
 export async function restoreNamedChatSession(
   saved: ChatSession,
   apiBaseUrl = HAVANA_V2_DEV_API_BASE_URL,
+  signal?:AbortSignal,
 ): Promise<ChatSession | null> {
   const response = await fetch(`${apiBaseUrl}/api/chat/session`, {
-    headers: { Authorization: `Bearer ${saved.token}` },
+    cache:'no-store',headers: { Authorization: `Bearer ${saved.token}` },
+    ...(signal?{signal}:{}),
   });
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error(`Session validation failed: ${response.status}`);
@@ -279,3 +281,5 @@ export type {MemberNoticeActivity} from './member-notice-inbox';
 export {NATIVE_CACHE_POLICY,NATIVE_CACHE_FREE_RESERVE,PWA_PRIVATE_IMAGE_POLICY,PWA_RETAINED_MEDIA_POLICY} from './cache-policy';
 
 export {hasJpegBoundaryMarkers,hasExactCacheFile,CACHE_GCM_TAG_BYTES,CACHE_GCM_IV_BYTES,hasRetainedMediaEnvelope} from './cache-policy';
+
+export {NATIVE_CHAT_HISTORY_POLICY} from './chat-local-history';

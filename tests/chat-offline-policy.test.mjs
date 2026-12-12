@@ -62,7 +62,7 @@ test('one snapshot and restore policy is consumed by both V2 client controllers'
  assert.match(index,/export \{captureChatOfflineSnapshot,restoreChatOfflineOutbox\} from '\.\/chat-offline'/);
 });
 
-import {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT,prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS} from '../packages/shared/src/chat-local-history.ts';
+import {captureLocalChatHistory,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,CHAT_LOCAL_HISTORY_LIMIT,NATIVE_CHAT_HISTORY_POLICY,prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS} from '../packages/shared/src/chat-local-history.ts';
 test('Local history is bounded, confirmed-only, scoped and contains no signed URLs or local files',()=>{
  const rows=Array.from({length:140},(_,i)=>({...message('m'+(i+1)),seq:i+1,pending:false,failed:false}));
  rows.push({...rows[0],seq:141,deletedAt:'deleted'},{...rows[1],seq:142,pending:true});
@@ -137,4 +137,16 @@ test('O2.1 both original persistence adapters use shared scheduling without chan
   assert.match(code,/\},CHAT_DRAFT_SAVE_DELAY_MS\)/);
   assert.match(code,/\},CHAT_HISTORY_SAVE_DELAY_MS\)/);
  }
+});
+
+test('ABC: Android reads 300 recent confirmed rows without altering iPhone history or its existing key',()=>{
+ const rows=Array.from({length:350},(_,i)=>({...message('n'+i),seq:i+1,pending:false,failed:false}));
+ const native=captureLocalChatHistory(session,rows,[],[],1000,NATIVE_CHAT_HISTORY_POLICY);
+ const web=captureLocalChatHistory(session,rows,[],[],1000);
+ assert.equal(native.messages.length,300);assert.equal(native.messages[0].seq,51);
+ assert.equal(web.messages.length,120);
+ assert.deepEqual(restoreLocalChatHistory(native,session,1001,NATIVE_CHAT_HISTORY_POLICY),native);
+ assert.deepEqual(restoreLocalChatHistory(web,session,1001,NATIVE_CHAT_HISTORY_POLICY),web);
+ assert.equal(restoreLocalChatHistory(native,{...session,actorId:'other'},1001,NATIVE_CHAT_HISTORY_POLICY),null);
+ assert.equal(restoreLocalChatHistory(native,session,1000+8*86400000,NATIVE_CHAT_HISTORY_POLICY),null);
 });

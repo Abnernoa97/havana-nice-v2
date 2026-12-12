@@ -11,7 +11,7 @@ import {
   restoreNamedChatSession,recoverChatAccess,resumeChatConnection,chatSessionExpired,ChatConnectionTimers,completeChatHandshake,ChatResumeGate,
   withoutRemovedChatMessages,ChatHistoryRequestGate,requestOlderChatPage,requestChatSnapshot,mergeOlderChatReactions,
   captureChatOfflineSnapshot,restoreChatOfflineOutbox,enqueueChatStorageWrite,CHAT_DRAFT_SAVE_DELAY_MS,
-  prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
+  prepareChatHistoryWrite,CHAT_HISTORY_SAVE_DELAY_MS,NATIVE_CHAT_HISTORY_POLICY,restoreLocalChatHistory,withoutRestoredChatRows,boundedLocalHistoryRead,
   type ChatMessage,type ChatServerEvent,type ChatSession,type ChatReaction,type ChatEmoji,type ChatReadReceipt,
   type MemberScreen,
 } from '@havana/shared';
@@ -80,6 +80,8 @@ export function useNativeChatController(){
   const connectionTimers=useRef(new ChatConnectionTimers());
   const resumeGate=useRef(new ChatResumeGate());
   const startupGate=useRef(new ChatResumeGate());
+  const startupValidation=useRef<AbortController|null>(null);
+  const resumeValidation=useRef<AbortController|null>(null);
   const startupConnect=useRef<ChatSession|null>(null);
   const retryAttempts = useRef(0);
   const disposed = useRef(false);
@@ -134,6 +136,7 @@ export function useNativeChatController(){
     startupConnect.current=null;
     resumeGate.current.invalidate();
     startupGate.current.invalidate();
+    startupValidation.current?.abort();resumeValidation.current?.abort();
     clearSelectedMedia();
     connectionTimers.current.clearHandshake();
     historyRequests.current.reset();
@@ -154,7 +157,8 @@ export function useNativeChatController(){
     setName('');
     setConnection('desconectado');
     setError('Acceso revocado. Consulta al administrador.');
-    void saveNativeLocalChat(null);
+    latestDraft.current='';setDraft('');setReplyTo(null);
+    storageQueue.current=enqueueChatStorageWrite(storageQueue.current,()=>saveNativeLocalChat(null));
   }
 
   function persistLocal() {
@@ -441,13 +445,16 @@ export function useNativeChatController(){
       const restoration=startupGate.current.begin();
       const cachedHistory=boundedLocalHistoryRead(loadNativeChatHistory());
       const validationStarted=Date.now();
-      const access=await recoverChatAccess(saved.session,value=>runNativeTransferStep('Restaurar acceso',8000,()=>restoreNamedChatSession(value)));
+      const request=new AbortController();startupValidation.current=request;
+      const access=await recoverChatAccess(saved.session,value=>runNativeTransferStep('Restaurar acceso',8000,signal=>restoreNamedChatSession(value,undefined,signal),request.signal));
+      if(startupValidation.current===request)startupValidation.current=null;
       validationMs=Date.now()-validationStarted;outcome=access.state;
       if(disposed.current||!startupGate.current.isRequestCurrent(restoration)||
          activeSession.current)return;
       if (access.state==='revoked') {
         clearLocalHistory();
-        await saveNativeLocalChat(null);
+        storageQueue.current=enqueueChatStorageWrite(storageQueue.current,()=>saveNativeLocalChat(null));
+        await storageQueue.current;
         setName('');
         setError('Acceso no autorizado. Consulta al administrador.');
         return;
@@ -455,7 +462,7 @@ export function useNativeChatController(){
       const approved=access.session;
       const local=await cachedHistory;
       if(disposed.current||!startupGate.current.isRequestCurrent(restoration)||activeSession.current)return;
-      const history=approved.token===saved.session.token?restoreLocalChatHistory(local,approved):null;
+      const history=approved.token===saved.session.token?restoreLocalChatHistory(local,approved,Date.now(),NATIVE_CHAT_HISTORY_POLICY):null;
       restoredHistoryRows.current=new Set(history?.messages??[]);
       activeSession.current = approved;
       beginFreshChatViewport();
@@ -488,22 +495,23 @@ export function useNativeChatController(){
 
     const subscription = AppState.addEventListener('change', state => {
       appLifecycle.current = state;
-      if(state!=='active')resumeGate.current.invalidate();
+      if(state!=='active'){resumeGate.current.invalidate();resumeValidation.current?.abort();resumeValidation.current=null;}
       const currentSession = activeSession.current;
       if (state === 'active' && currentSession) {
         // Foreground recovery now owns this connection; cancel deferred startup.
         startupConnect.current=null;
         beginFreshChatViewport();
         const request=resumeGate.current.begin();
+        resumeValidation.current?.abort();const validation=new AbortController();resumeValidation.current=validation;
         const validResponse=()=>resumeGate.current.isCurrent(
           request,currentSession.token,activeSession.current?.token,
           !disposed.current&&appLifecycle.current==='active'
         );
         void resumeChatConnection(currentSession,
-          runNativeTransferStep('Restaurar conexión',8000,()=>restoreNamedChatSession(currentSession)),{
+          runNativeTransferStep('Restaurar conexión',8000,signal=>restoreNamedChatSession(currentSession,undefined,signal),validation.signal),{
             validResponse,hasOpenSocket:()=>socket.current?.readyState===WebSocket.OPEN,
             reconnect:valid=>connectLatest.current(valid),refresh:()=>syncLatest.current(),revoke:revokeCurrentAccess,
-          });
+          }).finally(()=>{if(resumeValidation.current===validation)resumeValidation.current=null;});
       } else if (state === 'background') {
         connectionTimers.current.clearHandshake();
         persistLocal();
@@ -521,6 +529,7 @@ export function useNativeChatController(){
       startupConnect.current=null;
       resumeGate.current.invalidate();
       startupGate.current.invalidate();
+      startupValidation.current?.abort();resumeValidation.current?.abort();
       subscription.remove();
       connectionTimers.current.clearAll();
       socket.current?.close();
@@ -561,7 +570,7 @@ export function useNativeChatController(){
     const timer=setTimeout(()=>{
       const write=prepareChatHistoryWrite(owner,messages,reactions,receipts,
         ()=>historyReady.current&&activeSession.current?.token===owner.token,
-        value=>saveNativeChatHistory(value));
+        value=>saveNativeChatHistory(value),NATIVE_CHAT_HISTORY_POLICY);
       if(write)historyStorageQueue.current=enqueueChatStorageWrite(historyStorageQueue.current,write);
     },CHAT_HISTORY_SAVE_DELAY_MS);
     return()=>clearTimeout(timer);
@@ -591,6 +600,7 @@ export function useNativeChatController(){
     if(!name.trim()||joining)return;
     resumeGate.current.invalidate();
     startupGate.current.invalidate();
+    startupValidation.current?.abort();resumeValidation.current?.abort();
     setJoining(true);setError('');
     try{
       const next=await startNamedChatSession(name.trim());

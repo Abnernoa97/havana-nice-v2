@@ -11,20 +11,19 @@ export type PendingNativeChatMedia=ChatMediaSelection&{id:string;posterUri?:stri
  videoInput?:{width:number;height:number;durationMs?:number}};
 type Stored={actorId:string;updatedAt:number;items:readonly PendingNativeChatMedia[]};
 const KEY='hn-v2-chat-media-draft-v1';
-const TTL=24*60*60*1000;
 const COPY_BUDGET=80*1024*1024; // photos only
 const VIDEO_FREE_SPACE_RESERVE=64*1024*1024;
 const PREFIX='hn-v2-chat-pending-';
 const ORPHAN_TTL=48*60*60*1000;
 let lastSweep=0;
 // Cleanup is narrowly limited to old staging files owned by this feature.
-function pruneExpiredNativeChatStaging(){
+function pruneExpiredNativeChatStaging(protectedUris:ReadonlySet<string>){
  const now=Date.now();
  if(now-lastSweep<24*60*60*1000)return;
  lastSweep=now;
  try{
    for(const entry of Paths.document.list()){
-     if(!(entry instanceof File)||!entry.name.startsWith(PREFIX))continue;
+     if(!(entry instanceof File)||!entry.name.startsWith(PREFIX)||protectedUris.has(entry.uri))continue;
      const age=entry.modificationTime===null?0:now-entry.modificationTime;
      if(age>ORPHAN_TTL)entry.delete();
    }
@@ -49,28 +48,34 @@ export async function storeNativePendingMedia(actorId:string,items:readonly Pend
  if(!items.length){await Storage.removeItem(KEY);return;}
  await Storage.setItem(KEY,JSON.stringify({actorId,updatedAt:Date.now(),items} satisfies Stored));
 }
-export async function loadNativePendingMedia(actorId:string):Promise<PendingNativeChatMedia[]>{
- pruneExpiredNativeChatStaging();
+export async function loadNativePendingMedia(actorId:string,onUnavailable?:(count:number)=>void):Promise<PendingNativeChatMedia[]>{
  if(!actorId)return [];
  const raw=await Storage.getItem(KEY);
- if(!raw)return [];
- try{
-   const data=JSON.parse(raw) as Stored;
-   if(data.actorId!==actorId||!Number.isFinite(data.updatedAt)||
-      Date.now()-data.updatedAt>TTL||!Array.isArray(data.items)||
-      data.items.length>CHAT_MEDIA_MAX_PER_SEND){
-     if(Array.isArray(data.items))for(const item of data.items)removeStagedFile(item);
-     await Storage.removeItem(KEY);
-     return [];
-   }
-   const valid=data.items.filter(item=>{
-     if(!item||validateChatMediaSelection(item)!==null)return false;
-     try{const file=new File(item.uri);return file.exists&&file.size===item.sizeBytes;}catch{return false;}
-   });
-   if(valid.length!==data.items.length)
-     await storeNativePendingMedia(actorId,valid);
-   return valid;
- }catch{await Storage.removeItem(KEY);return [];}
+ if(!raw){pruneExpiredNativeChatStaging(new Set());return [];}
+ let data:Stored;
+ try{data=JSON.parse(raw) as Stored;}catch{
+  // A corrupt manifest is not proof that originals are abandoned.
+  throw Error('No se pudo leer la selección guardada.');
+ }
+ if(!data||!Array.isArray(data.items)||data.items.length>CHAT_MEDIA_MAX_PER_SEND||!Number.isFinite(data.updatedAt))
+  throw Error('No se pudo verificar la selección guardada.');
+ // Installation belongs to one authorized member. Do not expose old selections
+ // or sweep their files merely because the current owner changed.
+ if(data.actorId!==actorId)return [];
+ const protectedUris=new Set<string>();
+ for(const item of data.items){
+  if(typeof item?.uri==='string')protectedUris.add(item.uri);
+  if(typeof item?.posterUri==='string')protectedUris.add(item.posterUri);
+ }
+ pruneExpiredNativeChatStaging(protectedUris);
+ const valid=data.items.filter(item=>{
+  if(!item||validateChatMediaSelection(item)!==null)return false;
+  try{const file=new File(item.uri);return file.exists&&file.size===item.sizeBytes;}catch{return false;}
+ });
+ // Don't rewrite the manifest when storage is temporarily unreadable.
+ // Explicit cancellation or server confirmation is the only normal removal.
+ if(valid.length!==data.items.length)onUnavailable?.(data.items.length-valid.length);
+ return valid;
 }
 // Large video originals are not subject to the small photo draft budget.
 // Native asynchronous disk copy; never decode or load the video into JS memory.
@@ -110,7 +115,7 @@ export async function preserveNativePendingMedia(
    if(isNativePendingStaged(item)){result.push(item);continue;}
    // Video is staged before admission by the single selection lane.
    if(item.kind==='video'){result.push(item);uncopied=true;continue;}
-   if(copiedBytes+item.sizeBytes>COPY_BUDGET){
+   if(copiedBytes+item.sizeBytes>COPY_BUDGET||Paths.availableDiskSpace<item.sizeBytes+VIDEO_FREE_SPACE_RESERVE){
      result.push(item);uncopied=true;continue;
    }
    const extension=item.mimeType==='image/heic'?'.heic':

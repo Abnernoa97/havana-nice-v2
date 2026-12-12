@@ -6,12 +6,12 @@
 
 - **Nomenclatura permanente:** iPhone = PWA instalable (única opción iOS del proyecto); Android = aplicación nativa APK; Admin = panel web independiente. En solicitudes del propietario, «iPhone» significa exclusivamente PWA, no iOS nativo. Mantener paridad funcional sin forzar motores idénticos.
 - **Git:** main única, sin PR. O0 `c5a6734`, CI 48932359537: 90/90, cero fallos/omisiones.
-- **Android:** 0.0.47 firmada (CI 48929813243: 25/25), respaldo 0.0.46. QA físico O0 pendiente.
+- **Android:** 0.0.48 firmada (CI 48936320789: 26/26), respaldo 0.0.47. QA físico pendiente.
 - **iPhone:** https://havana-nice-v2.pages.dev, producción Pages `21f7f14` confirmada por API; despliegue 11/12 exitoso. Chat visual sin marcos, mosaicos completos. Nueva autorización inicial de Web Push en el acceso autorizado; gesto explícito requerido por iOS. QA Safari físico pendiente.
 - **Worker:** `aa4603f4-f23c-496d-8c0b-4a527ff1fc03` activo 100 %, 10 bindings y SQLite DO intactos; respaldo `7ca4d9a4-eaa2-4ad4-a1f6-20c8d15fbd64`. Migración 0044: dos tablas añadidas, ninguna eliminada. SHA256 `081dd223f8414b11a2c17892e8981efd669621a78ed9e5d56e22df3e303a8d74`. QA vivo en lote APK.
 - **NPM:** 10 alertas corregidas 02/12; 11/12 quedan 3 bajas (minimatch y heredadas glob/fingerprint), cero críticas/altas/moderadas. No degradar SDK.
 - **Local First:** #449 90/90; Android Audio 256 MiB; iPhone Audio 128, BOOK 96, video 96 MiB. APK 0.0.46 firmada (#60:25/25), push Estados y Admin confirmados. Lote 0.0.47 A–E #455 90/90: avisos leídos por ID, gesto perfil iPhone, BOOK Android, adjuntos privados, asignación masiva Calendario/Repertorio. Pages `2878cd9` publicada. QA físico pendiente; preservar Chat, caché y APK 0.0.46.
-- **O0–O5 organización/blindaje:** base firmada 0.0.47; avisos multimedia centrados, visor completo, Web Push por ID y cabecera radial PWA. Gate Pages por SHA, APK por ancestro auditado y respaldo versionado. Chat: persistencia, edición, presencia, revalidación y apertura comunes; Admin: sesión, realtime y músicos en hooks; caché: límites e integridad comunes, mismos motores/formatos/colas. O5: CI 48935996286 90/90, SHA da30c724, Pages d436d49f publicada; Worker aa4603f4 sin cambios, diez bindings. Lote 0.0.48 solicitado, firma/publicación y QA físico pendientes; conservar 0.0.47.
+- **O0–O5:** 0.0.48 firmada CI 48936320789 26/26, respaldo 0.0.47 verificado. Chat, Admin y caché reorganizados, CI 90/90. HN de avisos aprobado c7b9fa0; falta APK/Worker. **ABC Android:** cancelación real de validaciones, revocación serializada, historial 300/500k (PWA 120/250k), cola visual sin caducidad por edad y originales protegidos hasta confirmar manifest. QA físico y auditoría pendientes; sin cambio R2/D1, multipart ni compresión.
 
 ## 2. Arquitectura y propiedad de responsabilidades
 

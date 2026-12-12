@@ -36,7 +36,7 @@ export function useNativeMediaSelection({
  actorRef.current=actorId;
  const mediaOwner=useRef(actorId);
  // Queued attachments may only be used by the member who selected them.
- // Do not delete stored originals when a session rotates: storage owns expiry.
+ // Do not delete stored originals when a session rotates: the durable manifest owns them.
  useLayoutEffect(()=>{
   if(mediaOwner.current===actorId)return;
   mediaOwner.current=actorId;
@@ -54,10 +54,12 @@ export function useNativeMediaSelection({
  useEffect(()=>{cancelNativePicking();},[actorId]);
  const stagingChain=useRef<Promise<void>>(Promise.resolve());
  const writeChain=useRef<Promise<void>>(Promise.resolve());
- const persist=(items:NativeQueuedMedia[])=>{
+ const persist=(items:NativeQueuedMedia[],afterCommit?:()=>void)=>{
    if(!actorId)return;
-   writeChain.current=writeChain.current.catch(()=>{}).then(()=>
-     storeNativePendingMedia(actorId,items)).catch(()=>{
+   writeChain.current=writeChain.current.catch(()=>{}).then(async()=>{
+     await storeNativePendingMedia(actorId,items);
+     afterCommit?.();
+   }).catch(()=>{
      if(actorRef.current===actorId)
        setMediaError('Archivos listos. No se pudo proteger la selección para recuperarla tras un reinicio.');
    });
@@ -85,8 +87,11 @@ export function useNativeMediaSelection({
  const confirmUploadedMedia=(id:string)=>{
    const removed=selectedRef.current.find(item=>item.id===id);
    selectedRef.current=selectedRef.current.filter(item=>item.id!==id);
-   setSelectedMedia([...selectedRef.current]);persist(selectedRef.current);
-   if(removed)discardNativePendingMedia(removed);
+   setSelectedMedia([...selectedRef.current]);persist(selectedRef.current,()=>{
+     // Server ACK or explicit discard already happened; keep the file until
+     // its manifest removal is durable, so a crash cannot restore a dead URI.
+     if(removed)discardNativePendingMedia(removed);
+   });
  };
  const removeSelectedMedia=(id:string)=>{
    if(uploadBusy.current)return;
@@ -215,13 +220,17 @@ export function useNativeMediaSelection({
    const generation=pickGeneration.current;
    void (async()=>{
      try{
-       const saved=await loadNativePendingMedia(actorId);
-       if(!active||actorRef.current!==actorId)return;
+       await writeChain.current.catch(()=>{});
+       if(!active||actorRef.current!==actorId||pickGeneration.current!==generation)return;
+       const saved=await loadNativePendingMedia(actorId,count=>{
+         if(active&&actorRef.current===actorId)setMediaError(count+' archivo(s) pendiente(s) no se pudieron verificar. No se borraron.');
+       });
+       if(!active||actorRef.current!==actorId||pickGeneration.current!==generation)return;
        if(saved.length&&!selectedRef.current.length){
          // A saved draft restores silently; it never chooses the initial screen.
          selectedRef.current=saved;setSelectedMedia([...saved]);
        }
-     }catch{}
+     }catch{if(active&&actorRef.current===actorId)setMediaError('No se pudo leer la selección guardada. No se borraron los originales.');}
      if(Platform.OS!=='android'||!active||actorRef.current!==actorId||pickGeneration.current!==generation||pickingRef.current)return;
      try{
        // Expo officially requires this when Android destroys MainActivity

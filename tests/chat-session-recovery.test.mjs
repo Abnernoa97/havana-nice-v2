@@ -67,7 +67,10 @@ test('Android launch retains recovery validation, removes unused health fetch an
  assert.match(native,/if\(appLifecycle\.current==='active'&&!socket\.current\)connectLatest\.current\(approved\)/);
  assert.match(native,/return\(\)=>cancelAnimationFrame\(frame\)/);
  assert.match(native,/function connect\(next: ChatSession\)[\s\S]{0,130}startupConnect\.current=null/);
- assert.match(native,/restoreNamedChatSession\(currentSession\)/);
+ assert.match(native,/restoreNamedChatSession\(currentSession,undefined,signal\),validation.signal/);
+ assert.match(native,/restoreNamedChatSession\(value,undefined,signal\),request.signal/);
+ assert.match(native,/resumeValidation.current\?\.abort\(\)/);
+ assert.match(native,/startupValidation.current\?\.abort\(\)/);
  assert.match(native,/if \(state === 'active' && currentSession\) \{[\s\S]{0,150}startupConnect\.current=null;/);
  assert.match(native,/console\.info\('\[HAVANA startup\]',\{storageMs,validationMs,totalMs:Date\.now\(\)-started,outcome\}\)/);
 });

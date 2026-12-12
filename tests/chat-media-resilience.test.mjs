@@ -3,6 +3,8 @@ import {readNativeSource} from './helpers/native-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import ts from 'typescript';
 
 const read=path=>path==='apps/android/app/NativeApp.tsx'?
   readNativeSource(import.meta.url):path==='apps/pwa/src/app/App.tsx'?readPwaSource(import.meta.url):readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -25,7 +27,7 @@ test('Pending attachments never carry across member session changes',()=>{
  assert.match(web,/mediaQueue\.current=\[\]/);
  assert.match(native,/selectedRef\.current=\[\]/);
  assert.match(web,/loadChatMediaDraft\(actorId\)/);
- assert.match(native,/loadNativePendingMedia\(actorId\)/);
+ assert.match(native,/loadNativePendingMedia\(actorId,count=>/);
 });
 
 test('Normal startup opens Home; only a push selects another module, never old media recovery',()=>{
@@ -42,7 +44,7 @@ test('Normal startup opens Home; only a push selects another module, never old m
  assert.doesNotMatch(webPicker,/onCameraLaunch|setActiveScreen/);
  assert.match(webPicker,/picker\.click\(\)/);
  assert.match(webPicker,/loadChatMediaDraft\(actorId\)/);
- assert.match(nativePicker,/loadNativePendingMedia\(actorId\)/);
+ assert.match(nativePicker,/loadNativePendingMedia\(actorId,count=>/);
  assert.doesNotMatch(nativePicker,/setSelectedMedia\(\[\.\.\.saved\]\);onRecovered\(\)/);
  assert.match(nativePicker,/if\(recovered&&active\)onRecovered\(\)/);
 });
@@ -78,13 +80,16 @@ test('Native recovers Android picker after Activity destruction and isolates ori
  assert.match(hook,/pickGeneration.current===generation/);
  assert.match(hook,/AppState.addEventListener\('change'/);
  assert.match(hook,/if\(!current\(\)\|\|accepted\)return/);
- assert.match(hook,/loadNativePendingMedia\(actorId\)/);
+ assert.match(hook,/loadNativePendingMedia\(actorId,count=>/);
  assert.match(store,/new File\(Paths\.document,PREFIX\+id\+extension\)/);
  assert.match(store,/await new File\(item\.uri\)\.copy\(destination\)/);
  assert.match(store,/function removeStagedFile\(item:PendingNativeChatMedia\)\{\s*if\(isNativePendingStaged\(item\)\)try\{const file=new File\(item\.uri\);if\(file\.exists\)file\.delete\(\)/);
  assert.match(store,/return item\.uri\.startsWith\(root\+PREFIX\)/);
  assert.match(store,/item\.posterUri===root\+PREFIX\+item\.id\+'-poster\.jpg'/);
- assert.match(store,/const TTL=24\*60\*60\*1000/);
+ assert.doesNotMatch(store,/Date.now\(\)-data.updatedAt>TTL/);
+ assert.match(store,/pruneExpiredNativeChatStaging\(protectedUris\)/);
+ assert.match(store,/protectedUris.has\(entry.uri\)/);
+ assert.match(hook,/persist\(selectedRef.current,\(\)=>\{[\s\S]*?if\(removed\)discardNativePendingMedia\(removed\)/);
  assert.match(store,/data\.actorId!==actorId/);
  assert.match(native,/confirmUploadedMedia\(item\.id\)/);
 });
@@ -350,4 +355,35 @@ test('iPhone preview disk writes are encrypted and recently viewed entries are r
  assert.doesNotMatch(cache,/put\(\{blob,storedAt/);
  assert.match(cache,/entries\.sort\(\(a,b\)=>b\.lastUsed-a\.lastUsed\)/);
  assert.match(cache,/if\(record\.blob\)void storeChatPhotoPreview/);
+});
+
+test('ABC: native pending media survives 30 days, protects referenced originals/posters and never treats damaged manifests as empty',async()=>{
+ const code=ts.transpileModule(read('apps/android/storage/chatPendingMedia.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const root='file:///document',prefix=root+'/hn-v2-chat-pending-',age=30*86400000;
+ const uri=prefix+'photo.jpg',poster=prefix+'id-poster.jpg',orphan=prefix+'old.jpg';
+ const files=new Map([[uri,100],[poster,50],[orphan,10],[root+'/unrelated.jpg',123]]);
+ class File{
+  constructor(path,name){this.uri=name===undefined?path:path.uri+'/'+name;}
+  get name(){return this.uri.split('/').at(-1);}
+  get exists(){return files.has(this.uri);}
+  get size(){return files.get(this.uri)||0;}
+  get modificationTime(){return Date.now()-age;}
+  delete(){files.delete(this.uri);}
+ }
+ const document={uri:root,list:()=>[...files.keys()].map(uri=>new File(uri))};
+ const row={actorId:'member:fer',updatedAt:Date.now()-age,items:[{id:'id',uri,posterUri:poster,kind:'photo',sizeBytes:100}]};
+ let raw=JSON.stringify(row),writes=0;
+ const storage={getItem:async()=>raw,setItem:async(_key,v)=>{raw=v;writes++;},removeItem:async()=>{raw=null;writes++;}};
+ const exports={};runInNewContext(code,{exports,Date,Number,Set,Map,JSON,Error,require:n=>n==='expo-file-system'?{File,Paths:{document}}:n==='expo-sqlite/kv-store'?{default:storage}:{CHAT_MEDIA_MAX_PER_SEND:5,validateChatMediaSelection:()=>null}});
+ const api=exports;
+ assert.equal((await api.loadNativePendingMedia('member:other')).length,0);
+ assert.ok(files.has(uri)&&files.has(orphan));assert.equal(writes,0);
+ assert.equal((await api.loadNativePendingMedia('member:fer'))[0].uri,uri);
+ assert.ok(files.has(uri)&&files.has(poster)&&files.has(root+'/unrelated.jpg'));
+ assert.equal(files.has(orphan),false);assert.equal(writes,0);
+ files.set(uri,99);let missing=0;
+ assert.equal((await api.loadNativePendingMedia('member:fer',n=>{missing=n;})).length,0);
+ assert.equal(missing,1);assert.equal(writes,0);assert.ok(files.has(uri));
+ raw='broken';await assert.rejects(api.loadNativePendingMedia('member:fer'),/leer la selección/);
+ assert.equal(writes,0);assert.ok(files.has(uri));
 });
