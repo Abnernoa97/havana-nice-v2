@@ -114,6 +114,7 @@ export default function NativeBook({token,refreshKey,onClose,calendarEventId,cal
     thirdPartyCookiesEnabled={false} sharedCookiesEnabled={false}
     mixedContentMode="never" setSupportMultipleWindows={false}
     allowsBackForwardNavigationGestures={false} pullToRefreshEnabled={false}
+    nestedScrollEnabled={true} overScrollMode="never"
     startInLoadingState
     style={styles.web}
     onLoadStart={()=>{setReaderReady(false);updatePhase('opening-page');setFailed('');armReaderWatchdog();}}

@@ -74,3 +74,14 @@ export function confirmedReadNoticeIds(inbox:MemberNoticeInbox):Set<string>{
  }
  return result;
 }
+
+/** Android's system-rendered FCM notices can omit custom data; their unique
+ *  tag survives in the Expo foreign-notification identifier instead. */
+export function presentedAndroidNoticeId(identifier:string,data:unknown):string|null{
+ const raw=data&&typeof data==='object'?(data as {noticeId?:unknown}).noticeId:undefined;
+ if(typeof raw==='string'&&/^[a-f0-9-]{36}$/i.test(raw))return raw;
+ const match=identifier.match(/^expo-notifications:\/\/foreign_notifications\?([^#]*)$/);
+ if(!match)return null;
+ const tag=match[1]?.split('&').find(part=>part.startsWith('tag='))?.slice(4);
+ return tag&&/^[a-f0-9-]{36}$/i.test(tag)?tag:null;
+}

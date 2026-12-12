@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useSyncExternalStore} from 'react';
 import {AppState} from 'react-native';
 import * as Notifications from 'expo-notifications';
-import {getMemberNotices,markMemberNoticesRead,MemberNoticeApiError,confirmedReadNoticeIds,
+import {getMemberNotices,markMemberNoticesRead,MemberNoticeApiError,confirmedReadNoticeIds,presentedAndroidNoticeId,
  HAVANA_V2_DEV_API_BASE_URL as API,type MemberNoticeInbox} from '@havana/shared';
 import {createNativeNoticeInbox} from './native-notice-inbox';
 
@@ -26,7 +26,7 @@ export function useNativeUnreadNotices(token:string,revision:number,visible:bool
    try{
     const shown=await Notifications.getPresentedNotificationsAsync();
     if(!live)return;
-    await Promise.all(shown.filter(n=>typeof n.request.content.data?.noticeId==='string'&&ids.has(n.request.content.data.noticeId))
+    await Promise.all(shown.filter(n=>ids.has(presentedAndroidNoticeId(n.request.identifier,n.request.content.data)??''))
      .map(n=>live?Notifications.dismissNotificationAsync(n.request.identifier).catch(()=>{}):Promise.resolve()));
    }catch{/* OS may deny enumeration; do not change the inbox. */}
   };

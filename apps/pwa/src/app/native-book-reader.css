@@ -4,3 +4,7 @@
 .hn-native-book-shell .hn-book-reader{box-sizing:border-box;width:100%;padding:0 4px}
 .hn-native-book-shell .hn-book-empty{margin:28px 15px;color:#315843;text-align:center}
 .hn-native-book-shell .hn-book-empty button{display:block;margin:18px auto;padding:11px 24px}
+
+/* Android WebView only: the book owns finger movement inside its paper.
+   The surrounding Familia list can still scroll outside the book. */
+.hn-native-book-shell .hn-book-stage,.hn-native-book-shell .hn-book-stage .hn-book-flip-host,.hn-native-book-shell .hn-book-stage .stf__block,.hn-native-book-shell .hn-book-stage .hn-book-leaf{touch-action:none;overscroll-behavior:contain}

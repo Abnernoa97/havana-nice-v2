@@ -258,6 +258,9 @@ export default function BookReader({pages,edition='book',coverTitle,showModeSwit
   if(dy>10&&dy>dx*1.15){start.vertical=true;return;}
   // A deliberate corner drag directly folds a live page. A normal swipe
   // does not fold early; it turns exactly once on release.
+  if(dx>=12&&dx>dy*1.2&&event.currentTarget.closest('.hn-native-book-shell')){
+   try{event.currentTarget.setPointerCapture(event.pointerId);}catch{/* Already released. */}
+  }
   if(!start.corner||dx<12||dx<=dy*1.2)return;
   const engine=instance.current;
   if(!engine)return;

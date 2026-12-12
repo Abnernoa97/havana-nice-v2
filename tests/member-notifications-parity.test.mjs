@@ -168,3 +168,15 @@ test('Read inbox clears only the corresponding OS alerts and profile edge back s
  assert.match(web,/registration.getNotifications/);assert.match(web,/ids.has\(notice.tag\)/);
  const profile=read('apps/pwa/src/features/profile/MemberProfilePanel.tsx');assert.ok(profile.includes('if(activityContent)onBackActivity();else onClose();'));
 });
+
+test('Only confirmed IDs are removed, including Android system-rendered FCM tags',()=>{
+ const exports={};const source=read('packages/shared/src/member-notifications.ts').replace(/import \{HAVANA_V2_DEV_API_BASE_URL as API\} from '\.\/api-base';/,"const API='https://example.invalid';");
+ runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,Date,Error});
+ const first='123e4567-e89b-42d3-a456-426614174111',second='123e4567-e89b-42d3-a456-426614174222';
+ const ids=exports.confirmedReadNoticeIds({items:[{id:first,readAt:10},{id:second,readAt:null}],unread:1});
+ assert.equal(ids.has(first),true);assert.equal(ids.has(second),false);
+ assert.equal(exports.presentedAndroidNoticeId('normal',{noticeId:first}),first);
+ assert.equal(exports.presentedAndroidNoticeId('expo-notifications://foreign_notifications?tag='+first+'&id=0',{}),first);
+ assert.equal(exports.presentedAndroidNoticeId('expo-notifications://foreign_notifications?tag=old&id=0',{}),null);
+ assert.equal(exports.presentedAndroidNoticeId('unknown',{}),null);
+});
