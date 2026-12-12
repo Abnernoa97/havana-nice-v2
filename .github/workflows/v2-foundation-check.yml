@@ -13,6 +13,7 @@ on:
       - 'package-lock.json'
       - 'scripts/check-structure.mjs'
       - 'scripts/book-browser-qa.mjs'
+      - 'scripts/worker-release-preflight.mjs'
       - 'tests/**'
       - 'cloudflare/tests/**'
       - 'apps/pwa/tests/**'
