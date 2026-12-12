@@ -28,14 +28,14 @@ test('Pending attachments never carry across member session changes',()=>{
  assert.match(native,/loadNativePendingMedia\(actorId\)/);
 });
 
-test('Startup always opens Home; recovery of old media never changes the destination',()=>{
+test('Normal startup opens Home; only a push selects another module, never old media recovery',()=>{
  const web=read('apps/pwa/src/app/App.tsx');
  const native=read('apps/android/app/NativeApp.tsx');
  const webPicker=read('apps/pwa/src/features/chat/usePwaMediaSelection.ts');
  const nativePicker=read('apps/android/features/chat/useNativeMediaSelection.ts');
   assert.match(web,/const \[activeScreen,setActiveScreen\]=useState<MemberScreen>\(/);
-  assert.match(web,/new URLSearchParams\(window\.location\.search\)\.get\('push'\)==='notices'/);
-  assert.match(web,/\?\s*'notices':'home'/);
+  assert.match(web,/memberNoticeDestination\(new URLSearchParams\(window\.location\.search\)\.get\('push'\)\)/);
+  assert.match(read('packages/shared/src/member-notifications.ts'),/return 'home'/);
   assert.match(web,/havana-push-open/);
  assert.match(native,/const \[activeScreen,setActiveScreen\]=useState<MemberScreen>\('home'\)/);
  assert.doesNotMatch(web,/readChatReturnIntent|writeChatReturnIntent|chat-media-return/);

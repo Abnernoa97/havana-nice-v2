@@ -46,6 +46,8 @@ test('One nonblocking Android banner is mounted below the app without affecting 
  assert.match(manifest,/android:exported="false"/);
  assert.match(manifest,/android:grantUriPermissions="true"/);
  assert.match(workflow,/HavanaAppUpdateModule/);
+ assert.match(workflow,/android\.permission\.REQUEST_INSTALL_PACKAGES/);
+ assert.match(workflow,/HavanaUpdateProvider/);
  assert.match(banner,/controller\.abort\(\)/);
  assert.ok(workflow.indexOf('Verify stable independent APK link')<workflow.indexOf('Advertise the verified Android release'));
  assert.match(workflow,/apk-signature-gate\.py/);

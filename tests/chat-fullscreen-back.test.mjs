@@ -84,8 +84,8 @@ test('Back navigation belongs to App, not to camera or attachment recovery',()=>
  assert.match(pwa,/window\.history\.replaceState\(\{\.\.\.window\.history\.state,hnChatNavigation:false\}/);
  assert.match(pwa,/setActiveScreen\(previousScreen\.current\);\s*if\(window\.history\.state\?\.hnChatNavigation\)window\.history\.back\(\)/);
  const navigation=read('apps/pwa/src/app/usePwaMemberNavigation.ts');
- assert.match(navigation,/const \[activeScreen,setActiveScreen\]=useState<MemberScreen>\(\s*\(\)=>new URLSearchParams\(window\.location\.search\)\.get\('push'\)==='notices'\?\s*'notices':'home'\)/);
- assert.match(navigation,/event\.data\?\.type==='havana-push-open'\)navigateTo\('notices'\)/);
+ assert.match(navigation,/const \[activeScreen,setActiveScreen\]=useState<MemberScreen>\(\s*\(\)=>memberNoticeDestination\(new URLSearchParams\(window\.location\.search\)\.get\('push'\)\)\)/);
+ assert.match(navigation,/event\.data\?\.type==='havana-push-open'\)navigateTo\(memberNoticeDestination\(event\.data\.kind\)\)/);
  assert.doesNotMatch(picker,/onCameraLaunch/);
  assert.match(nativePicker,/if\(recovered&&active\)onRecovered\(\)/);
 });

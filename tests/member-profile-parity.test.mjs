@@ -41,7 +41,9 @@ test('Notifications remain bottom, Audio opens from Repertorio, and the top hold
  assert.doesNotMatch(native,/noticesShortcut/);
  assert.match(native,/onPress=\{\(\)=>onNavigate\('audio'\)\}/);
  assert.match(read('apps/pwa/src/features/profile/MemberProfilePanel.tsx'),/Mi actividad/);
- assert.match(native,/Ajustes del perfil/);
+ assert.match(native,/Mi actividad/);
+ assert.match(native,/scope="activity"/);
+ assert.match(native,/scope="admin"/);
  const avatar=read('apps/pwa/src/features/profile/PrivateProfileAvatar.tsx');
  assert.match(avatar,/onError=/);
  assert.match(avatar,/setFailedUrl\(photoUrl\)/);

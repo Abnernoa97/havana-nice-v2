@@ -162,6 +162,8 @@ jobs:
           "$SDK_BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "versionCode='$EXPECTED_CODE'"
           # Android 13+ must request permission at runtime for screen-off alerts.
           "$SDK_BUILD_TOOLS/aapt" dump permissions "$APK" | grep -Fq "android.permission.POST_NOTIFICATIONS"
+          "$SDK_BUILD_TOOLS/aapt" dump permissions "$APK" | grep -Fq "android.permission.REQUEST_INSTALL_PACKAGES"
+          "$SDK_BUILD_TOOLS/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F "expo.modules.havanaupdate.HavanaUpdateProvider"
           echo "H01 Android APK package/versionCode/notification-permission check PASS (code $EXPECTED_CODE)"
           sha256sum "$APK"
 
