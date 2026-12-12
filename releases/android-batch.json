@@ -1,10 +1,10 @@
 {
   "approved": true,
   "releaseMode": "explicit-batch",
-  "version": "0.0.49",
-  "versionCode": 49,
-  "notes": "ABC: cancelable session checks, 300-message Android history, durable photo/video/voice selections, offline audio and Family directory/covers, R2 expired multipart recovery. HN native notifications and module titles. CI 90/90; exact Worker v116 active with 10 bindings. Physical QA and remaining performance/background targets pending. Preserve 0.0.48.",
-  "foundationRunId": 48943525497,
-  "foundationCommit": "cdd98d64de99fb70e994e6d0e3a9b3cd91691c95",
-  "workerVersion": "9758d7c0-b05f-4490-815d-d81cda3f0e2b"
+  "version": "0.0.50",
+  "versionCode": 50,
+  "notes": "DEF/GHI batch: verified version-aware Android update notices; foreground-only inbox timer; stable audio playlist; encrypted native session, history and catalogs, original fitted adaptive logo and accessibility. 90/90 audit and independent live Worker health passed; migration 0045 additive verified. Physical device QA remains pending: test existing session migration and media before broad distribution. Retain 0.0.49 recovery; older binaries cannot read migrated encrypted records.",
+  "foundationRunId": 48946772609,
+  "foundationCommit": "2fddf8a0fea1fb615dc75e35099982793fbb6222",
+  "workerVersion": "e471514b-7d47-4198-9202-6b4e1f60c99d"
 }
