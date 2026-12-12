@@ -20,7 +20,8 @@ export function useRetainedBookPage(token:string|undefined,page:BookPage|undefin
   if(!token||!media||!id||!key||document.hidden)return;
   const controller=new AbortController();
   let timer:ReturnType<typeof setTimeout>|undefined;
-  const root=mount.current;if(!root)return;
+  const mounted=mount.current;if(!mounted)return;
+  const root:HTMLDivElement=mounted;
   const current=()=>!controller.signal.aborted&&!document.hidden&&mount.current===root;
   function images(){
    return Array.from(root.querySelectorAll<HTMLImageElement>(cover?'img[data-book-cover]':'img[data-book-id]')).filter(img=>
