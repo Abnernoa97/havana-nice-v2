@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'reac
 import {ActivityIndicator,BackHandler,FlatList,Image,Modal,PanResponder,Pressable,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import NativeMediaFilm from '../shared/NativeMediaFilm';
 import NativeRetainedImage from '../shared/NativeRetainedImage';
+import {retainedJpeg} from '../../storage/memberJpegCache';
 import {NativeAlbumGradient,NativeAlbumShade} from '../shared/NativeEmeraldMotion';
 import NativeBook from '../book/NativeBook';
 import type {NativeFamilyLists} from '../shared/native-module-list';
@@ -66,6 +67,8 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
  };
  const back=()=>{setSelected(null);setFocused(null);};
  const cover=privateUrl(active?.coverUrl);
+ const localCover=(album:FamilyAlbum)=>album.coverMimeType==='image/jpeg'?retainedJpeg({owner,kind:'cover',version:album.coverVersion,size:album.coverSizeBytes,url:''}):null;
+ const offlineHero=active&&!cover?localCover(active):null;
  const ready=useMemo<ReadyMedia[]>(()=>items.flatMap(item=>{
   const url=privateUrl(item.fileUrl);
   return url?[{id:item.id,kind:item.kind,
@@ -129,7 +132,7 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
       {cover?(active.coverMimeType==='image/jpeg'?<NativeRetainedImage photo={{owner,kind:'cover',version:active.coverVersion,size:active.coverSizeBytes,url:cover}} style={styles.heroImage} resizeMode="cover" fadeDuration={0}/>:
       <Image source={{uri:cover,cache:'default'}} style={styles.heroImage}
        resizeMode="cover" fadeDuration={0}/>):
-       <Text style={styles.monogram}>{active.name.slice(0,1).toUpperCase()}</Text>}
+       offlineHero?<Image source={{uri:offlineHero}} style={styles.heroImage} resizeMode="cover" fadeDuration={0}/>:<Text style={styles.monogram}>{active.name.slice(0,1).toUpperCase()}</Text>}
       <NativeAlbumShade/>
       <View style={styles.heroCaption}>
        <Text style={styles.heroTitle}>{active.name}</Text>
@@ -139,7 +142,7 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
      {mediaLoading&&!ready.length?<ActivityIndicator color="#917252" style={styles.mediaSpinner}/>:null}
     </>}
     ListEmptyComponent={!mediaLoading
-     ?<Text style={styles.empty}>{active.mediaReady?'Todavía no hay fotos ni videos en este álbum.':'El almacenamiento privado aún no está disponible.'}</Text>
+     ?<Text style={styles.empty}>{snapshot.error||albumSnapshot.error?'Los archivos originales requieren conexión. Las portadas guardadas siguen disponibles.':active.mediaReady?'Todavía no hay fotos ni videos en este álbum.':'El almacenamiento privado aún no está disponible.'}</Text>
      :undefined}
     renderItem={({item,index})=><Pressable
      accessibilityRole="button" accessibilityLabel={'Abrir '+(item.kind==='photo'?'foto':'video')}
@@ -155,13 +158,14 @@ export default function NativeFamily({token,onBackHome,owner,lists,bookTick}:{to
     {loading&&<ActivityIndicator color="#917252"/>}
     <View style={styles.albums}>{directory?.albums.map(album=>{
      const image=privateUrl(album.coverUrl);
+     const offlineCover=!image?localCover(album):null;
      return <Pressable key={album.actorId} accessibilityRole="button" style={styles.album}
       onPress={()=>open(album)}>
       <NativeAlbumGradient/>
       {image?(album.coverMimeType==='image/jpeg'?<NativeRetainedImage photo={{owner,kind:'cover',version:album.coverVersion,size:album.coverSizeBytes,url:image}} style={styles.fill} resizeMode="cover" fadeDuration={0}/>:
       <Image source={{uri:image,cache:'default'}}
        style={styles.fill} resizeMode="cover" fadeDuration={0}/>):
-       <Text style={styles.monogram}>{album.name.slice(0,1).toUpperCase()}</Text>}
+       offlineCover?<Image source={{uri:offlineCover}} style={styles.fill} resizeMode="cover" fadeDuration={0}/>:<Text style={styles.monogram}>{album.name.slice(0,1).toUpperCase()}</Text>}
       <NativeAlbumShade/>
       <View style={styles.albumOverlay}><Text style={styles.albumName}>{album.name}</Text>
        <Text style={styles.heroCount}>{familyAlbumCount(album)}</Text></View>

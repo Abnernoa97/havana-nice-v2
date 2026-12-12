@@ -12,6 +12,7 @@ import NativeStories from '../features/stories/NativeStories';
 import NativeNotices from '../features/notices/NativeNotices';
 import type {CalendarEvent,RepertoireSong,FamilyDirectory,FamilyMediaItem} from '@havana/shared';
 import {createNativeFamilyLists,type NativeModuleList} from '../features/shared/native-module-list';
+import {nativeFamilyDirectoryLoader,invalidateNativeFamilyDirectory} from '../storage/memberCatalogCache';
 import type {NativePushControl} from '../features/notices/useNativePush';
 import {useNativeUnreadNotices} from '../features/notices/useNativeUnreadNotices';
 import NativeAudioEditorialView from '../features/audio/NativeAudioEditorialView';
@@ -22,11 +23,12 @@ type Props={displayName:string;actorId:string;token:string;push:NativePushContro
 // Tiny embedded alpha gradient keeps the pinned Stories edge soft without a network asset.
 const STORIES_FADE='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAwCAYAAADQMxCBAAAAOUlEQVR42n2JyQ0AIAzDrO4/MC1H+IEqUT6WnSBJBjQD/OCfbkB8t6gyDOhV9keOfIxsFzPbxTrQBqWZMlwxZHeoAAAAAElFTkSuQmCC';
 function NativeMemberHome({displayName,actorId,token,active,calendarRevision=0,lists,onNavigate,push}:Props){
- const familyLists=useMemo(()=>createNativeFamilyLists<FamilyDirectory,FamilyMediaItem[]>(),[token]);
+ const familyLists=useMemo(()=>createNativeFamilyLists<FamilyDirectory,FamilyMediaItem[]>(nativeFamilyDirectoryLoader(token)),[token]);
  const [familyRevision,setFamilyRevision]=useState(0);
- const onFamilySignal=useCallback(()=>{
+ const onFamilySignal=useCallback((authoritative=false)=>{
+  if(authoritative)invalidateNativeFamilyDirectory(token);
   familyLists.invalidate();setFamilyRevision(n=>n+1);
- },[familyLists]);
+ },[familyLists,token]);
  useEffect(()=>()=>familyLists.invalidate(),[familyLists]);
  const profile=useNativeMemberProfile(token,actorId,true,onFamilySignal);
  const [profileOpen,setProfileOpen]=useState(false);

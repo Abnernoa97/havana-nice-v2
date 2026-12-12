@@ -7,17 +7,18 @@ const MIN_FREE=NATIVE_CACHE_FREE_RESERVE;
 const jobs=new Map<string,Promise<string|null>>();
 let serial=0;
 export type RetainedJpeg={owner:string;kind:'profile'|'cover';version:string|null|undefined;size:number|null|undefined;url:string};
-function fileFor(p:RetainedJpeg):File|null{
+function fileFor(p:RetainedJpeg,localOnly=false):File|null{
  if(!/^member:[a-z0-9_-]{1,64}$/i.test(p.owner)||!p.version||
     !(p.kind==='profile'?/^[a-f0-9]{64}$/:/^[a-f0-9-]{36}$/i).test(p.version)||
     typeof p.size!=='number'||!Number.isSafeInteger(p.size)||p.size<4||p.size>MAX_ITEM)return null;
+ if(localOnly&&p.url===''&&p.kind==='cover')return new File(Paths.document,PREFIX+p.owner.replace(':','_')+'--'+p.kind+'-'+p.version+'-'+p.size+'.jpg');
  const remote=new URL(p.url),base=new URL(API);
  const path=p.kind==='profile'?/^\/api\/profile\/photo\/[a-f0-9]{32}$/:/^\/api\/family\/media\/[a-f0-9]{32}$/;
  if(remote.protocol!=='https:'||remote.origin!==base.origin||remote.search||remote.hash||!path.test(remote.pathname))return null;
  return new File(Paths.document,PREFIX+p.owner.replace(':','_')+'--'+p.kind+'-'+p.version+'-'+p.size+'.jpg');
 }
 export function retainedJpeg(p:RetainedJpeg):string|null{
- try{const f=fileFor(p);return hasExactCacheFile(f,p.size)&&f.modificationTime!==null&&Date.now()-f.modificationTime<=MAX_AGE?f.uri:null;}catch{return null;}
+ try{const f=fileFor(p,true);return hasExactCacheFile(f,p.size)&&f.modificationTime!==null&&Date.now()-f.modificationTime<=MAX_AGE?f.uri:null;}catch{return null;}
 }
 export function discardRetainedJpeg(p:RetainedJpeg){
  try{const f=fileFor(p);if(f?.exists)f.delete();}catch{}
@@ -34,6 +35,7 @@ function room(bytes:number){
  return count+jobs.size<MAX_FILES&&total+(jobs.size+1)*MAX_ITEM<=MAX_DISK;
 }
 export async function fetchRetainedJpeg(p:RetainedJpeg):Promise<string|null>{
+ if(!p.url)return null;
  const cached=retainedJpeg(p);if(cached)return cached;
  let dest:File|null;
  try{dest=fileFor(p);if(!dest)return null;}catch{return null;}

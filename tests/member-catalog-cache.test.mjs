@@ -78,3 +78,16 @@ test('Newer same-key response wins; a parse TypeError does not reuse old data',a
  assert.equal(book.data[0].url,'');assert.equal(book.data[0].mediaVersion,version);
  await assert.rejects(cold.loader('b','book')(offline,()=>assert.fail('cross-session'),()=>true));
  });
+
+test('ABC Family directory stores only member metadata and stable cover identity; no grants or Admin storage',async()=>{
+ const backing=disk(),cache=new MemberCatalogCache(backing),offline=async()=>{throw new TypeError('offline');};
+ const directory={section:'Familia HAVANA NICE',mediaReady:true,storage:{private:42},albums:[{actorId:'member:fer',name:'Fer',photoCount:4,videoCount:1,mediaReady:true,coverUrl:'https://private/family/grant',coverVersion:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',coverSizeBytes:1024,coverMimeType:'image/jpeg'}]};
+ await cache.loader('a','family:directory')(async()=>[directory],()=>{},()=>true);await tick();
+ const stored=JSON.stringify(await backing.read('a'));assert.doesNotMatch(stored,/https:|storage|private/);
+ const cold=new MemberCatalogCache(backing);
+ const result=await cold.loader('a','family:directory')(offline,()=>{},()=>true);
+ assert.equal(result.offline,true);assert.equal(result.data[0].albums[0].photoCount,4);assert.equal(result.data[0].albums[0].coverUrl,null);
+ await assert.rejects(cold.loader('b','family:directory')(offline,()=>assert.fail(),()=>true));
+ await assert.rejects(cold.loader('a','family:directory')(async()=>{throw Error('403');},()=>{},()=>true),/403/);
+ await tick();assert.equal(await backing.read('a'),null);
+});

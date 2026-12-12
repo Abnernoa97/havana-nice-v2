@@ -1,4 +1,4 @@
-// Session-owned lists. Optional injected catalog cache; Family retains the original RAM-only path.
+// Session-owned lists. Optional injected catalog cache; Family media remains RAM-only.
 import type {CatalogLoader} from '@havana/shared';
 export type NativeListSnapshot<T>={data:T|null;loading:boolean;error:string;version:number};
 export class NativeModuleList<T>{
@@ -63,9 +63,9 @@ export function createNativeModuleLists<C,R>(calendarLocal?:CatalogLoader<C>,rep
 }
 
 // Family metadata only. Owned by the authorized non-Chat shell; there is no
-// persistent file cache, and no second notification connection.
-export function createNativeFamilyLists<D,A>(){
- const directory=new NativeModuleList<D>('No se pudo abrir Familia HAVANA NICE.');
+// persistent media grant cache, and no second notification connection.
+export function createNativeFamilyLists<D,A>(directoryLocal?:CatalogLoader<D>){
+ const directory=new NativeModuleList<D>('No se pudo abrir Familia HAVANA NICE.',45_000,()=>Date.now(),directoryLocal);
  const albums=new Map<string,NativeModuleList<A>>();
  const empty=new NativeModuleList<A>('No se pudo cargar el álbum.');
  return {directory,album:(actorId:string|null)=>{

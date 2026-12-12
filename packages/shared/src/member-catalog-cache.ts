@@ -1,5 +1,5 @@
 // Disposable member-only catalogs. No network, polling, media or Chat ownership.
-export type CatalogKey='calendar'|'repertoire'|'audio'|'book'|`event:${string}`;
+export type CatalogKey='calendar'|'repertoire'|'audio'|'book'|'family:directory'|`event:${string}`;
 type Entry={key:CatalogKey;at:number;rows:unknown[]};
 export type CatalogDisk={read:(token:string)=>Promise<unknown>;write:(token:string,value:Entry[]|null)=>Promise<void>};
 export type CatalogResult<T>={data:T;offline:boolean};
@@ -7,7 +7,7 @@ export type CatalogLoader<T>=(loader:()=>Promise<T>,paint:(data:T)=>void,current
 const MAX_AGE=48*60*60*1000, MAX_CHARS=1_000_000, MAX_ENTRIES=26;
 export const CATALOG_OFFLINE_LABEL='Sin conexión · información guardada';
 function validKey(key:unknown):key is CatalogKey{
- return typeof key==='string'&&(key==='calendar'||key==='repertoire'||key==='audio'||key==='book'||(key.startsWith('event:')&&key.length<=200));
+ return typeof key==='string'&&(key==='calendar'||key==='repertoire'||key==='audio'||key==='book'||key==='family:directory'||(key.startsWith('event:')&&key.length<=200));
 }
 function validRows(value:unknown):value is unknown[]{
  return Array.isArray(value)&&value.length<=10250&&value.every(row=>!!row&&typeof row==='object'&&typeof row.id==='string'&&typeof row.title==='string'&&
@@ -16,6 +16,21 @@ function validRows(value:unknown):value is unknown[]{
 // The media catalogs contain only display metadata and stable content identities.
 // Never write temporary capability URLs, bearer tokens or Admin originals.
 function catalogRows(key:CatalogKey,value:unknown):unknown[]|null{
+ if(key==='family:directory'){
+  if(!Array.isArray(value)||value.length!==1)return null;
+  const directory=value[0];
+  if(!directory||directory.section!=='Familia HAVANA NICE'||typeof directory.mediaReady!=='boolean'||!Array.isArray(directory.albums)||directory.albums.length>500)return null;
+  const albums=[];
+  for(const a of directory.albums){
+   if(!a||typeof a.actorId!=='string'||!a.actorId||typeof a.name!=='string'||
+      !Number.isSafeInteger(a.photoCount)||a.photoCount<0||!Number.isSafeInteger(a.videoCount)||a.videoCount<0||typeof a.mediaReady!=='boolean')return null;
+   albums.push({actorId:a.actorId,name:a.name,photoCount:a.photoCount,videoCount:a.videoCount,mediaReady:a.mediaReady,coverUrl:null,
+    ...(typeof a.coverVersion==='string'&&/^[a-f0-9-]{36}$/i.test(a.coverVersion)?{coverVersion:a.coverVersion}:{}),
+    ...(Number.isSafeInteger(a.coverSizeBytes)&&a.coverSizeBytes>0?{coverSizeBytes:a.coverSizeBytes}:{}),
+    ...(a.coverMimeType==='image/jpeg'?{coverMimeType:'image/jpeg'}:{})});
+  }
+  return [{section:'Familia HAVANA NICE',mediaReady:directory.mediaReady,albums}];
+ }
  if(key!=='audio'&&key!=='book')return validRows(value)?value:null;
  if(!Array.isArray(value)||value.length>10250)return null;
  const rows:unknown[]=[];

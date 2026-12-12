@@ -8,7 +8,7 @@ import {getMusicianDirectory,getTeamProfiles,MemberProfileApiError,
  type MemberProfile} from '@havana/shared';
 
 type Phase='checking'|'ready'|'missing'|'legacy'|'offline';
-export function useNativeMemberProfile(token:string,actorId:string,watchHome:boolean,onFamilySignal?:()=>void){
+export function useNativeMemberProfile(token:string,actorId:string,watchHome:boolean,onFamilySignal?:(authoritative?:boolean)=>void){
  const [profiles,setProfiles]=useState<MemberProfile[]>([]);
  const [phase,setPhase]=useState<Phase>('checking');
  const [error,setError]=useState('');
@@ -77,7 +77,7 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
    try{
     const next=openFamilyRealtime(token,false,event=>{
      if(alive&&socket===next&&(event.type==='family.ready'||event.type==='family.invalidate')){
-      onFamilySignal?.();void refresh();setLiveVersion(n=>n+1);
+      onFamilySignal?.(event.type==='family.invalidate');void refresh();setLiveVersion(n=>n+1);
      }
     });
     socket=next;
@@ -91,7 +91,7 @@ export function useNativeMemberProfile(token:string,actorId:string,watchHome:boo
     },FAMILY_WS_HANDSHAKE_TIMEOUT_MS);
     next.onopen=()=>{if(socket===next){if(watchdog)clearTimeout(watchdog);watchdog=null;delay=1000;}};
     next.onclose=event=>{if(socket!==next)return;socket=null;clear();
-     if(event.code===4003)onFamilySignal?.();
+     if(event.code===4003)onFamilySignal?.(true);
      if(alive&&AppState.currentState==='active'){
       retry=setTimeout(connect,delay);delay=Math.min(12000,delay*2);
      }

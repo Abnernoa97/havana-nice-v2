@@ -49,3 +49,10 @@ test('O4.2 retained file verification rejects missing, short and oversized files
  for(const bytes of [[],[255],[255,216],[255,216,3,255],[0,216,3,255,217],[255,216,3,255,0]])assert.equal(hasJpegBoundaryMarkers(Uint8Array.from(bytes)),false);
  assert.equal(hasJpegBoundaryMarkers(Uint8Array.from([255,216,3,255,217])),true);
 });
+
+test('ABC offline cover path never creates a remote request or another member file',()=>{
+ const source=readFileSync(new URL('../apps/android/storage/memberJpegCache.ts',import.meta.url),'utf8');
+ assert.match(source,/if(localOnly&&p.url===''&&p.kind==='cover')/);
+ assert.match(source,/try{const f=fileFor(p,true);return hasExactCacheFile/);
+ assert.match(source,/if(!p.url)return null/);
+});

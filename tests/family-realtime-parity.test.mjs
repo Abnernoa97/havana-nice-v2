@@ -40,7 +40,9 @@ test('Android Familia shares the shell profile connection, with no second socket
  assert.match(profile,/openFamilyRealtime\(token,false,event=>/);
  assert.match(profile,/event\.type==='family.ready'\|\|event\.type==='family.invalidate'/);
  assert.match(profile,/AppState\.addEventListener\('change',state=>/);
- assert.match(profile,/onFamilySignal\?\.\(\);void refresh\(\)/);
+ assert.match(profile,/onFamilySignal\?\.\(event.type==='family.invalidate'\);void refresh\(\)/);
+ assert.match(profile,/if\(event.code===4003\)onFamilySignal\?\.\(true\)/);
+ assert.match(home,/if\(authoritative\)invalidateNativeFamilyDirectory\(token\)/);
  assert.match(home,/familyLists\.invalidate\(\);setFamilyRevision/);
  assert.match(home,/lists=\{familyLists\} bookTick=\{familyRevision\}/);
  assert.match(native,/lists\.directory\.load\(\(\)=>getFamilyDirectory\(token\)\)/);
