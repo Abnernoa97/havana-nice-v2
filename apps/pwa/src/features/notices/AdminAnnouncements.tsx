@@ -49,19 +49,19 @@ export default function AdminAnnouncements({token,members,onExpired}:{
     onChange={e=>setMessage(e.target.value)} placeholder="Escribe el aviso para los músicos…"/>
    <label htmlFor="hn-notice-url">Enlace (opcional)</label>
    <input id="hn-notice-url" type="url" inputMode="url" placeholder="https://"
-    value={link} onChange={e=>setLink(e.target.value)}/>
+    value={link} disabled={busy} onChange={e=>setLink(e.target.value)}/>
    <label htmlFor="hn-notice-media">Foto o video (opcional)</label>
    <input ref={input} id="hn-notice-media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/quicktime,video/webm" disabled={busy}
     onChange={e=>{const next=e.target.files?.[0]??null;setFile(next);staged.current=null;setError('');}}/>
    {file&&<p>{file.name} · {(file.size/1048576).toFixed(1)} MiB <button type="button" disabled={busy} onClick={()=>{setFile(null);staged.current=null;if(input.current)input.current.value='';}}>Quitar</button></p>}
    <div className="hn-admin-notice-head">
     <strong>Destinatarios · {selected.length}</strong>
-    <div><button type="button" onClick={()=>setSelected(active.map(p=>p.actor_id))}>Todos</button>
-     <button type="button" onClick={()=>setSelected([])}>Ninguno</button></div>
+    <div><button type="button" disabled={busy} onClick={()=>setSelected(active.map(p=>p.actor_id))}>Todos</button>
+     <button type="button" disabled={busy} onClick={()=>setSelected([])}>Ninguno</button></div>
    </div>
    <div className="hn-admin-notice-recipients">
     {active.map(person=><label key={person.actor_id}>
-      <input type="checkbox" checked={selected.includes(person.actor_id)}
+      <input type="checkbox" disabled={busy} checked={selected.includes(person.actor_id)}
        onChange={e=>setSelected(prev=>e.target.checked?[...prev,person.actor_id]:prev.filter(id=>id!==person.actor_id))}/>
       {person.display_name}
     </label>)}

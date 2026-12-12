@@ -10,7 +10,7 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
  const {inbox,loading,error,marking,refresh,mark}=activity;
  const section=memberNoticeSection(inbox,scope),admin=scope==='admin';
  const [visible,setVisible]=useState<Set<string>>(()=>new Set());
- const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:ViewToken[]})=>setVisible(old=>new Set([...old,...viewableItems.map(v=>String(v.key))]))).current;
+ const onViewableItemsChanged=useRef(({viewableItems}:{viewableItems:ViewToken[]})=>setVisible(old=>{const keys=viewableItems.map(v=>String(v.key));return keys.every(key=>old.has(key))?old:new Set([...old,...keys]);})).current;
  const viewabilityConfig=useRef({itemVisiblePercentThreshold:10}).current;
  return <View style={s.root}>
   {!admin&&<View style={s.head}><Text style={s.title}>Tu actividad</Text></View>}
@@ -30,7 +30,7 @@ export default function NativeNotices({activity,scope,token}:{activity:NativeNot
      <View style={s.copy}>
       <Text style={s.name}>{memberNoticeMessage(item)}</Text>
       {!!item.preview&&<Text style={s.preview}>{item.preview}</Text>}
-      {item.attachment&&<NativeNoticeAttachment key={token+item.id} token={token} id={item.id} attachment={item.attachment} visible={visible.has(item.id)}/>}
+      {item.attachment&&<NativeNoticeAttachment key={item.id} token={token} id={item.id} attachment={item.attachment} visible={visible.has(item.id)}/>}
       {item.kind==='admin.announcement'&&item.targetId.startsWith('https://')&&
        <Pressable accessibilityRole="link" style={s.externalButton} onPress={()=>{void Linking.openURL(item.targetId).catch(()=>{});}}>
         <Text style={s.externalLabel}>Abrir enlace ↗</Text>

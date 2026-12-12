@@ -6,8 +6,9 @@ export default function NativeNoticeAttachment({token,id,attachment,visible}:{to
  const photo=attachment.kind==='photo';
  const [requested,setRequested]=useState(false),[retry,setRetry]=useState(0),[url,setUrl]=useState(''),[failed,setFailed]=useState(false);
  useEffect(()=>{
+  setUrl('');setFailed(false);
   if(!(photo?visible:requested))return;
-  let live=true;const abort=new AbortController();setUrl('');setFailed(false);
+  let live=true;const abort=new AbortController();
   void getNoticeAttachment(token,id,abort.signal).then(result=>{if(live)setUrl(result.url);}).catch(()=>{if(live)setFailed(true);});
   return()=>{live=false;abort.abort();};
  },[token,id,photo,visible,requested,retry]);
