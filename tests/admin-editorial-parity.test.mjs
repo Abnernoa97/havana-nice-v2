@@ -75,3 +75,14 @@ test('Calendar, songs, and albums reuse musician presentation while retaining ad
  assert.match(family,/FamilyMediaGallery items=\{readyItems\} onDelete=/);
  assert.doesNotMatch(calendar+repertoire+family,/startNamedChatSession|restoreNamedChatSession|new D1Database/);
 });
+
+test('Admin uses musician category tabs and wave, with explicit batch authorization only',()=>{
+ const src=read('apps/pwa/src/features/repertoire/AdminRepertoire.tsx');
+ assert.match(src,/import '\.\/member-repertoire\.css'/);
+ assert.match(src,/REPERTOIRE_SECTIONS\.map/);
+ assert.match(src,/hn-member-repertoire hn-admin-member-catalog/);
+ assert.match(src,/hn-rep-wave-svg/);
+ assert.match(src,/adminPublishSongs\(token,ids\.slice\(offset,offset\+250\)\)/);
+ assert.match(src,/if\(!window\.confirm\('¿Autorizar /);
+ assert.match(src,/const hidden=songs\.filter\(song=>!song\.active\)/);
+});

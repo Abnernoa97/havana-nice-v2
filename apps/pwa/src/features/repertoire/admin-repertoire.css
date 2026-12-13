@@ -1,0 +1,16 @@
+/* Only Admin general catalog. The musician's layout and module are unchanged. */
+.hn-admin-catalog .hn-admin-catalog-tools{display:grid;gap:10px}
+.hn-admin-catalog .hn-admin-catalog-tools>span{font-size:12px;color:#596e60}
+.hn-admin-catalog .hn-admin-catalog-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.hn-admin-catalog .hn-admin-catalog-buttons button,.hn-admin-catalog .hn-admin-publish-panel>button{border:1px solid #204e3d;border-radius:12px;background:#153d31;color:#fffdf7;padding:10px 13px;font-size:12px;font-weight:650}
+.hn-admin-catalog .hn-admin-publish-panel{display:grid;gap:8px;padding:12px;border:1px solid #c4d6c5;border-radius:14px;background:#f0f5ed;color:#153d31}
+.hn-admin-catalog .hn-admin-publish-panel label{display:flex;gap:9px;align-items:center;padding:8px 0;font-size:13px}
+.hn-admin-catalog .hn-admin-publish-panel label span{flex:1}
+.hn-admin-catalog .hn-admin-publish-panel input{width:18px;height:18px;accent-color:#153d31}
+.hn-admin-catalog .hn-admin-member-catalog{padding-bottom:0;min-width:0}
+.hn-admin-catalog .hn-rep-tab-title small{display:block;font-size:11px;margin-top:5px;color:inherit}
+.hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}
+.hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+.hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-actions button{min-height:34px;font-size:11px;padding:6px 10px}
+.hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-pending{color:#80603a}

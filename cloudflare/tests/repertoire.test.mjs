@@ -170,3 +170,23 @@ test('Event Repertoire bulk pagination covers every assigned song without duplic
  assert.deepEqual(other.data.items,[]);
  assert.equal(other.data.hasMore,false);
 });
+
+
+test('Bulk publication authorizes reviewed songs only, is admin-only and idempotent, preserves metadata',async()=>{
+ const env=await setup(),ids=[];
+ for(let i=0;i<65;i++){
+  const created=await api(env,songs,{method:'POST',payload:{...SONG,title:'Song '+i,active:false,position:i,category:i<20?'ENGLISH':'ESPAÑOL'}});
+  assert.equal(created.status,201);ids.push(created.data.song.id);
+ }
+ const endpoint=songs+'/publish';
+ assert.equal((await api(env,endpoint,{method:'POST',token:'musician',payload:{songIds:ids}})).status,401);
+ for(const invalid of [[],['bad'],[ids[0],ids[0]]])assert.equal((await api(env,endpoint,{method:'POST',payload:{songIds:invalid}})).status,400);
+ assert.equal((await api(env,'/api/repertoire/songs',{token:'musician'})).data.songs.length,0);
+ assert.equal((await api(env,endpoint,{method:'POST',payload:{songIds:ids.slice(0,20)}})).data.published,20);
+ assert.equal((await api(env,'/api/repertoire/songs',{token:'musician'})).data.songs.length,20);
+ assert.equal((await api(env,endpoint,{method:'POST',payload:{songIds:ids}})).data.published,45);
+ assert.equal((await api(env,endpoint,{method:'POST',payload:{songIds:ids}})).data.published,0);
+ const after=(await api(env,'/api/repertoire/songs',{token:'musician'})).data.songs;
+ assert.equal(after.length,65);assert.ok(after.every(s=>s.version===2&&s.artist===SONG.artist&&s.referenceUrl===SONG.referenceUrl));
+ assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM calendar_event_recipients').get().n,1);
+});

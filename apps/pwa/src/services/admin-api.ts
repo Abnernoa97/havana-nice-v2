@@ -171,6 +171,9 @@ export function adminDeleteCalendarEvent(token:string,id:string,version:number){
 export function adminCreateSong(token:string,data:RepertoireSongInput){
  return api<{song:RepertoireSong}>('/api/repertoire/admin/songs',authenticated(token,{method:'POST',body:JSON.stringify(data)}));
 }
+export function adminPublishSongs(token:string,songIds:string[]){
+ return api<{published:number}>('/api/repertoire/admin/songs/publish',authenticated(token,{method:'POST',body:JSON.stringify({songIds})}));
+}
 export function adminEditSong(token:string,id:string,data:RepertoireSongInput&{version:number}){
  return api<{song:RepertoireSong}>('/api/repertoire/admin/songs/'+encodeURIComponent(id),authenticated(token,{method:'POST',body:JSON.stringify(data)}));
 }

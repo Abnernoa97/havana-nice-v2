@@ -1,12 +1,14 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {getCalendarEvents,calendarDate,CalendarHttpError,HAVANA_V2_DEV_API_BASE_URL,getRepertoireSongs,
- getEventRepertoire,safeRepertoireLink,repertoireSection,type RepertoireSong,type RepertoireSongInput,
+ getEventRepertoire,safeRepertoireLink,repertoireSection,REPERTOIRE_SECTIONS,type RepertoireSection,type RepertoireSong,type RepertoireSongInput,
  type RepertoireEventItem,type CalendarEvent} from '@havana/shared';
 import {watchRepertoire} from '../../services/calendar-live';
-import {adminCreateSong,adminEditSong,adminDeleteSong,adminAddEventSongs,
+import {adminCreateSong,adminEditSong,adminDeleteSong,adminPublishSongs,adminAddEventSongs,
  adminAddEventSpecial,adminRemoveEventItem,adminCompleteEventItem,adminReorderEventItems,
  isAdminUnauthorized,type AdminMember} from '../../services/admin-api';
 import AdminBulkAssignment from '../calendar/AdminBulkAssignment';
+import './member-repertoire.css';
+import './admin-repertoire.css';
 
 const empty=():RepertoireSongInput=>({
  title:'',artist:'',category:'ENGLISH',referenceUrl:'',position:0,active:true
@@ -32,6 +34,13 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
  const [open,setOpen]=useState<'event'|'general'|null>('general');
  const [eventTools,setEventTools]=useState(false);
  const [generalTools,setGeneralTools]=useState(false);
+ const [categoryOpen,setCategoryOpen]=useState<RepertoireSection|null>(null);
+ const [publishOpen,setPublishOpen]=useState(false);
+ const [publishScope,setPublishScope]=useState<'all'|RepertoireSection>('all');
+ const publishLock=useRef(false);
+ const hidden=songs.filter(song=>!song.active);
+ const publishSelection=hidden.filter(song=>publishScope==='all'||repertoireSection(song.category)===publishScope);
+ const categorySongs=categoryOpen?songs.filter(song=>repertoireSection(song.category)===categoryOpen):[];
  const capture=(e:unknown)=>{if(isAdminUnauthorized(e)||(e instanceof CalendarHttpError&&e.status===401))onExpired();
   setError(e instanceof Error?e.message:'No se pudo guardar Repertorio.');};
  const refresh=useCallback(async()=>{
@@ -92,6 +101,20 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
    setEditing(null);setForm(empty());
   },editing?'Canción actualizada.':'Canción añadida al repertorio general.');
  }
+ async function publishSongs(){
+  if(busy||publishLock.current||!publishSelection.length)return;
+  const ids=publishSelection.map(song=>song.id);
+  if(!window.confirm('¿Autorizar '+ids.length+' canciones del repertorio general para todos los músicos autorizados?'))return;
+  publishLock.current=true;setBusy(true);setError('');setNotice('');
+  let published=0;
+  try{
+   for(let offset=0;offset<ids.length;offset+=250){
+    const result=await adminPublishSongs(token,ids.slice(offset,offset+250));published+=result.published;
+   }
+   await refreshAll();setPublishOpen(false);setNotice(published+' canciones publicadas para músicos.');
+  }catch(e){await refreshAll();capture(e);}
+  finally{publishLock.current=false;setBusy(false);}
+ }
  async function removeSong(song:RepertoireSong){
   if(!window.confirm('¿Borrar "'+song.title+'" del repertorio general? Su copia en un evento se conservará.'))return;
   await wrap(async()=>{await adminDeleteSong(token,song.id,song.version);},
@@ -130,7 +153,7 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
  }
  const available=songs.filter(s=>s.active&&!items.some(x=>x.songId===s.id)&&
   (s.title+' '+s.artist).toLocaleLowerCase('es').includes(query.toLocaleLowerCase('es')));
- return <section className="a-panel a-repertoire hn-repertoire" aria-label="Repertorio Administrador">
+ return <section className="a-panel a-repertoire hn-repertoire hn-admin-catalog" aria-label="Repertorio Administrador">
   <div className="a-cal-toolbar hn-rep-toolbar">
    <div><h2>Repertorio</h2></div>
    <div className="a-cal-actions"><AdminBulkAssignment token={token} members={members} disabled={busy||!!editing} onBusy={setBusy} onDone={refreshAll} onExpired={onExpired}/></div>
@@ -141,15 +164,32 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
    <article className="a-rep-section hn-rep-admin-section">
     <button type="button" className="a-cal-summary hn-cal-event-head" aria-expanded={open==='general'}
      onClick={()=>setOpen(v=>v==='general'?null:'general')}>
-     <span><strong>Canciones</strong><small>{songs.length}</small></span>
+     <span><strong>Repertorio general</strong><small>{songs.length} canciones</small></span>
      <b aria-hidden="true">{open==='general'?'−':'+'}</b>
     </button>
     {open==='general'&&<div className="a-rep-body">
-     <button type="button" className="hn-admin-add-repertoire" aria-expanded={generalTools||!!editing}
-      onClick={()=>{if(editing){setEditing(null);setForm(empty());}
-       setGeneralTools(v=>!v);}}>
-       {generalTools||editing?'Cerrar editor':'+ Añadir canción'}
-     </button>
+     <div className="hn-admin-catalog-tools">
+      <span>{songs.length-hidden.length} visibles · {hidden.length} pendientes</span>
+      <div className="hn-admin-catalog-buttons">
+       <button type="button" className="hn-admin-add-repertoire" disabled={busy} aria-expanded={generalTools||!!editing}
+        onClick={()=>{if(editing){setEditing(null);setForm(empty());setGeneralTools(false);}else setGeneralTools(v=>!v);}}>
+        {generalTools||editing?'Cerrar editor':'+ Añadir canción'}
+       </button>
+       {hidden.length>0&&<button type="button" className="hn-admin-add-repertoire" disabled={busy||!!editing} aria-expanded={publishOpen} onClick={()=>setPublishOpen(v=>!v)}>
+        {publishOpen?'Cerrar autorización':'Autorizar canciones'}
+       </button>}
+      </div>
+     </div>
+     {publishOpen&&hidden.length>0&&<div className="hn-admin-publish-panel">
+      <strong>Publicar repertorio para todos los músicos</strong>
+      {(['all',...REPERTOIRE_SECTIONS] as const).map(scope=>{
+       const count=hidden.filter(song=>scope==='all'||repertoireSection(song.category)===scope).length;
+       return <label key={scope}><input type="radio" name="publish-repertoire" checked={publishScope===scope} disabled={busy||!count} onChange={()=>setPublishScope(scope)}/>
+        <span>{scope==='all'?'Todas las canciones':scope}</span><small>{count}</small>
+       </label>;
+      })}
+      <button type="button" disabled={busy||!publishSelection.length} onClick={()=>void publishSongs()}>{busy?'Publicando…':'Publicar '+publishSelection.length+' canciones'}</button>
+     </div>}
      {(generalTools||editing)&&<div className="hn-admin-rep-editor">
       <h3>{editing?'Editar canción':'Añadir canción al repertorio general'}</h3>
       <form onSubmit={e=>void saveSong(e)} className="a-rep-fields">
@@ -171,27 +211,51 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
        {editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty());setGeneralTools(false);}}>Cancelar edición</button>}
       </form>
      </div>}
-     {[...new Set(songs.map(song=>song.category))].map(category=>
-      <div className="hn-rep-group" key={category}>
-       <h3>{category}</h3>
-       {songs.filter(song=>song.category===category).map(song=>
-        <article className="hn-rep-row hn-admin-rep-row" key={song.id}>
-         <div><strong>{song.title}</strong>
-          <small>{song.artist||'Sin artista'}{song.active?'':' · Oculta para músicos'}</small>
-         </div>
-         {safeRepertoireLink(song.referenceUrl)&&<a href={safeRepertoireLink(song.referenceUrl)!}
-          target="_blank" rel="noopener noreferrer">REVISAR LINK ↗</a>}
-         <div className="hn-admin-rep-actions">
-          <button type="button" disabled={busy} onClick={()=>{setEditing(song);setGeneralTools(true);
-           setForm({title:song.title,artist:song.artist,category:repertoireSection(song.category),
-            referenceUrl:song.referenceUrl,position:song.position,active:song.active});}}>
-           Editar
-          </button>
-          <button type="button" className="hn-admin-danger" disabled={busy}
-           onClick={()=>void removeSong(song)}>Borrar</button>
-         </div>
-        </article>)}
-      </div>)}
+     <div className="hn-member-repertoire hn-admin-member-catalog">
+      <div className="hn-rep-tabs" role="group" aria-label="Categorías de repertorio">
+       {REPERTOIRE_SECTIONS.map(section=><button key={section} type="button"
+        className={'hn-rep-tab'+(categoryOpen===section?' is-open':'')} aria-expanded={categoryOpen===section}
+        aria-controls="hn-admin-repertoire-list" onClick={()=>setCategoryOpen(v=>v===section?null:section)}>
+        <span className="hn-rep-tab-title">{section}<small>{songs.filter(song=>repertoireSection(song.category)===section).length}</small></span>
+       </button>)}
+      </div>
+      {categoryOpen&&<div className="hn-rep-drop" key={categoryOpen} id="hn-admin-repertoire-list" role="region" aria-label={'Canciones: '+categoryOpen}>
+       <div className="hn-rep-drop-inner">
+    <div className="hn-rep-wave" aria-hidden="true">
+     <svg className="hn-rep-wave-svg" viewBox="0 0 440 76" preserveAspectRatio="none" focusable="false">
+      <defs>
+       <linearGradient id="hn-admin-rep-wave-gradient" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0%" stopColor="#548c6b" stopOpacity=".71"/>
+        <stop offset="44%" stopColor="#cae4d2" stopOpacity=".88"/>
+        <stop offset="75%" stopColor="#7cb491" stopOpacity=".66"/>
+        <stop offset="100%" stopColor="#ecf6ed" stopOpacity=".32"/>
+       </linearGradient>
+      </defs>
+      <path d="M-30 24 C55 -6 130 58 230 29 S390 -7 475 27 L475 77 L-30 77 Z" fill="url(#hn-admin-rep-wave-gradient)"/>
+      <path d="M-30 22 C55 -8 130 56 230 27 S390 -9 475 25" stroke="#f7fff5" strokeOpacity=".86" strokeWidth="2" fill="none"/>
+     </svg>
+    </div>
+
+        <div className="hn-rep-song-list">
+         {!categorySongs.length?<p className="hn-rep-empty">No hay canciones en {categoryOpen.toLowerCase()}.</p>:
+         categorySongs.map(song=><article className="hn-rep-row hn-admin-rep-row" key={song.id}>
+          <div><strong>{song.title}</strong>{song.artist&&<small>{song.artist}</small>}
+           {!song.active&&<small className="hn-admin-rep-pending">Pendiente de autorización</small>}
+          </div>
+          {safeRepertoireLink(song.referenceUrl)&&<a href={safeRepertoireLink(song.referenceUrl)!} target="_blank" rel="noopener noreferrer">REVISAR LINK ↗</a>}
+          <div className="hn-admin-rep-actions">
+           <button type="button" disabled={busy} aria-label={'Editar '+song.title} onClick={()=>{setEditing(song);setGeneralTools(true);setPublishOpen(false);
+            setForm({title:song.title,artist:song.artist,category:repertoireSection(song.category),
+             referenceUrl:song.referenceUrl,position:song.position,active:song.active});}}>
+            Editar
+           </button>
+           <button type="button" className="hn-admin-danger" disabled={busy} onClick={()=>void removeSong(song)}>Borrar</button>
+          </div>
+         </article>)}
+        </div>
+       </div>
+      </div>}
+     </div>
     </div>}
    </article>
    <article className="a-rep-section hn-rep-admin-section">

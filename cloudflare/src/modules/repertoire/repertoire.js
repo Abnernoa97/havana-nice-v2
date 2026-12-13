@@ -102,6 +102,20 @@ export async function handleRepertoireApi(request,env,url,origin,respond,verifyM
    reportGeneral('added',value.title);
    return reply({song:{id,...value,version:1,updatedAt:now}},201);
   }
+  // One explicit authorization of reviewed IDs; no per-song writes or notices.
+  if(path==='/api/repertoire/admin/songs/publish'&&request.method==='POST'){
+   const data=await body(request),ids=data?.songIds;
+   if(!Array.isArray(ids)||!ids.length||ids.length>250||new Set(ids).size!==ids.length||
+      !ids.every(id=>typeof id==='string'&&UUID.test(id)))
+    return reply({error:'Selecciona canciones válidas'},400);
+   const now=new Date().toISOString();
+   const result=await env.DB.prepare(
+    'UPDATE repertoire_songs SET active=1,version=version+1,updated_at=? WHERE active=0 AND id IN (SELECT value FROM json_each(?))'
+   ).bind(now,JSON.stringify(ids)).run();
+   const published=Number(result.meta?.changes||0);
+   if(published)reportGeneral('added',published+' canciones');
+   return reply({published});
+  }
   const songPath=/^\/api\/repertoire\/admin\/songs\/([0-9a-f-]+)$/.exec(path);
   if(songPath&&UUID.test(songPath[1])){
    const id=songPath[1],data=await body(request);
