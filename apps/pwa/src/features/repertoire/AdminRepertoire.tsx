@@ -6,14 +6,13 @@ import {watchRepertoire} from '../../services/calendar-live';
 import {adminCreateSong,adminEditSong,adminDeleteSong,adminPublishSongs,adminAddEventSongs,
  adminAddEventSpecial,adminRemoveEventItem,adminCompleteEventItem,adminReorderEventItems,
  isAdminUnauthorized,type AdminMember} from '../../services/admin-api';
-import AdminBulkAssignment from '../calendar/AdminBulkAssignment';
 import './member-repertoire.css';
 import './admin-repertoire.css';
 
 const empty=():RepertoireSongInput=>({
  title:'',artist:'',category:'ENGLISH',referenceUrl:'',position:0,active:true
 });
-export default function AdminRepertoire({token,members,onExpired}:{token:string;members:AdminMember[];onExpired:()=>void}){
+export default function AdminRepertoire({token,onExpired}:{token:string;members:AdminMember[];onExpired:()=>void}){
  const [songs,setSongs]=useState<RepertoireSong[]>([]);
  const [events,setEvents]=useState<CalendarEvent[]>([]);
  const [eventId,setEventId]=useState('');
@@ -111,7 +110,7 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
    for(let offset=0;offset<ids.length;offset+=250){
     const result=await adminPublishSongs(token,ids.slice(offset,offset+250));published+=result.published;
    }
-   await refreshAll();setPublishOpen(false);setNotice(published+' canciones publicadas para músicos.');
+   await refreshAll();setPublishOpen(false);setNotice(published+' canciones publicadas para todos los músicos.');
   }catch(e){await refreshAll();capture(e);}
   finally{publishLock.current=false;setBusy(false);}
  }
@@ -156,7 +155,7 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
  return <section className="a-panel a-repertoire hn-repertoire hn-admin-catalog" aria-label="Repertorio Administrador">
   <div className="a-cal-toolbar hn-rep-toolbar">
    <div><h2>Repertorio</h2></div>
-   <div className="a-cal-actions"><AdminBulkAssignment token={token} members={members} disabled={busy||!!editing} onBusy={setBusy} onDone={refreshAll} onExpired={onExpired}/></div>
+   <p className="a-detail">Repertorio general para todos los integrantes autorizados.</p>
   </div>
   {!!error&&<p className="a-admin-error" role="alert">{error}</p>}
   {!!notice&&<p className="a-cal-notice" role="status">{notice}</p>}
@@ -206,7 +205,7 @@ export default function AdminRepertoire({token,members,onExpired}:{token:string;
        <input type="text" value={form.referenceUrl} placeholder="Link de referencia · https://"
         onChange={e=>setForm(v=>({...v,referenceUrl:e.target.value}))}/>
        <label><input type="checkbox" checked={form.active}
-        onChange={e=>setForm(v=>({...v,active:e.target.checked}))}/> Mostrar a músicos</label>
+        onChange={e=>setForm(v=>({...v,active:e.target.checked}))}/> Mostrar a todos los músicos</label>
        <button type="submit" disabled={busy}>{editing?'Guardar cambios':'Añadir canción'}</button>
        {editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty());setGeneralTools(false);}}>Cancelar edición</button>}
       </form>

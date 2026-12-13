@@ -86,3 +86,10 @@ test('Admin uses musician category tabs and wave, with explicit batch authorizat
  assert.match(src,/if\(!window\.confirm\('¿Autorizar /);
  assert.match(src,/const hidden=songs\.filter\(song=>!song\.active\)/);
 });
+
+test('General repertoire has no member-specific assignment controls',()=>{
+ const src=read('apps/pwa/src/features/repertoire/AdminRepertoire.tsx');
+ assert.doesNotMatch(src,/AdminBulkAssignment/);
+ assert.match(src,/Repertorio general para todos los integrantes autorizados/);
+ assert.match(src,/Mostrar a todos los músicos/);
+});
