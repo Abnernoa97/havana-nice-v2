@@ -4,6 +4,12 @@ import {verifyAdminSession} from '../admin/admin-auth.js';
 import {notifyRepertoireMembers,notifyGeneralRepertoireMembers} from '../notices/member-notifications.js';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE=250;
+// D1's NOCASE only folds ASCII. Fold Spanish accents explicitly before sorting
+// and keep ñ after n and before o. Keep pagination in SQL and preserve setlist positions.
+const alphabeticalTitle=['áÁ','éÉ','íÍ','óÓ','úÚ','üÜ','ñÑ'].reduce((sql,pair)=>{
+ const key=pair[0]==='ñ'?'n{':pair[0].normalize('NFD')[0];
+ return [...pair].reduce((value,char)=>"replace("+value+",'"+char+"','"+key+"')",sql);
+},'lower(trim(title))')+' COLLATE NOCASE';
 const SONG_COLS='id,title,artist,category,position,active,reference_url,version,updated_at';
 const ITEM_COLS='id,event_id,song_id,title,artist,reference_url,position,completed,updated_at';
 const text=(input,max,label,required=false)=>{
@@ -89,7 +95,7 @@ export async function handleRepertoireApi(request,env,url,origin,respond,verifyM
    if(!Number.isSafeInteger(offset)||offset<0||offset>10000)return reply({error:'Paginación inválida'},400);
    const where=admin?'':' WHERE active=1';
    const sql='SELECT '+SONG_COLS+' FROM repertoire_songs'+where+
-    ' ORDER BY category,position,title,id LIMIT ? OFFSET ?';
+    ' ORDER BY category,'+alphabeticalTitle+',title COLLATE NOCASE,id LIMIT ? OFFSET ?';
    const res=await env.DB.prepare(sql).bind(PAGE+1,offset).all();
    const entries=res.results||[];
    return reply({songs:entries.slice(0,PAGE).map(publicSong),hasMore:entries.length>PAGE});

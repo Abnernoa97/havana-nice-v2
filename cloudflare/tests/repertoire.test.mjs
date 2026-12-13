@@ -190,3 +190,26 @@ test('Bulk publication authorizes reviewed songs only, is admin-only and idempot
  assert.equal(after.length,65);assert.ok(after.every(s=>s.version===2&&s.artist===SONG.artist&&s.referenceUrl===SONG.referenceUrl));
  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM calendar_event_recipients').get().n,1);
 });
+
+
+test('General catalog is alphabetical for Admin and musicians, including accents, ñ and pagination; setlists retain manual order',async()=>{
+ const env=await setup();
+ const records=[['Zeta',true],['Óyeme',true],['Ñandú',true],['Nube',true],['Ángel',true],['Abba',true],['Éxito',true],['Bajo',false]];
+ const insert=env.DB.raw.prepare('INSERT INTO repertoire_songs(id,title,artist,category,position,active,reference_url,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)');
+ const now=new Date().toISOString();
+ for(let i=0;i<records.length;i++)insert.run(crypto.randomUUID(),records[i][0],'','ESPAÑOL',i,Number(records[i][1]),'',now,now);
+ for(let i=0;i<250;i++)insert.run(crypto.randomUUID(),'Tema '+String(i).padStart(3,'0'),'','ESPAÑOL',500-i,1,'',now,now);
+ for(const [route,token,expected] of [
+  [songs,TOKEN,['Abba','Ángel','Bajo','Éxito','Nube','Ñandú','Óyeme']],
+  ['/api/repertoire/songs','musician',['Abba','Ángel','Éxito','Nube','Ñandú','Óyeme']]
+ ]){
+  const first=await api(env,route,{token}),second=await api(env,route+'?offset=250',{token});
+  assert.equal(first.status,200);assert.equal(first.data.hasMore,true);assert.equal(second.data.hasMore,false);
+  const all=[...first.data.songs,...second.data.songs];
+  assert.deepEqual(all.slice(0,expected.length).map(s=>s.title),expected);
+  assert.deepEqual(all.slice(expected.length,-1).map(s=>s.title),Array.from({length:250},(_,i)=>'Tema '+String(i).padStart(3,'0')));
+  assert.equal(all.at(-1).title,'Zeta');assert.equal(new Set(all.map(s=>s.id)).size,all.length);
+ }
+ for(const title of ['Zeta','Abba'])assert.equal((await api(env,items,{method:'POST',payload:{special:{title,artist:'',referenceUrl:''}}})).status,201);
+ assert.deepEqual((await api(env,items)).data.items.map(x=>x.title),['Zeta','Abba']);
+});
