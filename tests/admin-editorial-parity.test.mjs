@@ -93,3 +93,16 @@ test('General repertoire has no member-specific assignment controls',()=>{
  assert.match(src,/Repertorio general para todos los integrantes autorizados/);
  assert.match(src,/Mostrar a todos los músicos/);
 });
+
+test('Admin edits within the selected song row, with local feedback and a separate add form',()=>{
+ const src=read('apps/pwa/src/features/repertoire/AdminRepertoire.tsx');
+ const css=read('apps/pwa/src/features/repertoire/admin-repertoire.css');
+ assert.match(src,/generalTools&&!editing&&<div className="hn-admin-rep-editor"/);
+ const row=src.slice(src.indexOf('categorySongs.map(song=>'),src.indexOf('   <article className="a-rep-section hn-rep-admin-section">',src.indexOf('categorySongs.map(song=>')));
+ assert.match(row,/editing\?\.id===song\.id&&<div className="hn-admin-song-inline"/);
+ assert.match(row,/\{renderSongFields\(\)\}/);
+ assert.match(src,/setSongError\(e instanceof Error\?e\.message/);
+ assert.match(src,/adminEditSong\(token,previous\.id,\{\.\.\.form,version:previous\.version\}\)/);
+ assert.match(css,/\.hn-admin-song-inline\{grid-column:1\/-1/);
+ assert.doesNotMatch(src,/scrollIntoView|window\.scrollTo/);
+});

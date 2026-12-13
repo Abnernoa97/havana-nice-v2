@@ -14,3 +14,13 @@
 .hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
 .hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-actions button{min-height:34px;font-size:11px;padding:6px 10px}
 .hn-admin-catalog .hn-admin-member-catalog .hn-admin-rep-pending{color:#80603a}
+
+/* Expand only the selected song; no scrollIntoView or global editor for edits. */
+.hn-admin-catalog .hn-admin-song-inline{grid-column:1/-1;min-width:0;padding:12px;border:1px solid #bed1bf;border-radius:14px;background:#f4f8f1}
+.hn-admin-catalog .hn-admin-song-inline h3{margin:0 0 12px;color:#153d31;font-size:14px}
+.hn-admin-catalog .hn-admin-song-fields fieldset{display:grid;gap:10px;min-width:0;border:0;padding:0;margin:0}
+.hn-admin-catalog .hn-admin-song-fields .hn-admin-song-label{display:grid;gap:5px;color:#315443;font-size:12px;font-weight:650}
+.hn-admin-catalog .hn-admin-song-fields input[type=checkbox]{width:18px;height:18px;flex:0 0 18px;padding:0;accent-color:#153d31}
+.hn-admin-catalog .hn-admin-song-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.hn-admin-catalog .hn-admin-song-buttons button{flex:1 1 110px;min-height:40px}
+.hn-admin-catalog .hn-admin-song-buttons button[type=button]{background:#fffdf8;color:#153d31;border-color:#b9cdb9}

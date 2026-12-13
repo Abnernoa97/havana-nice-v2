@@ -23,6 +23,8 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
  const [items,setItems]=useState<RepertoireEventItem[]>([]);
  const [editing,setEditing]=useState<RepertoireSong|null>(null);
  const [form,setForm]=useState<RepertoireSongInput>(empty);
+ const [songError,setSongError]=useState('');
+ const songSaveLock=useRef(false);
  const [special,setSpecial]=useState({title:'',artist:'',referenceUrl:''});
  const [checked,setChecked]=useState<string[]>([]);
  const [query,setQuery]=useState('');
@@ -92,13 +94,32 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
   catch(e){capture(e);}
   finally{setBusy(false);}
  };
+ function closeSongEditor(){
+  setEditing(null);setGeneralTools(false);setForm(empty());setSongError('');
+ }
+ function editSong(song:RepertoireSong){
+  if(busy)return;
+  if(editing?.id===song.id){closeSongEditor();return;}
+  setEditing(song);setGeneralTools(false);setPublishOpen(false);setSongError('');
+  setForm({title:song.title,artist:song.artist,category:repertoireSection(song.category),
+   referenceUrl:song.referenceUrl,position:song.position,active:song.active});
+ }
  async function saveSong(e:FormEvent){
   e.preventDefault();
-  await wrap(async()=>{
-   if(editing)await adminEditSong(token,editing.id,{...form,version:editing.version});
-   else await adminCreateSong(token,{...form,position:songs.length});
-   setEditing(null);setForm(empty());
-  },editing?'Canción actualizada.':'Canción añadida al repertorio general.');
+  if(busy||songSaveLock.current)return;
+  songSaveLock.current=true;setBusy(true);setSongError('');setError('');setNotice('');
+  const previous=editing;
+  try{
+   const result=previous?await adminEditSong(token,previous.id,{...form,version:previous.version}):
+    await adminCreateSong(token,{...form,position:songs.length});
+   setSongs(old=>previous?old.map(song=>song.id===result.song.id?result.song:song):[...old,result.song]);
+   closeSongEditor();
+   await refreshAll();
+   setNotice(previous?'Canción actualizada.':'Canción añadida al repertorio general.');
+  }catch(e){
+   if(isAdminUnauthorized(e))onExpired();
+   setSongError(e instanceof Error?e.message:'No se pudo guardar la canción.');
+  }finally{songSaveLock.current=false;setBusy(false);}
  }
  async function publishSongs(){
   if(busy||publishLock.current||!publishSelection.length)return;
@@ -150,6 +171,31 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
    await adminReorderEventItems(token,eventId,copy.map(x=>x.id));
   },'Orden actualizado.');
  }
+ const renderSongFields=()=>(
+      <form onSubmit={e=>void saveSong(e)} className="a-rep-fields hn-admin-song-fields">
+       <fieldset disabled={busy}>
+       <label className="hn-admin-song-label">Nombre de la canción<input type="text" required value={form.title} placeholder="Nombre de la canción"
+        onChange={e=>setForm(v=>({...v,title:e.target.value}))}/></label>
+       <label className="hn-admin-song-label">Artista<input type="text" value={form.artist} placeholder="Artista"
+        onChange={e=>setForm(v=>({...v,artist:e.target.value}))}/></label>
+       <label className="hn-admin-song-label">Categoría<select aria-label="Categoría" value={form.category}
+        onChange={e=>setForm(v=>({...v,category:e.target.value}))}>
+        <option value="ENGLISH">ENGLISH</option>
+        <option value="ESPAÑOL">ESPAÑOL</option>
+        <option value="INSTRUMENTALES">INSTRUMENTALES</option>
+       </select></label>
+       <label className="hn-admin-song-label">Link de referencia<input type="text" value={form.referenceUrl} placeholder="Link de referencia · https://"
+        onChange={e=>setForm(v=>({...v,referenceUrl:e.target.value}))}/></label>
+       <label><input type="checkbox" checked={form.active}
+        onChange={e=>setForm(v=>({...v,active:e.target.checked}))}/> Mostrar a todos los músicos</label>
+       </fieldset>
+       {songError&&<p className="a-admin-error" role="alert">{songError}</p>}
+       <div className="hn-admin-song-buttons">
+        <button type="submit" disabled={busy}>{busy?'Guardando…':editing?'Guardar cambios':'Añadir canción'}</button>
+        <button type="button" disabled={busy} onClick={closeSongEditor}>Cancelar</button>
+       </div>
+      </form>
+ );
  const available=songs.filter(s=>s.active&&!items.some(x=>x.songId===s.id)&&
   (s.title+' '+s.artist).toLocaleLowerCase('es').includes(query.toLocaleLowerCase('es')));
  return <section className="a-panel a-repertoire hn-repertoire hn-admin-catalog" aria-label="Repertorio Administrador">
@@ -162,7 +208,7 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
   {loading?<p>Cargando repertorio…</p>:<>
    <article className="a-rep-section hn-rep-admin-section">
     <button type="button" className="a-cal-summary hn-cal-event-head" aria-expanded={open==='general'}
-     onClick={()=>setOpen(v=>v==='general'?null:'general')}>
+     disabled={busy||!!editing} onClick={()=>setOpen(v=>v==='general'?null:'general')}>
      <span><strong>Repertorio general</strong><small>{songs.length} canciones</small></span>
      <b aria-hidden="true">{open==='general'?'−':'+'}</b>
     </button>
@@ -170,9 +216,9 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
      <div className="hn-admin-catalog-tools">
       <span>{songs.length-hidden.length} visibles · {hidden.length} pendientes</span>
       <div className="hn-admin-catalog-buttons">
-       <button type="button" className="hn-admin-add-repertoire" disabled={busy} aria-expanded={generalTools||!!editing}
-        onClick={()=>{if(editing){setEditing(null);setForm(empty());setGeneralTools(false);}else setGeneralTools(v=>!v);}}>
-        {generalTools||editing?'Cerrar editor':'+ Añadir canción'}
+       <button type="button" className="hn-admin-add-repertoire" disabled={busy||!!editing} aria-expanded={generalTools}
+        onClick={()=>{if(generalTools)closeSongEditor();else{setForm(empty());setSongError('');setPublishOpen(false);setGeneralTools(true);}}}>
+        {generalTools?'Cerrar editor':'+ Añadir canción'}
        </button>
        {hidden.length>0&&<button type="button" className="hn-admin-add-repertoire" disabled={busy||!!editing} aria-expanded={publishOpen} onClick={()=>setPublishOpen(v=>!v)}>
         {publishOpen?'Cerrar autorización':'Autorizar canciones'}
@@ -189,32 +235,15 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
       })}
       <button type="button" disabled={busy||!publishSelection.length} onClick={()=>void publishSongs()}>{busy?'Publicando…':'Publicar '+publishSelection.length+' canciones'}</button>
      </div>}
-     {(generalTools||editing)&&<div className="hn-admin-rep-editor">
-      <h3>{editing?'Editar canción':'Añadir canción al repertorio general'}</h3>
-      <form onSubmit={e=>void saveSong(e)} className="a-rep-fields">
-       <input type="text" required value={form.title} placeholder="Nombre de la canción"
-        onChange={e=>setForm(v=>({...v,title:e.target.value}))}/>
-       <input type="text" value={form.artist} placeholder="Artista"
-        onChange={e=>setForm(v=>({...v,artist:e.target.value}))}/>
-       <select aria-label="Categoría" value={form.category}
-        onChange={e=>setForm(v=>({...v,category:e.target.value}))}>
-        <option value="ENGLISH">ENGLISH</option>
-        <option value="ESPAÑOL">ESPAÑOL</option>
-        <option value="INSTRUMENTALES">INSTRUMENTALES</option>
-       </select>
-       <input type="text" value={form.referenceUrl} placeholder="Link de referencia · https://"
-        onChange={e=>setForm(v=>({...v,referenceUrl:e.target.value}))}/>
-       <label><input type="checkbox" checked={form.active}
-        onChange={e=>setForm(v=>({...v,active:e.target.checked}))}/> Mostrar a todos los músicos</label>
-       <button type="submit" disabled={busy}>{editing?'Guardar cambios':'Añadir canción'}</button>
-       {editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty());setGeneralTools(false);}}>Cancelar edición</button>}
-      </form>
+     {generalTools&&!editing&&<div className="hn-admin-rep-editor">
+      <h3>Añadir canción al repertorio general</h3>
+      {renderSongFields()}
      </div>}
      <div className="hn-member-repertoire hn-admin-member-catalog">
       <div className="hn-rep-tabs" role="group" aria-label="Categorías de repertorio">
        {REPERTOIRE_SECTIONS.map(section=><button key={section} type="button"
         className={'hn-rep-tab'+(categoryOpen===section?' is-open':'')} aria-expanded={categoryOpen===section}
-        aria-controls="hn-admin-repertoire-list" onClick={()=>setCategoryOpen(v=>v===section?null:section)}>
+        aria-controls="hn-admin-repertoire-list" disabled={busy||!!editing} onClick={()=>setCategoryOpen(v=>v===section?null:section)}>
         <span className="hn-rep-tab-title">{section}<small>{songs.filter(song=>repertoireSection(song.category)===section).length}</small></span>
        </button>)}
       </div>
@@ -243,13 +272,16 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
           </div>
           {safeRepertoireLink(song.referenceUrl)&&<a href={safeRepertoireLink(song.referenceUrl)!} target="_blank" rel="noopener noreferrer">REVISAR LINK ↗</a>}
           <div className="hn-admin-rep-actions">
-           <button type="button" disabled={busy} aria-label={'Editar '+song.title} onClick={()=>{setEditing(song);setGeneralTools(true);setPublishOpen(false);
-            setForm({title:song.title,artist:song.artist,category:repertoireSection(song.category),
-             referenceUrl:song.referenceUrl,position:song.position,active:song.active});}}>
-            Editar
+           <button type="button" disabled={busy||!!editing&&editing.id!==song.id} aria-label={'Editar '+song.title}
+            aria-expanded={editing?.id===song.id} aria-controls={'hn-song-editor-'+song.id} onClick={()=>editSong(song)}>
+            {editing?.id===song.id?'Cerrar':'Editar'}
            </button>
-           <button type="button" className="hn-admin-danger" disabled={busy} onClick={()=>void removeSong(song)}>Borrar</button>
+           <button type="button" className="hn-admin-danger" disabled={busy||!!editing} onClick={()=>void removeSong(song)}>Borrar</button>
           </div>
+          {editing?.id===song.id&&<div className="hn-admin-song-inline" id={'hn-song-editor-'+song.id}>
+           <h3>Editar {song.title}</h3>
+           {renderSongFields()}
+          </div>}
          </article>)}
         </div>
        </div>
@@ -259,7 +291,7 @@ export default function AdminRepertoire({token,onExpired}:{token:string;members:
    </article>
    <article className="a-rep-section hn-rep-admin-section">
     <button type="button" className="a-cal-summary hn-cal-event-head" aria-expanded={open==='event'}
-     onClick={()=>setOpen(v=>v==='event'?null:'event')}>
+     disabled={busy||!!editing} onClick={()=>setOpen(v=>v==='event'?null:'event')}>
      <span><strong>Por evento</strong></span>
      <b aria-hidden="true">{open==='event'?'−':'+'}</b>
     </button>
