@@ -1,0 +1,3 @@
+# Stable Android installer alias; do not cache release redirects permanently.
+/android https://github.com/Abnernoa97/havana-nice-v2/releases/download/v2-android-current/HAVANA-NICE-V2-LATEST.apk 302
+/android/ https://github.com/Abnernoa97/havana-nice-v2/releases/download/v2-android-current/HAVANA-NICE-V2-LATEST.apk 302

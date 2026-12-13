@@ -41,6 +41,8 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;
+  // APK alias is network-only: never replace a download with cached app HTML.
+  if (path === '/android' || path === '/android/') return;
   const navigation = req.mode === 'navigate';
   // Admin HTML is strictly network-only; never serve cached Chat HTML instead.
   if (navigation && path === '/admin.html') return;
