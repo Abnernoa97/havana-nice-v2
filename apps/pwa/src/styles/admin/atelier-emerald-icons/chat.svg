@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="118" viewBox="0 0 160 118"><defs>
+<linearGradient id="glass" x1=".08" y1="0" x2=".92" y2="1"><stop stop-color="#a4d3bb"/><stop offset=".07" stop-color="#39775b"/><stop offset=".22" stop-color="#164e37"/><stop offset=".48" stop-color="#0c3222"/><stop offset=".75" stop-color="#0a2118"/><stop offset=".96" stop-color="#266347"/><stop offset="1" stop-color="#75a98b"/></linearGradient>
+<linearGradient id="polish" x1=".12" y1="0" x2=".78" y2="1"><stop stop-color="#74b29a"/><stop offset=".10" stop-color="#244f3a"/><stop offset=".31" stop-color="#122e22"/><stop offset=".54" stop-color="#0a241a"/><stop offset=".79" stop-color="#143c2a"/><stop offset=".94" stop-color="#468468"/><stop offset="1" stop-color="#153a2a"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#d8efdc"/><stop offset=".14" stop-color="#65977c"/><stop offset=".35" stop-color="#1b4933"/><stop offset=".65" stop-color="#071910"/><stop offset=".88" stop-color="#4d8466"/><stop offset="1" stop-color="#9ac5aa"/></linearGradient>
+<linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#345d48"/><stop offset=".44" stop-color="#0a2118"/><stop offset=".77" stop-color="#04130d"/><stop offset="1" stop-color="#266047"/></linearGradient>
+<linearGradient id="metal" x1=".12" y1="0" x2=".85" y2="1"><stop stop-color="#fff2d6"/><stop offset=".12" stop-color="#d9c8a7"/><stop offset=".29" stop-color="#817054"/><stop offset=".46" stop-color="#ebd7b4"/><stop offset=".62" stop-color="#b29d7a"/><stop offset=".81" stop-color="#62543f"/><stop offset=".94" stop-color="#d7c39d"/><stop offset="1" stop-color="#f1e2c4"/></linearGradient>
+<linearGradient id="metalSide" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#a88f6d"/><stop offset=".3" stop-color="#62523d"/><stop offset=".75" stop-color="#352d22"/><stop offset="1" stop-color="#aa9473"/></linearGradient>
+<linearGradient id="light" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#dbf6e4" stop-opacity=".53"/><stop offset=".24" stop-color="#91c6a7" stop-opacity=".15"/><stop offset="1" stop-color="#b7e6cc" stop-opacity="0"/></linearGradient>
+<linearGradient id="black" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#294538"/><stop offset=".4" stop-color="#0a1b13"/><stop offset="1" stop-color="#04130d"/></linearGradient>
+<radialGradient id="shadow"><stop stop-color="#000805" stop-opacity=".86"/><stop offset=".62" stop-color="#000805" stop-opacity=".48"/><stop offset="1" stop-color="#000805" stop-opacity="0"/></radialGradient>
+<radialGradient id="reflection"><stop stop-color="#97c9a2" stop-opacity=".26"/><stop offset="1" stop-color="#97c9a2" stop-opacity="0"/></radialGradient>
+</defs><ellipse cx="80" cy="106" rx="73" ry="12" fill="url(#shadow)"/><ellipse cx="80" cy="108" rx="48" ry="5" fill="url(#reflection)"/><g transform="translate(6 1)">
+<path d="M61 34 116 32Q126 33 126 44V68Q126 78 116 81L106 82 112 94 94 83 64 85Q53 85 53 73V46Q53 36 61 34Z" fill="url(#side)" stroke="#082419" stroke-width="2"/>
+<path d="M57 28 112 26Q123 26 123 37V64Q123 74 112 76L103 77 109 89 91 78 60 80Q49 80 49 69V40Q49 31 57 28Z" fill="url(#glass)" stroke="url(#edge)" stroke-width="2"/>
+<path d="M58 31 109 29Q118 29 119 37L119 43Q85 32 53 49L53 39Q54 34 58 31Z" fill="url(#light)"/>
+<path d="M17 21 82 16Q95 16 96 29V59Q95 71 83 73L51 76 32 91 37 77 20 78Q7 77 7 64V35Q7 24 17 21Z" fill="url(#side)" stroke="#04130d" stroke-width="2"/>
+<path d="M13 13 78 8Q91 8 92 22V52Q91 64 79 66L47 69 28 84 33 70 16 71Q3 70 3 57V28Q3 16 13 13Z" fill="url(#polish)" stroke="url(#edge)" stroke-width="2.2"/>
+<path d="M13 17 77 12Q86 12 87 22V29Q46 18 7 37V28Q7 21 13 17Z" fill="url(#light)"/>
+<path d="M13 18 76 13Q83 13 86 18" fill="none" stroke="#e3f6e5" stroke-opacity=".66" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M23 29 70 25M23 41 62 38M23 53 49 51" fill="none" stroke="#04150e" stroke-width="5.8" stroke-linecap="round"/>
+<path d="M22 27 69 23M22 39 61 36M22 51 48 49" fill="none" stroke="url(#metal)" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M7 49V56Q7 66 17 66" fill="none" stroke="#66a383" stroke-opacity=".65"/>
+</g></svg>

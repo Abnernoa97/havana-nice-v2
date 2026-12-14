@@ -7,8 +7,8 @@
   "start_url": "/admin.html",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F3EDDF",
-  "theme_color": "#F3EDDF",
+  "background_color": "#04130D",
+  "theme_color": "#04130D",
   "icons": [
     {
       "src": "/icons/havana-nice-192.png",

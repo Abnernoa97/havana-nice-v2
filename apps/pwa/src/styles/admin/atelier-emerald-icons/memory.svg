@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="118" viewBox="0 0 160 118"><defs>
+<linearGradient id="glass" x1=".08" y1="0" x2=".92" y2="1"><stop stop-color="#a4d3bb"/><stop offset=".07" stop-color="#39775b"/><stop offset=".22" stop-color="#164e37"/><stop offset=".48" stop-color="#0c3222"/><stop offset=".75" stop-color="#0a2118"/><stop offset=".96" stop-color="#266347"/><stop offset="1" stop-color="#75a98b"/></linearGradient>
+<linearGradient id="polish" x1=".12" y1="0" x2=".78" y2="1"><stop stop-color="#74b29a"/><stop offset=".10" stop-color="#244f3a"/><stop offset=".31" stop-color="#122e22"/><stop offset=".54" stop-color="#0a241a"/><stop offset=".79" stop-color="#143c2a"/><stop offset=".94" stop-color="#468468"/><stop offset="1" stop-color="#153a2a"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#d8efdc"/><stop offset=".14" stop-color="#65977c"/><stop offset=".35" stop-color="#1b4933"/><stop offset=".65" stop-color="#071910"/><stop offset=".88" stop-color="#4d8466"/><stop offset="1" stop-color="#9ac5aa"/></linearGradient>
+<linearGradient id="side" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#345d48"/><stop offset=".44" stop-color="#0a2118"/><stop offset=".77" stop-color="#04130d"/><stop offset="1" stop-color="#266047"/></linearGradient>
+<linearGradient id="metal" x1=".12" y1="0" x2=".85" y2="1"><stop stop-color="#fff2d6"/><stop offset=".12" stop-color="#d9c8a7"/><stop offset=".29" stop-color="#817054"/><stop offset=".46" stop-color="#ebd7b4"/><stop offset=".62" stop-color="#b29d7a"/><stop offset=".81" stop-color="#62543f"/><stop offset=".94" stop-color="#d7c39d"/><stop offset="1" stop-color="#f1e2c4"/></linearGradient>
+<linearGradient id="metalSide" x1="0" y1="0" x2=".85" y2="1"><stop stop-color="#a88f6d"/><stop offset=".3" stop-color="#62523d"/><stop offset=".75" stop-color="#352d22"/><stop offset="1" stop-color="#aa9473"/></linearGradient>
+<linearGradient id="light" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#dbf6e4" stop-opacity=".53"/><stop offset=".24" stop-color="#91c6a7" stop-opacity=".15"/><stop offset="1" stop-color="#b7e6cc" stop-opacity="0"/></linearGradient>
+<linearGradient id="black" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#294538"/><stop offset=".4" stop-color="#0a1b13"/><stop offset="1" stop-color="#04130d"/></linearGradient>
+<radialGradient id="shadow"><stop stop-color="#000805" stop-opacity=".86"/><stop offset=".62" stop-color="#000805" stop-opacity=".48"/><stop offset="1" stop-color="#000805" stop-opacity="0"/></radialGradient>
+<radialGradient id="reflection"><stop stop-color="#97c9a2" stop-opacity=".26"/><stop offset="1" stop-color="#97c9a2" stop-opacity="0"/></radialGradient>
+</defs><ellipse cx="80" cy="106" rx="73" ry="12" fill="url(#shadow)"/><ellipse cx="80" cy="108" rx="48" ry="5" fill="url(#reflection)"/><g transform="translate(10 0)">
+<g transform="matrix(.94 -.18 .27 .84 1 21)">
+<g stroke="url(#metal)" stroke-width="6.5" stroke-linecap="round">
+<path d="M33 1V20M33 93V112M1 33H20M103 33H122"/><path d="M52 1V20M52 93V112M1 52H20M103 52H122"/><path d="M71 1V20M71 93V112M1 71H20M103 71H122"/><path d="M90 1V20M90 93V112M1 90H20M103 90H122"/></g>
+<rect x="20" y="21" width="88" height="83" rx="8" fill="url(#side)" stroke="#04130d" stroke-width="2"/>
+<rect x="15" y="14" width="88" height="83" rx="8" fill="url(#polish)" stroke="url(#edge)" stroke-width="2"/>
+<rect x="26" y="25" width="66" height="61" rx="4" fill="url(#black)" stroke="#60876d"/>
+<path d="M29 29H89V40L29 51Z" fill="url(#light)"/>
+<rect x="35" y="34" width="48" height="43" rx="5" fill="url(#metalSide)" stroke="#64553d"/>
+<rect x="34" y="31" width="46" height="43" rx="4" fill="url(#metal)" stroke="#e6d5b6"/>
+<path d="M39 36H75V43L39 51Z" fill="#f5e9cc" opacity=".35"/>
+<path d="M20 20H94M20 20V86" fill="none" stroke="#b8dcc2" stroke-opacity=".66" stroke-linecap="round"/>
+<path d="M31 79H86M31 81H78" stroke="#426c53" stroke-width="1"/>
+</g></g></svg>
