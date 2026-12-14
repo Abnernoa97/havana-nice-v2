@@ -5,6 +5,7 @@ import '../styles/admin/admin.css';
 import '../styles/home/home.css'; // Reuse the musician HOME visual system.
 import '../styles/admin/admin-editorial.css';
 import '../styles/mobile-viewport.css';
+import '../styles/admin/atelier-emerald-home.css'; // Home-only review; no shared CSS changes.
 
 // One administrator PWA from the same HAVANA NICE V2 source and deployment.
 // Admin navigation and private API responses MUST remain network-only.
